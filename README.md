@@ -86,7 +86,7 @@ npm run web              # versión web
 Sin Supabase la app funciona 100 % local; solo se desactivan Google, la sincronización y compartir por QR.
 
 ### Base de datos en Supabase
-Ejecutar en el SQL Editor, en este orden: `schema.sql` → `rls.sql` → `lww-sync.sql` → `shared-collaboration.sql` → `add-activities.sql` → `add-activity-description.sql` → `add-short-code.sql` → `fix-participants-recursion.sql`. Son idempotentes. Sin `shared-collaboration.sql` el rol `editor` no puede escribir.
+Ejecutar en el SQL Editor siguiendo el prefijo numérico de `supabase/` (detalle en `supabase/README.md`). Base nueva: `01-schema` → `02-rls` → `07-lww-sync` → `08-shared-collaboration` → `09-receipts-storage` (03–06 son migraciones solo para bases antiguas y van antes de 08). Sin `08` el rol `editor` no puede escribir; sin `09` no se sincronizan las fotos de comprobantes. `99-wipe-all-data.sql` deja la base en cero (irreversible).
 
 ### Scripts
 ```bash

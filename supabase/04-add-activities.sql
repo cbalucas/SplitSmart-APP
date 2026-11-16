@@ -2,6 +2,8 @@
 -- SplitSmart — Migración: Organización (actividades)
 -- =====================================================================
 -- Idempotente. Segura de correr sobre cualquier estado de la BD.
+-- NOTA: 01-schema.sql y 02-rls.sql ya incluyen estas tablas; este archivo solo hace falta
+-- para bases ANTERIORES a esa versión. Si lo ejecutás, hacelo ANTES de 08-shared-collaboration.sql.
 -- Agrega las tablas `activities` y `activity_participants` para la tab
 -- "Organización" del evento, con sus índices, triggers y políticas RLS.
 --

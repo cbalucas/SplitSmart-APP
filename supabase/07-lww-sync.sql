@@ -2,7 +2,7 @@
 -- SplitSmart — Last-Write-Wins (LWW) por updated_at
 -- =====================================================================
 -- Ejecutar en: Supabase Dashboard → SQL Editor → New Query
--- Ejecutar DESPUÉS de schema.sql (redefine public.set_updated_at()).
+-- Ejecutar DESPUÉS de 01-schema.sql (redefine public.set_updated_at()).
 --
 -- PROBLEMA QUE RESUELVE
 --   El push del cliente hace `upsert(..., onConflict:'id')` incondicional:

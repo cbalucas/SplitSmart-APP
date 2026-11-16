@@ -1,7 +1,9 @@
 -- =====================================================================
 -- SplitSmart — Row Level Security (RLS) Policies v2
 -- =====================================================================
--- Ejecutar DESPUÉS de schema.sql.
+-- Ejecutar DESPUÉS de 01-schema.sql.
+-- ⚠️ NO es idempotente (usa CREATE POLICY sin DROP): ejecutarlo UNA sola vez.
+--    Para re-ejecutarlo, primero borrar las políticas o recrear la base.
 --
 -- PRINCIPIOS:
 --   1. Un usuario solo accede a sus propios datos o a datos de eventos

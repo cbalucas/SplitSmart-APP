@@ -12,7 +12,7 @@
 --   TEXT IDs              → UUID
 --   INTEGER (0/1)         → BOOLEAN
 --
--- EJECUCIÓN: Primero schema.sql, luego rls.sql
+-- EJECUCIÓN: Ver supabase/README.md (orden numérico de los archivos). Este es el 01; luego 02-rls.sql
 -- =====================================================================
 
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";

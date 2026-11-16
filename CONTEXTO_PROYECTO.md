@@ -19,7 +19,7 @@ Sos un asistente de programación que va a continuar el trabajo en **SplitSmart*
 - `src/services/SupabaseSyncService.ts`: push/pull hacia Supabase.
 - `src/services/SharedEventService.ts`: compartir eventos por QR/código corto.
 - `src/screens/EventDetail/index.tsx`: pantalla principal de gestión de un evento (gastos, participantes, liquidaciones, actividades/organización), con lógica de roles (dueño/editor/viewer).
-- `supabase/*.sql`: migraciones (`schema.sql`, `rls.sql`, `lww-sync.sql`, `shared-collaboration.sql`, `add-activities.sql`, `add-short-code.sql`, `fix-participants-recursion.sql`).
+- `supabase/*.sql`: scripts numerados en orden de ejecución (`01-schema` … `09-receipts-storage`, `10` mantenimiento, `99-wipe-all-data`). Ver `supabase/README.md`.
 - `CHANGELOG.md`: historial de versiones publicadas. `PENDING_CHANGES.md`: bitácora de cambios sin publicar aún (se vacía al generar un build).
 
 ## 3. Funcionalidades principales ya implementadas

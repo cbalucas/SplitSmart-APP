@@ -47,7 +47,7 @@ const HomeScreen: React.FC = () => {
   const navigation = useNavigation();
   const { theme } = useTheme();
   const { language } = useLanguage();
-  const { user } = useAuth();
+  const { user, isOnlineUser } = useAuth();
   const { events: dbEvents, loading: dbLoading, refreshData, getEventParticipants, getExpensesByEvent, updateEvent, deleteEvent, importSharedEvent } = useData();
   const insets = useSafeAreaInsets();
   const styles = createStyles(theme, insets.bottom);
@@ -383,7 +383,13 @@ const HomeScreen: React.FC = () => {
   }, [importSharedEvent]);
 
   // ── QR / Deep Link handlers ──────────────────────────────────────────────
+  // Unirse a eventos (QR / código) consulta la nube: solo con cuenta de Google (usuario online).
+  const showCloudRequired = useCallback(() => {
+    showAlert({ type: 'warning', title: t.qr.cloudRequiredTitle, message: t.qr.cloudRequiredDesc, buttons: [{ text: 'OK' }] });
+  }, [t]);
+
   const processQRData = useCallback(async (raw: string) => {
+    if (!isOnlineUser) { showCloudRequired(); return; }
     try {
       if (!raw.startsWith('splitsmart://join?')) {
         showAlert({ type: 'error', title: t.actions.error, message: t.qr.invalidQR, buttons: [{ text: 'OK' }] });
@@ -478,7 +484,7 @@ const HomeScreen: React.FC = () => {
     } catch {
       showAlert({ type: 'error', title: t.actions.error, message: t.qr.invalidQR, buttons: [{ text: 'OK' }] });
     }
-  }, [importSharedEvent, importWithProgress, navigation, t]);
+  }, [importSharedEvent, importWithProgress, navigation, t, isOnlineUser, showCloudRequired]);
 
   // Confirma e importa un evento a partir de un record de share (usado por el ingreso manual de código).
   const confirmImportRecord = useCallback((record: any) => {
@@ -525,6 +531,7 @@ const HomeScreen: React.FC = () => {
 
 
   const handleOpenQRScanner = useCallback(async () => {
+    if (!isOnlineUser) { showCloudRequired(); return; }
     if (!cameraPermission?.granted) {
       const result = await requestCameraPermission();
       if (!result.granted) {
@@ -534,7 +541,7 @@ const HomeScreen: React.FC = () => {
     }
     qrScannedRef.current = false;
     setShowQRScanner(true);
-  }, [cameraPermission, requestCameraPermission, t]);
+  }, [cameraPermission, requestCameraPermission, t, isOnlineUser, showCloudRequired]);
 
   // Handle deep links (cold start + while running)
   useEffect(() => {
@@ -726,8 +733,8 @@ const HomeScreen: React.FC = () => {
           additionalRightElements={<SyncStatusIndicator variant="icon" size={22} color="#FFFFFF" />}
           overflowBeforeItems={[
             { icon: 'account-group', label: t.header.friends, onPress: handleManageFriends },
-            { icon: 'qrcode-scan', label: t.qr.scanButton, onPress: handleOpenQRScanner },
-            { icon: 'keyboard-outline', label: t.qr.enterCodeButton, onPress: () => { setCodeInput(''); setShowCodeInput(true); } },
+            { icon: 'qrcode-scan', label: t.qr.scanButton, onPress: handleOpenQRScanner, disabled: !isOnlineUser },
+            { icon: 'keyboard-outline', label: t.qr.enterCodeButton, onPress: () => { if (!isOnlineUser) { showCloudRequired(); return; } setCodeInput(''); setShowCodeInput(true); }, disabled: !isOnlineUser },
           ]}
           elevation={true}
           onHelpPress={() => { setTourStep(0); setTourVisible(true); }}

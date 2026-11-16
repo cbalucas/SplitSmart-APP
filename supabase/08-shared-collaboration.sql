@@ -1,7 +1,9 @@
 -- =====================================================================
 -- SplitSmart — Colaboración en eventos compartidos (Opción A)
 -- =====================================================================
--- Ejecutar DESPUÉS de schema.sql y rls.sql.
+-- Ejecutar DESPUÉS de 01-schema.sql, 02-rls.sql y (si los usás) 03 a 06.
+-- ⚠️ Debe ir DESPUÉS de 04-add-activities.sql: ese archivo recrea las políticas de
+--    actividades y deshabilitaría el permiso de escritura de los editores.
 --
 -- OBJETIVO:
 --   Permitir que un usuario que recibe un evento compartido con rol

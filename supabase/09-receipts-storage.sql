@@ -1,7 +1,7 @@
 -- =====================================================================
 -- SplitSmart — Comprobantes (fotos) en Supabase Storage
 -- =====================================================================
--- Ejecutar DESPUÉS de schema.sql, rls.sql y shared-collaboration.sql.
+-- Ejecutar DESPUÉS de 01-schema.sql, 02-rls.sql y 08-shared-collaboration.sql.
 --
 -- Crea el bucket PRIVADO "receipts" y políticas para que solo puedan
 -- leer/escribir quienes tienen acceso al evento:

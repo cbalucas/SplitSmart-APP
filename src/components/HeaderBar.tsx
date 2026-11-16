@@ -47,7 +47,8 @@ export interface HeaderBarProps {
   useDynamicColors?: boolean; // Verde en dark, azul en light
   showHelp?: boolean;
   rightIconLabel?: string; // Label para el overflow menu
-  overflowBeforeItems?: Array<{ icon: string; label: string; onPress: () => void }>;
+  /** `disabled` es solo visual (atenuado): onPress se sigue ejecutando para poder avisar al usuario. */
+  overflowBeforeItems?: Array<{ icon: string; label: string; onPress: () => void; disabled?: boolean }>;
   overflowAfterItems?: Array<{ icon: string; label: string; onPress: () => void }>;
   showLogo?: boolean;
   isModal?: boolean;
@@ -247,7 +248,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
     // overflowBeforeItems en modo normal
     (overflowBeforeItems || []).forEach((item, i) => {
       elements.push(
-        <TouchableOpacity key={`before-${i}`} style={styles.actionButton} onPress={item.onPress} activeOpacity={0.7}>
+        <TouchableOpacity key={`before-${i}`} style={[styles.actionButton, item.disabled && { opacity: 0.4 }]} onPress={item.onPress} activeOpacity={0.7}>
           <MaterialCommunityIcons name={item.icon as any} size={24} color={dynamicTitleColor} />
         </TouchableOpacity>
       );
@@ -361,7 +362,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
         <Pressable style={[styles.dropdownMenu, { backgroundColor: theme.colors.surfaceContainer, top: menuTop }]} onPress={() => {}}>
           {/* Items antes del bloque estándar */}
           {(overflowBeforeItems || []).map((item, i) => (
-            <TouchableOpacity key={`before-${i}`} style={[styles.sheetItem, { borderLeftColor: '#9C27B0', backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { setOverflowVisible(false); item.onPress(); }} activeOpacity={0.7}>
+            <TouchableOpacity key={`before-${i}`} style={[styles.sheetItem, { borderLeftColor: '#9C27B0', backgroundColor: theme.colors.surfaceVariant }, item.disabled && { opacity: 0.4 }]} onPress={() => { setOverflowVisible(false); item.onPress(); }} activeOpacity={0.7}>
               <MaterialCommunityIcons name={item.icon as any} size={22} color="#9C27B0" />
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{item.label}</Text>
             </TouchableOpacity>

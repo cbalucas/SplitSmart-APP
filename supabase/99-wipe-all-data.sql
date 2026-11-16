@@ -4,6 +4,7 @@
 -- Ejecutar en: Supabase Dashboard → SQL Editor → New Query
 --
 -- ⚠️  ADVERTENCIA: Esto ELIMINA TODOS LOS DATOS de forma IRREVERSIBLE.
+--     (ver supabase/README.md; las fotos del bucket 'receipts' se vacían aparte)
 --     - Deja todas las tablas vacías (como recién creadas).
 --     - Reinicia los contadores SERIAL (app_versions, consolidation_assignments).
 --     - Elimina TAMBIÉN los usuarios de autenticación (auth.users).
@@ -45,13 +46,16 @@ RESTART IDENTITY CASCADE;
 -- (el SQL Editor del Dashboard los tiene).
 DELETE FROM auth.users;
 
--- ─── Storage ──────────────────────────────────────────────────────────────────
--- La app NO usa Supabase Storage: avatars y comprobantes se guardan como texto en
--- columnas (users.avatar, participants.avatar, expenses.receipt_image,
--- settlements.receipt_image) y ya se eliminaron en el TRUNCATE del paso 1.
--- Nota: Supabase bloquea el DELETE directo sobre storage.objects ("Direct deletion from
--- storage tables is not allowed"); si algún día hubiera archivos, se vacían desde
--- Dashboard → Storage o con la Storage API, no con SQL.
+-- ─── Storage (comprobantes) ───────────────────────────────────────────────────
+-- Las fotos de comprobantes viven en el bucket PRIVADO "receipts" de Supabase Storage
+-- (ver 09-receipts-storage.sql). Este script NO las borra: Supabase bloquea el DELETE
+-- directo sobre storage.objects ("Direct deletion from storage tables is not allowed").
+-- Para dejar la base 100% en cero, vaciar el bucket aparte:
+--   Dashboard → Storage → receipts → seleccionar todo → Delete
+--   (o con la Storage API / supabase-js: storage.from('receipts').remove([...paths])).
+-- El bucket y sus políticas se conservan (es estructura, no datos).
+-- Los avatares siguen guardándose como texto en columnas (users.avatar,
+-- participants.avatar) y ya se eliminaron en el TRUNCATE del paso 1.
 
 COMMIT;
 

@@ -2986,8 +2986,16 @@ export default function EventDetailScreen() {
               flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
               backgroundColor: '#9C27B018', paddingVertical: 12, borderRadius: 10,
               borderWidth: 1.5, borderColor: '#9C27B040',
+              opacity: isOnlineUser ? 1 : 0.45,
             }}
-            onPress={() => setShowQRModal(true)}
+            onPress={() => {
+              // Compartir/exportar el evento usa la nube: solo con cuenta de Google (usuario online).
+              if (!isOnlineUser) {
+                showAlert({ type: 'warning', title: t('eventDetail.qrRequiresOnlineTitle'), message: t('eventDetail.qrRequiresOnlineDesc'), buttons: [{ text: 'OK' }] });
+                return;
+              }
+              setShowQRModal(true);
+            }}
             activeOpacity={0.7}
           >
             <MaterialCommunityIcons name="qrcode" size={22} color="#9C27B0" />

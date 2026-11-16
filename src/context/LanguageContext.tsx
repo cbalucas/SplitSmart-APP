@@ -1033,8 +1033,8 @@ const translations = {
     'eventDetail.qrNotSyncedPending': '{n} registros pendientes de subir',
     'eventDetail.qrNotSyncedMissing': 'el evento no existe en la nube',
     'eventDetail.qrNewPermission': 'Generar otro QR con distinto permiso',
-    'eventDetail.qrRequiresOnlineTitle': 'Cuenta online requerida',
-    'eventDetail.qrRequiresOnlineDesc': 'Para compartir eventos por QR sincronizado necesitás registrarte con email en SplitSmart.',
+    'eventDetail.qrRequiresOnlineTitle': 'Solo con cuenta de Google',
+    'eventDetail.qrRequiresOnlineDesc': 'Compartir eventos usa la nube. Solo se habilita cuando iniciás sesión con tu cuenta de Google.',
     // Organización
     'common.close': 'Cerrar',
     'organization.title': 'Organización',
@@ -1953,8 +1953,8 @@ const translations = {
     'eventDetail.qrNotSyncedPending': '{n} records pending upload',
     'eventDetail.qrNotSyncedMissing': 'the event does not exist in the cloud',
     'eventDetail.qrNewPermission': 'Generate another QR with different permission',
-    'eventDetail.qrRequiresOnlineTitle': 'Online account required',
-    'eventDetail.qrRequiresOnlineDesc': 'To share events via synced QR, you need to register with email in SplitSmart.',
+    'eventDetail.qrRequiresOnlineTitle': 'Google account required',
+    'eventDetail.qrRequiresOnlineDesc': 'Sharing events uses the cloud. It is only enabled when you sign in with your Google account.',
     // EventCard
     'eventCard.participant': 'participant',
     'eventCard.participants': 'participants',
@@ -2812,8 +2812,8 @@ const translations = {
   'eventDetail.qrNotSyncedPending': '{n} registros pendentes de envio',
   'eventDetail.qrNotSyncedMissing': 'o evento não existe na nuvem',
   'eventDetail.qrNewPermission': 'Gerar outro QR com permissão diferente',
-  'eventDetail.qrRequiresOnlineTitle': 'Conta online necessária',
-  'eventDetail.qrRequiresOnlineDesc': 'Para compartilhar eventos por QR sincronizado, você precisa se registrar com e-mail no SplitSmart.',
+  'eventDetail.qrRequiresOnlineTitle': 'Conta Google necessária',
+  'eventDetail.qrRequiresOnlineDesc': 'Compartilhar eventos usa a nuvem. Só é habilitado quando você entra com sua conta Google.',
     // EventCard
     'eventCard.participant': 'participante',
     'eventCard.participants': 'participantes',
