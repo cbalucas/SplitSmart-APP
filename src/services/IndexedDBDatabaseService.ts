@@ -1,3 +1,4 @@
+import type { ImportProgressFn, ImportStepId } from './importProgress';
 /**
  * IndexedDBDatabaseService
  *
@@ -454,8 +455,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
 
   // ─── Participants ──────────────────────────────────────────────────────────
 
-  async importSharedEvent(payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string): Promise<Event> {
-    // Web implementation: delegates to a thin local-only import
+  async importSharedEvent(payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string, onProgress?: ImportProgressFn): Promise<Event> {
     const { v4: uuidv4 } = await import('uuid');
     const now = new Date().toISOString();
     // Colaboración en la nube (share con shareId): conservar IDs originales del
@@ -466,50 +466,250 @@ export class IndexedDBDatabaseService implements IDatabaseService {
     const newEventId = isCloudShare && payload.e?.id ? payload.e.id : uuidv4();
     const creatorId = isCloudShare && ownerId ? ownerId : null;
     const db = this._db();
-    await db.put('events', {
-      id: newEventId,
-      name: payload.e.n,
-      description: payload.e.d || null,
-      start_date: payload.e.s,
-      location: payload.e.l || null,
-      currency: payload.e.c,
-      total_amount: 0,
-      status: 'active',
-      type: 'public',
-      category: payload.e.cat || 'evento',
-      creator_id: creatorId,
-      is_locked: 0,
-      is_express: 0,
-      is_shared: 1,
-      shared_role: role,
-      share_id: shareId || null,
-      sync_status: importSyncStatus,
-      created_at: now,
-      updated_at: now,
-    });
-    const idMap: Record<string, string> = {};
-    for (const p of (payload.p || [])) {
-      const newPId = isCloudShare && p.id ? p.id : uuidv4();
-      idMap[p.id] = newPId;
-      await db.put('participants', { id: newPId, name: p.n, is_active: 1, participant_type: 'temporary', sync_status: importSyncStatus, created_at: now, updated_at: now });
-    }
-    for (const p of (payload.p || [])) {
-      const parentId = p.pp ? (idMap[p.pp] || null) : null;
-      await db.put('event_participants', { id: uuidv4(), event_id: newEventId, participant_id: idMap[p.id], role: 'member', joined_at: now, parent_participant_id: parentId });
-    }
-    for (const ex of (payload.ex || [])) {
-      const newExId = isCloudShare && ex.id ? ex.id : uuidv4();
-      idMap[ex.id] = newExId;
-      const newPayerId = idMap[ex.pid] || uuidv4();
-      await db.put('expenses', { id: newExId, event_id: newEventId, description: ex.d, amount: ex.a, currency: ex.c || payload.e.c, date: ex.dt, category: ex.cat || null, payer_id: newPayerId, payer_name: ex.pn || '', is_active: 1, sync_status: importSyncStatus, created_at: now, updated_at: now });
-      for (const sp of (payload.sp || []).filter((s: any) => s.eid === ex.id)) {
-        const newSpId = isCloudShare && sp.id ? sp.id : uuidv4();
-        await db.put('splits', { id: newSpId, expense_id: newExId, participant_id: idMap[sp.pid] || sp.pid, amount: sp.a, type: sp.t || 'equal', is_paid: 0, sync_status: importSyncStatus, created_at: now, updated_at: now });
+
+    const step = async (id: ImportStepId, fn: () => Promise<void>) => {
+      onProgress?.(id, 'running');
+      try {
+        await fn();
+        onProgress?.(id, 'ok');
+      } catch (e: any) {
+        onProgress?.(id, 'error', e?.message || String(e));
+        throw e;
       }
+    };
+    // En shares de la nube, no pisar filas que ya existan (reintento idempotente).
+    const putRow = async (store: any, row: any) => {
+      if (isCloudShare && row.id !== undefined && (await db.get(store, row.id))) return;
+      await putNew(store, row);
+    };
+    // ROLLBACK: se registra cada fila creada por este import (y el estado previo
+    // del evento si ya existía) para deshacerlo todo si algún paso falla.
+    const created: Array<{ store: any; key: any }> = [];
+    let eventBackup: any = null;
+    const rollback = async () => {
+      for (let i = created.length - 1; i >= 0; i--) {
+        try { await db.delete(created[i].store, created[i].key); } catch { /* best-effort */ }
+      }
+      if (eventBackup) { try { await db.put('events', eventBackup); } catch { /* best-effort */ } }
+    };
+    const putNew = async (store: any, row: any) => {
+      await db.put(store, row);
+      created.push({ store, key: row.id });
+    };
+    const idMap: Record<string, string> = {};
+    // placeholder=true: participante de reemplazo; queda 'pending' para subirse y no dejar referencias rotas.
+    const ensureParticipant = async (id: string, name: string, placeholder = true) => {
+      await putRow('participants', { id, name: name || '?', is_active: 1, participant_type: 'temporary', sync_status: placeholder ? 'pending' : importSyncStatus, created_at: now, updated_at: now });
+    };
+
+    try {
+    await step('event', async () => {
+      const existing = isCloudShare ? await db.get('events', newEventId) : null;
+      if (existing) {
+        // Evento propio (no compartido): no se toca ni se degrada a "viewer".
+        if (!(existing.is_shared === 1 || existing.is_shared === true)) throw new Error('EVENT_ALREADY_OWNED');
+        eventBackup = { ...existing };
+        existing.is_shared = 1; existing.shared_role = role; existing.share_id = shareId || null;
+        await db.put('events', existing);
+        return;
+      }
+      await putNew('events', {
+        id: newEventId, name: payload.e.n, description: payload.e.d || null, start_date: payload.e.s,
+        location: payload.e.l || null, currency: payload.e.c, total_amount: 0, status: 'active', type: 'public',
+        category: payload.e.cat || 'evento', creator_id: creatorId, is_locked: 0, is_express: 0, is_shared: 1,
+        shared_role: role, share_id: shareId || null, sync_status: importSyncStatus, created_at: now, updated_at: now,
+      });
+    });
+
+    await step('participants', async () => {
+      for (const p of (payload.p || [])) {
+        const newPId = isCloudShare && p.id ? p.id : uuidv4();
+        idMap[p.id] = newPId;
+        await ensureParticipant(newPId, p.n, false);
+      }
+      const links = await db.getAllFromIndex('event_participants', 'event_id', newEventId) as any[];
+      const linked = new Set(links.map((l: any) => l.participant_id));
+      for (const p of (payload.p || [])) {
+        if (linked.has(idMap[p.id])) continue;
+        const parentId = p.pp ? (idMap[p.pp] || null) : null;
+        await putNew('event_participants', { id: uuidv4(), event_id: newEventId, participant_id: idMap[p.id], role: 'member', joined_at: now, parent_participant_id: parentId });
+      }
+    });
+
+    await step('expenses', async () => {
+      for (const ex of (payload.ex || [])) {
+        const newExId = isCloudShare && ex.id ? ex.id : uuidv4();
+        idMap[ex.id] = newExId;
+        let newPayerId = idMap[ex.pid];
+        if (!newPayerId) {
+          newPayerId = isCloudShare && ex.pid ? ex.pid : uuidv4();
+          idMap[ex.pid] = newPayerId;
+          await ensureParticipant(newPayerId, ex.pn);
+        }
+        await putRow('expenses', {
+          id: newExId, event_id: newEventId, description: ex.d, amount: ex.a, currency: ex.c || payload.e.c, date: ex.dt,
+          category: ex.cat || null, payer_id: newPayerId, payer_name: ex.pn || '', is_active: 1,
+          original_amount: ex.oa ?? null, conversion_rate: ex.cr ?? 1.0, receipt_image: ex.rc ?? null,
+          sync_status: importSyncStatus, created_at: now, updated_at: now,
+        });
+        for (const sp of (payload.sp || []).filter((x: any) => x.eid === ex.id)) {
+          const newSpId = isCloudShare && sp.id ? sp.id : uuidv4();
+          let spPid = idMap[sp.pid];
+          if (!spPid) { spPid = sp.pid; await ensureParticipant(spPid, '?'); }
+          await putRow('splits', { id: newSpId, expense_id: newExId, participant_id: spPid, amount: sp.a, type: sp.t || 'equal', is_paid: 0, sync_status: importSyncStatus, created_at: now, updated_at: now });
+        }
+      }
+    });
+
+    await step('settlements', async () => {
+      for (const epy of (payload.epy || [])) {
+        const expId = idMap[epy.eid];
+        if (!expId) continue;
+        let pid = idMap[epy.pid];
+        if (!pid) { pid = epy.pid; await ensureParticipant(pid, '?'); }
+        await putRow('expense_payers', { id: isCloudShare && epy.id ? epy.id : uuidv4(), expense_id: expId, participant_id: pid, amount: epy.a, created_at: now, updated_at: now });
+      }
+      for (const st of (payload.st || [])) {
+        let fp = idMap[st.fp]; if (!fp) { fp = st.fp; await ensureParticipant(fp, st.fn); }
+        let tp = idMap[st.tp]; if (!tp) { tp = st.tp; await ensureParticipant(tp, st.tn); }
+        await putRow('settlements', {
+          id: isCloudShare && st.id ? st.id : uuidv4(), event_id: newEventId,
+          from_participant_id: fp, from_participant_name: st.fn || '', to_participant_id: tp, to_participant_name: st.tn || '',
+          amount: st.a, is_paid: st.ip ? 1 : 0, paid_at: st.pa || null, event_status: st.es || 'active', notes: st.n || null, receipt_image: st.rc ?? null,
+          sync_status: importSyncStatus, created_at: now, updated_at: now,
+        });
+      }
+      const existingCA = await db.getAllFromIndex('consolidation_assignments', 'event_id', newEventId) as any[];
+      for (const ca of (payload.ca || [])) {
+        let pay = idMap[ca.p]; if (!pay) { pay = ca.p; await ensureParticipant(pay, ca.pn); }
+        let deb = idMap[ca.d]; if (!deb) { deb = ca.d; await ensureParticipant(deb, ca.dn); }
+        if (existingCA.some((x: any) => x.payer_id === pay && x.debtor_id === deb)) continue;
+        const caKey = await db.add('consolidation_assignments', { event_id: newEventId, payer_id: pay, payer_name: ca.pn || '', debtor_id: deb, debtor_name: ca.dn || '', created_at: now, updated_at: now });
+        created.push({ store: 'consolidation_assignments', key: caKey });
+      }
+    });
+
+    await step('organization', async () => {
+      for (const ac of (payload.ac || [])) {
+        const actId = isCloudShare && ac.id ? ac.id : uuidv4();
+        idMap[ac.id] = actId;
+        await putRow('activities', { id: actId, event_id: newEventId, title: ac.t, description: ac.d || null, position: ac.pos ?? 0, created_by_user_id: ac.cb || null, created_at: now, updated_at: now, sync_status: importSyncStatus });
+      }
+      for (const ap of (payload.ap || [])) {
+        const actId = idMap[ap.aid];
+        if (!actId) continue;
+        let pid = idMap[ap.pid];
+        if (!pid) { pid = ap.pid; await ensureParticipant(pid, '?'); }
+        const dup = await db.getFromIndex('activity_participants', 'activity_participant', [actId, pid]);
+        if (dup) continue;
+        await putNew('activity_participants', { id: isCloudShare && ap.id ? ap.id : uuidv4(), activity_id: actId, participant_id: pid, created_at: now, sync_status: importSyncStatus });
+      }
+    });
+
+    } catch (err) {
+      // Falló un paso: deshacer TODO lo creado para no dejar un evento a medias.
+      await rollback();
+      throw err;
     }
+
     const imported = await this.getEventById(newEventId);
     if (!imported) throw new Error('Failed to retrieve imported event');
     return imported;
+  }
+
+  /** Verificador de integridad: filas crudas (de un evento, o de todos). */
+  async loadIntegrityDataset(eventId?: string): Promise<any> {
+    const db = this._db();
+    const all = async (store: any) => (await db.getAll(store)) as any[];
+    const [events, participants, event_participants, expenses, splits, expense_payers, settlements, activities, activity_participants, consolidation_assignments] = await Promise.all([
+      all('events'), all('participants'), all('event_participants'), all('expenses'), all('splits'),
+      all('expense_payers'), all('settlements'), all('activities'), all('activity_participants'), all('consolidation_assignments'),
+    ]);
+    if (!eventId) return { events, participants: participants.map(p => ({ id: p.id, name: p.name })), event_participants, expenses, splits, expense_payers, settlements, activities, activity_participants, consolidation_assignments };
+    const exs = expenses.filter(e => e.event_id === eventId);
+    const exIds = new Set(exs.map(e => e.id));
+    const acts = activities.filter(a => a.event_id === eventId);
+    const actIds = new Set(acts.map(a => a.id));
+    return {
+      events: events.filter(e => e.id === eventId),
+      participants: participants.map(p => ({ id: p.id, name: p.name })),
+      event_participants: event_participants.filter(e => e.event_id === eventId),
+      expenses: exs,
+      splits: splits.filter(s => exIds.has(s.expense_id)),
+      expense_payers: expense_payers.filter(p => exIds.has(p.expense_id)),
+      settlements: settlements.filter(s => s.event_id === eventId),
+      activities: acts,
+      activity_participants: activity_participants.filter(a => actIds.has(a.activity_id)),
+      consolidation_assignments: consolidation_assignments.filter(c => c.event_id === eventId),
+    };
+  }
+
+  /** Aplica reparaciones del verificador. */
+  async applyIntegrityFixes(fixes: Array<any>): Promise<number> {
+    const db = this._db();
+    const allowed = new Set(['events', 'participants', 'event_participants', 'expenses', 'splits', 'expense_payers', 'settlements', 'activities', 'activity_participants', 'consolidation_assignments']);
+    const now = new Date().toISOString();
+    let applied = 0;
+    for (const f of fixes) {
+      if (f.op === 'createParticipant') {
+        if (!(await db.get('participants', f.id))) {
+          await db.put('participants', { id: f.id, name: f.name || '?', is_active: 1, participant_type: 'temporary', sync_status: 'pending', created_at: now, updated_at: now });
+        }
+        applied++;
+      } else if (f.op === 'delete' && allowed.has(f.table)) {
+        await db.delete(f.table as any, f.key);
+        applied++;
+      }
+    }
+    return applied;
+  }
+
+  /** Datos extra del evento para un snapshot COMPLETO (misma forma que la versión móvil). */
+  async getEventShareExtras(eventId: string): Promise<any> {
+    const db = this._db();
+    const expenses = await db.getAllFromIndex('expenses', 'event_id', eventId) as any[];
+    const expenseExtras = expenses.map((e: any) => ({ id: e.id, original_amount: e.original_amount ?? null, conversion_rate: e.conversion_rate ?? null, receipt_image: e.receipt_image ?? null }));
+    const expensePayers: any[] = [];
+    for (const ex of expenses) {
+      const rows = await db.getAllFromIndex('expense_payers', 'expense_id', ex.id) as any[];
+      expensePayers.push(...rows.map((r: any) => ({ id: r.id, expense_id: r.expense_id, participant_id: r.participant_id, amount: r.amount })));
+    }
+    const settlements = await db.getAllFromIndex('settlements', 'event_id', eventId) as any[];
+    const consolidations = await db.getAllFromIndex('consolidation_assignments', 'event_id', eventId) as any[];
+    const activities = (await db.getAllFromIndex('activities', 'event_id', eventId) as any[])
+      .sort((a: any, b: any) => (a.position ?? 0) - (b.position ?? 0));
+    const activityParticipants: any[] = [];
+    for (const act of activities) {
+      activityParticipants.push(...(await db.getAllFromIndex('activity_participants', 'activity_id', act.id) as any[]));
+    }
+    return { expenseExtras, expensePayers, settlements, consolidations, activities, activityParticipants };
+  }
+
+  /** Registros del evento todavía pendientes de subir a la nube. */
+  async countPendingSyncForEvent(eventId: string): Promise<number> {
+    const db = this._db();
+    const pending = (r: any) => r && r.sync_status === 'pending';
+    let total = 0;
+    const ev = await db.get('events', eventId) as any;
+    if (pending(ev)) total++;
+    const expenses = await db.getAllFromIndex('expenses', 'event_id', eventId) as any[];
+    for (const ex of expenses) {
+      if (pending(ex)) total++;
+      const splits = await db.getAllFromIndex('splits', 'expense_id', ex.id) as any[];
+      total += splits.filter(pending).length;
+    }
+    total += (await db.getAllFromIndex('settlements', 'event_id', eventId) as any[]).filter(pending).length;
+    const activities = await db.getAllFromIndex('activities', 'event_id', eventId) as any[];
+    for (const act of activities) {
+      if (pending(act)) total++;
+      total += (await db.getAllFromIndex('activity_participants', 'activity_id', act.id) as any[]).filter(pending).length;
+    }
+    const links = await db.getAllFromIndex('event_participants', 'event_id', eventId) as any[];
+    for (const l of links) {
+      const part = await db.get('participants', l.participant_id) as any;
+      if (pending(part)) total++;
+    }
+    return total;
   }
 
   async saveEventShare(_shareId: string, _eventId: string, _direction: 'sent' | 'received', _role: 'editor' | 'viewer', _ownerName?: string): Promise<void> {

@@ -16,6 +16,9 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { showAlert } from '../../services/alertService';
+import type { ImportStepId, ImportStepStatus } from '../../services/importProgress';
+import { IMPORT_STEP_ORDER } from '../../services/importProgress';
+import { summarizeReport } from '../../services/integrity/checkIntegrity';
 import { checkForUpdate } from '../../services/UpdateService';
 import Constants from 'expo-constants';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -71,6 +74,11 @@ const HomeScreen: React.FC = () => {
   const [showCodeInput, setShowCodeInput] = useState(false);
   const [codeInput, setCodeInput] = useState('');
   const [codeLoading, setCodeLoading] = useState(false);
+  // Popup de progreso de importación (diagnóstico paso a paso)
+  const [importProgress, setImportProgress] = useState<{
+    visible: boolean; done: boolean; failed: boolean; eventId?: string;
+    steps: Record<ImportStepId, { status: ImportStepStatus; detail?: string; data?: any }>;
+  } | null>(null);
 
   // Tour
   const [tourVisible, setTourVisible] = useState(false);
@@ -356,6 +364,24 @@ const HomeScreen: React.FC = () => {
     (navigation as any).navigate('EventDetail', { eventId: event.id });
   };
 
+  // Importa mostrando un popup con el avance de cada paso (para ubicar dónde falla).
+  const importWithProgress = useCallback(async (record: any) => {
+    const initial = {} as Record<ImportStepId, { status: ImportStepStatus; detail?: string; data?: any }>;
+    IMPORT_STEP_ORDER.forEach(id => { initial[id] = { status: 'pending' }; });
+    initial.fetch = { status: 'ok' }; // si llegamos acá, el snapshot ya se obtuvo
+    setImportProgress({ visible: true, done: false, failed: false, steps: initial });
+    const onProgress = (id: ImportStepId, status: ImportStepStatus, detail?: string, data?: any) => {
+      setImportProgress(prev => prev ? { ...prev, steps: { ...prev.steps, [id]: { status, detail, data } } } : prev);
+    };
+    try {
+      const newEvent = await importSharedEvent(record.snapshot, record.role, record.shareId, record.ownerName, record.ownerId, onProgress);
+      setImportProgress(prev => prev ? { ...prev, done: true, eventId: newEvent.id } : prev);
+    } catch (e: any) {
+      console.error('❌ importWithProgress falló:', e);
+      setImportProgress(prev => prev ? { ...prev, done: true, failed: true } : prev);
+    }
+  }, [importSharedEvent]);
+
   // ── QR / Deep Link handlers ──────────────────────────────────────────────
   const processQRData = useCallback(async (raw: string) => {
     try {
@@ -394,25 +420,14 @@ const HomeScreen: React.FC = () => {
                       {
                         text: t.actions.ok,
                         onPress: async () => {
-                          try {
-                            const newEvent = await importSharedEvent(record.snapshot, record.role, shareId, record.ownerName, record.ownerId);
-                            showAlert({
-                              type: 'success',
-                              title: t.qr.importSuccess,
-                              message: t.qr.importSuccessMessage.replace('{name}', newEvent.name),
-                              buttons: [{ text: t.actions.ok, onPress: () => {
-                                (navigation as any).navigate('EventDetail', { eventId: newEvent.id });
-                              }}],
-                            });
-                          } catch {
-                            showAlert({ type: 'error', title: t.actions.error, message: t.qr.importError, buttons: [{ text: 'OK' }] });
-                          }
+                          importWithProgress({ ...record, shareId });
                         }
                       },
                     ],
                   });
                 } catch (err: any) {
-                  const msg = err?.message === 'QR_NOT_FOUND' ? t.qr.shareNotFound : t.qr.importError;
+                  const msg = err?.message === 'QR_NOT_FOUND' ? t.qr.shareNotFound : `${t.qr.importError}
+(${err?.message || err})`;
                   showAlert({ type: 'error', title: t.actions.error, message: msg, buttons: [{ text: 'OK' }] });
                 }
               }
@@ -463,7 +478,7 @@ const HomeScreen: React.FC = () => {
     } catch {
       showAlert({ type: 'error', title: t.actions.error, message: t.qr.invalidQR, buttons: [{ text: 'OK' }] });
     }
-  }, [importSharedEvent, navigation, t]);
+  }, [importSharedEvent, importWithProgress, navigation, t]);
 
   // Confirma e importa un evento a partir de un record de share (usado por el ingreso manual de código).
   const confirmImportRecord = useCallback((record: any) => {
@@ -480,24 +495,12 @@ const HomeScreen: React.FC = () => {
         {
           text: t.actions.ok,
           onPress: async () => {
-            try {
-              const newEvent = await importSharedEvent(record.snapshot, record.role, record.shareId, record.ownerName, record.ownerId);
-              showAlert({
-                type: 'success',
-                title: t.qr.importSuccess,
-                message: t.qr.importSuccessMessage.replace('{name}', newEvent.name),
-                buttons: [{ text: t.actions.ok, onPress: () => {
-                  (navigation as any).navigate('EventDetail', { eventId: newEvent.id });
-                }}],
-              });
-            } catch {
-              showAlert({ type: 'error', title: t.actions.error, message: t.qr.importError, buttons: [{ text: 'OK' }] });
-            }
+            importWithProgress(record);
           }
         },
       ],
     });
-  }, [importSharedEvent, navigation, t]);
+  }, [importWithProgress, t]);
 
   // Vincula un evento ingresando el código corto manualmente (sin escanear el QR).
   const handleCodeSubmit = useCallback(async () => {
@@ -514,7 +517,8 @@ const HomeScreen: React.FC = () => {
       confirmImportRecord(record);
     } catch (err: any) {
       setCodeLoading(false);
-      const msg = err?.message === 'QR_NOT_FOUND' ? t.qr.codeNotFound : t.qr.importError;
+      const msg = err?.message === 'QR_NOT_FOUND' ? t.qr.codeNotFound : `${t.qr.importError}
+(${err?.message || err})`;
       showAlert({ type: 'error', title: t.actions.error, message: msg, buttons: [{ text: 'OK' }] });
     }
   }, [codeInput, confirmImportRecord, t]);
@@ -878,6 +882,56 @@ const HomeScreen: React.FC = () => {
               <MaterialCommunityIcons name="keyboard-outline" size={20} color="#FFFFFF" />
               <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>{t.qr.enterCodeButton}</Text>
             </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* ── Modal progreso de importación ─────────────────────────────── */}
+      <Modal visible={!!importProgress?.visible} transparent animationType="fade" onRequestClose={() => { if (importProgress?.done) setImportProgress(null); }}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
+          <View style={{ backgroundColor: theme.colors.surface, borderRadius: 20, padding: 24, width: '100%', maxWidth: 380 }}>
+            <Text style={{ fontSize: 18, fontWeight: '700', color: theme.colors.onSurface, marginBottom: 16 }}>{t.qr.progressTitle}</Text>
+            {importProgress && IMPORT_STEP_ORDER.filter(id => id !== 'fetch').map(id => {
+              const st = importProgress.steps[id];
+              const labels: Record<string, string> = {
+                event: t.qr.stepEvent, participants: t.qr.stepParticipants, expenses: t.qr.stepExpenses, settlements: t.qr.stepSettlements,
+                organization: t.qr.stepOrganization, collaborator: t.qr.stepCollaborator, sync: t.qr.stepSync, verify: t.qr.stepVerify,
+              };
+              const icon = st.status === 'ok' ? { n: 'check-circle', c: '#2E7D32' }
+                : st.status === 'error' ? { n: 'close-circle', c: '#C62828' }
+                : st.status === 'running' ? { n: 'progress-clock', c: '#F9A825' }
+                : st.status === 'skipped' ? { n: 'minus-circle-outline', c: '#9E9E9E' }
+                : { n: 'circle-outline', c: '#9E9E9E' };
+              const detail = st.status === 'skipped' ? t.qr.stepNotIncluded
+                : st.detail === 'NO_SESSION' ? t.qr.errNoSession
+                : st.detail === 'EVENT_ALREADY_OWNED' ? t.qr.errOwnEvent
+                : (id === 'verify' && st.data) ? summarizeReport(st.data, 6, language)
+                : st.detail;
+              return (
+                <View key={id} style={{ marginBottom: 10 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <MaterialCommunityIcons name={icon.n as any} size={22} color={icon.c} />
+                    <Text style={{ fontSize: 15, color: theme.colors.onSurface, flex: 1 }}>{labels[id]}</Text>
+                  </View>
+                  {!!detail && (
+                    <Text selectable style={{ fontSize: 12, color: st.status === 'error' ? '#C62828' : theme.colors.onSurfaceVariant, marginLeft: 32, marginTop: 2 }}>{detail}</Text>
+                  )}
+                </View>
+              );
+            })}
+            {importProgress?.done && (
+              <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
+                <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.colors.surfaceVariant }} onPress={() => setImportProgress(null)}>
+                  <Text style={{ fontWeight: '700', color: theme.colors.onSurface }}>{t.qr.progressClose}</Text>
+                </TouchableOpacity>
+                {!importProgress.failed && !!importProgress.eventId && (
+                  <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: '#9C27B0' }}
+                    onPress={() => { const id = importProgress.eventId; setImportProgress(null); (navigation as any).navigate('EventDetail', { eventId: id }); }}>
+                    <Text style={{ fontWeight: '700', color: '#FFFFFF' }}>{t.qr.progressOpen}</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+            )}
           </View>
         </View>
       </Modal>

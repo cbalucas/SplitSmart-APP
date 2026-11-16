@@ -25,6 +25,7 @@ const isDemoUserId = (id?: string | null) => id === DEMO_USER_ID;
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabase } from './supabase';
+import { ReceiptStorageService } from './ReceiptStorageService';
 import { IDatabaseService } from './IDatabaseService';
 import { ISyncService, SyncResult, SyncableTable } from './ISyncService';
 
@@ -380,6 +381,7 @@ export class SupabaseSyncService implements ISyncService {
         // gastos cuyo pagador aún no está en la nube; se reintentan luego.
         const validPayerIds = await this._existingIds('participants', pendingExpenses.map(ex => ex.payer_id));
         const syncableExpenses = pendingExpenses.filter(ex => validPayerIds.has(ex.payer_id));
+        const exReceipts = await ReceiptStorageService.prepareMany('expense', syncableExpenses);
         const expensesToUpsert = syncableExpenses.map(ex => ({
           id: ex.id,
           event_id: ex.event_id,
@@ -392,7 +394,7 @@ export class SupabaseSyncService implements ISyncService {
           category: ex.category || null,
           payer_id: ex.payer_id,
           payer_name: ex.payer_name || '',
-          receipt_image: ex.receipt_image || null,
+          receipt_image: exReceipts.values.get(ex.id) ?? null,
           is_active: ex.is_active === 1 || ex.is_active === true,
           created_at: ex.created_at || new Date().toISOString(),
           updated_at: ex.updated_at || new Date().toISOString(),
@@ -404,7 +406,8 @@ export class SupabaseSyncService implements ISyncService {
             .upsert(expensesToUpsert, { onConflict: 'id' });
 
           if (!exError) {
-            await this._markSynced(db, 'expenses', syncableExpenses.map(ex => ex.id));
+            // Si la subida del comprobante falló, el gasto queda pendiente para reintentar.
+            await this._markSynced(db, 'expenses', syncableExpenses.filter(ex => !exReceipts.failed.has(ex.id)).map(ex => ex.id));
             pushed += syncableExpenses.length;
           } else {
             console.warn('⚠️ SyncPush expenses error:', exError.message);
@@ -476,6 +479,7 @@ export class SupabaseSyncService implements ISyncService {
         const syncableSettlements = pendingSettlements.filter(
           s => validStPids.has(s.from_participant_id) && validStPids.has(s.to_participant_id)
         );
+        const stReceipts = await ReceiptStorageService.prepareMany('settlement', syncableSettlements);
         const settlementsToUpsert = syncableSettlements.map(s => ({
           id: s.id,
           event_id: s.event_id,
@@ -487,7 +491,7 @@ export class SupabaseSyncService implements ISyncService {
           is_paid: s.is_paid === 1 || s.is_paid === true,
           paid_at: s.paid_at || null,
           event_status: s.event_status || 'active',
-          receipt_image: s.receipt_image || null,
+          receipt_image: stReceipts.values.get(s.id) ?? null,
           notes: s.notes || null,
           created_at: s.created_at || new Date().toISOString(),
           updated_at: s.updated_at || new Date().toISOString(),
@@ -499,7 +503,7 @@ export class SupabaseSyncService implements ISyncService {
             .upsert(settlementsToUpsert, { onConflict: 'id' });
 
           if (!stError) {
-            await this._markSynced(db, 'settlements', syncableSettlements.map(s => s.id));
+            await this._markSynced(db, 'settlements', syncableSettlements.filter(s => !stReceipts.failed.has(s.id)).map(s => s.id));
             pushed += syncableSettlements.length;
           } else {
             console.warn('⚠️ SyncPush settlements error:', stError.message);
@@ -811,7 +815,7 @@ export class SupabaseSyncService implements ISyncService {
       if (cloudExpenses && cloudExpenses.length > 0) {
         for (const ex of cloudExpenses) {
           const localEx: any = await db.getFirstAsync(
-            `SELECT sync_status, updated_at FROM expenses WHERE id = ?`, [ex.id]
+            `SELECT sync_status, updated_at, receipt_image FROM expenses WHERE id = ?`, [ex.id]
           );
           if (!this._remoteWins(localEx, ex.updated_at)) {
             cloudExpenseIds.push(ex.id);
@@ -833,7 +837,7 @@ export class SupabaseSyncService implements ISyncService {
             [
               ex.id, ex.event_id, ex.description, ex.amount, ex.currency,
               ex.original_amount ?? null, ex.conversion_rate ?? 1.0, ex.date,
-              ex.category ?? null, ex.payer_id, ex.payer_name ?? '', ex.receipt_image ?? null,
+              ex.category ?? null, ex.payer_id, ex.payer_name ?? '', this._mergeReceipt(localEx?.receipt_image, ex.receipt_image),
               ex.is_active ? 1 : 0, ex.created_at, ex.updated_at,
             ]
           );
@@ -888,7 +892,7 @@ export class SupabaseSyncService implements ISyncService {
       if (cloudSettlements) {
         for (const s of cloudSettlements) {
           const localS: any = await db.getFirstAsync(
-            `SELECT sync_status, updated_at FROM settlements WHERE id = ?`, [s.id]
+            `SELECT sync_status, updated_at, receipt_image FROM settlements WHERE id = ?`, [s.id]
           );
           if (!this._remoteWins(localS, s.updated_at)) continue;
 
@@ -909,7 +913,7 @@ export class SupabaseSyncService implements ISyncService {
               s.id, s.event_id, s.from_participant_id, s.from_participant_name,
               s.to_participant_id, s.to_participant_name, s.amount,
               s.is_paid ? 1 : 0, s.paid_at ?? null, s.event_status ?? 'active',
-              s.receipt_image ?? null, s.notes ?? null, s.created_at, s.updated_at,
+              this._mergeReceipt(localS?.receipt_image, s.receipt_image), s.notes ?? null, s.created_at, s.updated_at,
             ]
           );
           pulled++;
@@ -1124,6 +1128,11 @@ export class SupabaseSyncService implements ISyncService {
   //  - Sin fila local → sí (traer el remoto).
   //  - Local con cambios sin sincronizar (pending) → no (se sube en el push).
   //  - Local igual o más nuevo que el remoto → no (se prioriza el dato más nuevo).
+  /** Regla de pull para comprobantes: ver ReceiptStorageService.mergeOnPull. */
+  private _mergeReceipt(localReceipt: any, remoteReceipt: any): string | null {
+    return ReceiptStorageService.mergeOnPull(localReceipt, remoteReceipt);
+  }
+
   private _remoteWins(localRow: any, remoteUpdatedAt?: string | null): boolean {
     if (!localRow) return true;
     if (localRow.sync_status === 'pending') return false;
@@ -1826,8 +1835,12 @@ export class SupabaseSyncService implements ISyncService {
       if (relevantExpenses.length > 0) {
         // Guardia FK: expenses.payer_id → participants.id (RESTRICT).
         const validPayerIds = await this._existingIds('participants', relevantExpenses.map((ex) => ex.payer_id));
-        const expensesToUpsert = (await this._notOlderThanRemote('expenses', relevantExpenses, stamps))
-          .filter((ex: any) => validPayerIds.has(ex.payer_id))
+        const exCandidatesW = (await this._notOlderThanRemote('expenses', relevantExpenses, stamps))
+          .filter((ex: any) => validPayerIds.has(ex.payer_id));
+        // Solo se suben comprobantes de lo que realmente se envía (la web reenvía todo en cada push,
+        // así que una subida fallida se reintenta sola en el próximo sync).
+        const exReceiptsW = await ReceiptStorageService.prepareMany('expense', exCandidatesW);
+        const expensesToUpsert = exCandidatesW
           .map((ex) => ({
           id: ex.id,
           event_id: ex.event_id,
@@ -1840,7 +1853,7 @@ export class SupabaseSyncService implements ISyncService {
           category: ex.category || null,
           payer_id: ex.payer_id,
           payer_name: ex.payer_name || '',
-          receipt_image: ex.receipt_image || null,
+          receipt_image: exReceiptsW.values.get(ex.id) ?? null,
           is_active: ex.is_active === 1 || ex.is_active === true,
           created_at: ex.created_at || new Date().toISOString(),
           updated_at: ex.updated_at || new Date().toISOString(),
@@ -1896,8 +1909,10 @@ export class SupabaseSyncService implements ISyncService {
         // Guardia FK: settlements.from/to_participant_id → participants.id (RESTRICT).
         const validStPids = await this._existingIds('participants',
           relevantSettlements.flatMap((s) => [s.from_participant_id, s.to_participant_id]));
-        const settlementsToUpsert = (await this._notOlderThanRemote('settlements', relevantSettlements, stamps))
-          .filter((s: any) => validStPids.has(s.from_participant_id) && validStPids.has(s.to_participant_id))
+        const stCandidatesW = (await this._notOlderThanRemote('settlements', relevantSettlements, stamps))
+          .filter((s: any) => validStPids.has(s.from_participant_id) && validStPids.has(s.to_participant_id));
+        const stReceiptsW = await ReceiptStorageService.prepareMany('settlement', stCandidatesW);
+        const settlementsToUpsert = stCandidatesW
           .map((s) => ({
           id: s.id,
           event_id: s.event_id,
@@ -1909,7 +1924,7 @@ export class SupabaseSyncService implements ISyncService {
           is_paid: s.is_paid === 1 || s.is_paid === true,
           paid_at: s.paid_at || null,
           event_status: s.event_status || 'active',
-          receipt_image: s.receipt_image || null,
+          receipt_image: stReceiptsW.values.get(s.id) ?? null,
           notes: s.notes || null,
           created_at: s.created_at || new Date().toISOString(),
           updated_at: s.updated_at || new Date().toISOString(),
@@ -2169,6 +2184,7 @@ export class SupabaseSyncService implements ISyncService {
         for (const ex of cloudExpenses) {
           cloudExpenseIds.push(ex.id);
           if (!(await this._remoteWinsWeb(db, 'expenses', ex.id, ex.updated_at))) continue;
+          const localExW: any = await db.get('expenses', ex.id).catch(() => null);
           await db.put('expenses', {
             id: ex.id,
             event_id: ex.event_id,
@@ -2181,7 +2197,7 @@ export class SupabaseSyncService implements ISyncService {
             category: ex.category ?? null,
             payer_id: ex.payer_id,
             payer_name: ex.payer_name ?? '',
-            receipt_image: ex.receipt_image ?? null,
+            receipt_image: this._mergeReceipt(localExW?.receipt_image, ex.receipt_image),
             is_active: ex.is_active ? 1 : 0,
             created_at: ex.created_at,
             updated_at: ex.updated_at,
@@ -2220,6 +2236,7 @@ export class SupabaseSyncService implements ISyncService {
       if (cloudSettlements) {
         for (const s of cloudSettlements) {
           if (!(await this._remoteWinsWeb(db, 'settlements', s.id, s.updated_at))) continue;
+          const localSW: any = await db.get('settlements', s.id).catch(() => null);
           await db.put('settlements', {
             id: s.id,
             event_id: s.event_id,
@@ -2231,7 +2248,7 @@ export class SupabaseSyncService implements ISyncService {
             is_paid: s.is_paid ? 1 : 0,
             paid_at: s.paid_at ?? null,
             event_status: s.event_status ?? 'active',
-            receipt_image: s.receipt_image ?? null,
+            receipt_image: this._mergeReceipt(localSW?.receipt_image, s.receipt_image),
             notes: s.notes ?? null,
             created_at: s.created_at,
             updated_at: s.updated_at,

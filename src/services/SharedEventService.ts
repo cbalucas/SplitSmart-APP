@@ -16,7 +16,7 @@ import { supabase } from './supabase';
 
 /** Snapshot compacto del evento que se almacena en Supabase. */
 export interface SharedEventSnapshot {
-  v: number;                                       // versión del formato (1)
+  v: number;                                       // versión del formato (1 = básico, 2 = evento completo)
   role: 'editor' | 'viewer';                      // permiso otorgado al receptor
   e: {                                             // datos del evento
     id: string; n: string; d: string;
@@ -26,10 +26,17 @@ export interface SharedEventSnapshot {
   ex: Array<{                                      // gastos
     id: string; d: string; a: number; dt: string;
     c: string; cat: string; pid: string; pn: string;
+    rc?: string;                                   // v2: referencia de comprobante en Storage
   }>;
   sp: Array<{                                      // splits
     id: string; eid: string; pid: string; a: number; t: string;
   }>;
+  // v2: evento completo
+  epy?: Array<{ id: string; eid: string; pid: string; a: number }>;                 // pagadores múltiples
+  st?: Array<{ id: string; fp: string; fn: string; tp: string; tn: string; a: number; ip: number; pa?: string; es?: string; n?: string; rc?: string }>; // liquidaciones (rc = comprobante)
+  ca?: Array<{ p: string; pn: string; d: string; dn: string }>;                     // consolidación
+  ac?: Array<{ id: string; t: string; d?: string; pos: number; cb?: string }>;      // actividades (Organización)
+  ap?: Array<{ id: string; aid: string; pid: string }>;                             // participantes de actividades
 }
 
 export interface SharedEventRecord {

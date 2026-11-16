@@ -42,7 +42,8 @@ import { showAlert } from '../../services/alertService';
 import { selfParticipantId } from '../../utils/selfParticipant';
 import { fetchVersionInfo, isNewerVersion, RemoteVersionInfo } from '../../services/UpdateService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import TutorialOverlay from '../../components/TutorialOverlay';
+import TutorialOverlay from '../../components/TutorialOverlay';
+
 import Constants from 'expo-constants';
 import changelog from '../../constants/changelog.json';
 type ChangelogVersion = { version: string; date: string; sections: { title: string; items: string[] }[] };
@@ -769,6 +770,36 @@ const ProfileScreen: React.FC = () => {
         ] });
     } catch (error) {
       showAlert({ type: 'error', title: t('error'), message: t('profile.message.exportError') });
+    }
+  };
+
+  const handleCheckIntegrity = async () => {
+    try {
+      const { IntegrityService } = await import('../../services/integrity/IntegrityService');
+      const { summarizeReport } = await import('../../services/integrity/checkIntegrity');
+      const report = await IntegrityService.check(databaseService as any);
+      if (report.issues.length === 0) {
+        showAlert({ type: 'success', title: t('profile.integrityCheck'), message: t('profile.integrityOk').replace('{n}', String(report.checkedEvents)), buttons: [{ text: 'OK' }] });
+        return;
+      }
+      const message = `${t('profile.integrityFound').replace('{e}', String(report.errors)).replace('{w}', String(report.warnings))}\n\n${summarizeReport(report, 12, language)}`;
+      const buttons: any[] = [{ text: 'OK', style: 'cancel' }];
+      if (report.fixable > 0) {
+        buttons.push({
+          text: t('profile.integrityRepair'),
+          onPress: async () => {
+            try {
+              const n = await IntegrityService.repair(databaseService as any, report.issues);
+              showAlert({ type: 'success', title: t('profile.integrityCheck'), message: t('profile.integrityRepaired').replace('{n}', String(n)), buttons: [{ text: 'OK' }] });
+            } catch (e: any) {
+              showAlert({ type: 'error', title: t('error'), message: `${t('profile.integrityFailed')}: ${e?.message || e}`, buttons: [{ text: 'OK' }] });
+            }
+          },
+        });
+      }
+      showAlert({ type: 'warning', title: t('profile.integrityCheck'), message, buttons });
+    } catch (e: any) {
+      showAlert({ type: 'error', title: t('error'), message: `${t('profile.integrityFailed')}: ${e?.message || e}`, buttons: [{ text: 'OK' }] });
     }
   };
 
@@ -1674,6 +1705,13 @@ const ProfileScreen: React.FC = () => {
             <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: '#4CAF50' }]} onPress={handleImportData}>
               <MaterialCommunityIcons name="database-import" size={22} color="#4CAF50" />
               <Text style={styles.infoNavCardTitle}>{t('profile.importData')}</Text>
+            </TouchableOpacity>
+          </View>
+          {/* Fila 3: Verificar integridad */}
+          <View style={[styles.statsGrid, { marginTop: 10 }]}>
+            <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: '#FF9800' }]} onPress={handleCheckIntegrity}>
+              <MaterialCommunityIcons name="shield-check-outline" size={22} color="#FF9800" />
+              <Text style={styles.infoNavCardTitle}>{t('profile.integrityCheck')}</Text>
             </TouchableOpacity>
           </View>
         </ProfileSection>

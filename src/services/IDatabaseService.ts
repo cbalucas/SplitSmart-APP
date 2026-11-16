@@ -1,3 +1,4 @@
+import type { ImportProgressFn } from './importProgress';
 import { Event, Participant, Expense, EventParticipant, Split, Payment, Activity, ActivityTemplate } from '../types';
 
 /**
@@ -23,7 +24,15 @@ export interface IDatabaseService {
   deleteEvent(id: string): Promise<void>;
   getEvents(): Promise<Event[]>;
   getEventById(eventId: string): Promise<Event | null>;
-  importSharedEvent(payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string): Promise<Event>;
+  importSharedEvent(payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string, onProgress?: ImportProgressFn): Promise<Event>;
+  /** Datos extra del evento para armar un snapshot COMPLETO (actividades, liquidaciones, pagadores, consolidación). */
+  getEventShareExtras?(eventId: string): Promise<any>;
+  /** Verificador de integridad: carga filas crudas (un evento o todos). */
+  loadIntegrityDataset?(eventId?: string): Promise<any>;
+  /** Aplica reparaciones seguras del verificador. Devuelve cuántas se aplicaron. */
+  applyIntegrityFixes?(fixes: Array<any>): Promise<number>;
+  /** Cantidad de registros del evento con sync_status = 'pending'. */
+  countPendingSyncForEvent?(eventId: string): Promise<number>;
   saveEventShare(shareId: string, eventId: string, direction: 'sent' | 'received', role: 'editor' | 'viewer', ownerName?: string): Promise<void>;
   getEventShares(eventId?: string): Promise<any[]>;
 

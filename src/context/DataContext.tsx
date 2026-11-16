@@ -1,8 +1,10 @@
+import type { ImportProgressFn } from '../services/importProgress';
 ﻿import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { AppState, AppStateStatus, Platform } from 'react-native';
 import { Event, Participant, Expense, EventParticipant, Split, Payment, Activity, ActivityTemplate } from '../types';
 import { databaseService } from '../services/DatabaseFactory';
 import { syncService } from '../services/SyncFactory';
+import { ReceiptStorageService } from '../services/ReceiptStorageService';
 import { supabase } from '../services/supabase';
 import { notificationService } from '../services/NotificationService';
 import { useAuth } from './AuthContext';
@@ -40,7 +42,7 @@ interface DataContextValue {
   addEvent: (event: Partial<Event>) => Promise<void>;
   updateEvent: (id: string, updates: Partial<Event>) => Promise<void>;
   deleteEvent: (id: string) => Promise<void>;
-  importSharedEvent: (payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string) => Promise<Event>;
+  importSharedEvent: (payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string, onProgress?: ImportProgressFn) => Promise<Event>;
   /** Sube un snapshot del evento a Supabase. Retorna el share_id (UUID para QR) y el código corto legible. Requiere usuario online. */
   createShareLink: (eventId: string, role: 'editor' | 'viewer') => Promise<{ shareId: string; shortCode: string }>;
   /** Actualiza el snapshot en Supabase con los datos actuales del evento. */
@@ -1729,24 +1731,28 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, [refreshData, backgroundPush]);
 
-  const importSharedEvent = useCallback(async (payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string): Promise<Event> => {
-    const newEvent = await databaseService.importSharedEvent(payload, role, shareId, ownerName, ownerId);
+  const importSharedEvent = useCallback(async (payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string, onProgress?: ImportProgressFn): Promise<Event> => {
+    const newEvent = await databaseService.importSharedEvent(payload, role, shareId, ownerName, ownerId, onProgress);
     // Registrar al usuario como colaborador en la nube (solo shares con shareId).
     // Esto habilita las políticas RLS: editor → puede escribir gastos; viewer → solo lee.
     if (shareId) {
+      onProgress?.('collaborator', 'running');
       try {
         const { data: { session } } = await supabase.auth.getSession();
         const uid = session?.user?.id;
         if (!uid) {
+          onProgress?.('collaborator', 'error', 'NO_SESSION');
           console.error('❌ importSharedEvent: sesión no disponible, no se pudo registrar colaborador', {
             shareId, eventId: newEvent.id, role
           });
-          return newEvent; // Retornar pero colaborador no registrado
-        }
+        } else {
         const SharedEventService = (await import('../services/SharedEventService')).default;
         await SharedEventService.registerCollaborator(newEvent.id, uid, role, shareId);
         console.log('✅ Colaborador registrado en event_collaborators:', { eventId: newEvent.id, uid, role, shareId });
+        onProgress?.('collaborator', 'ok');
+        }
       } catch (e) {
+        onProgress?.('collaborator', 'error', (e as any)?.message || String(e));
         // No bloquear el import si el registro de colaborador falla (p.ej. offline).
         // Pero loguear con ERROR para que sea visible: esto explica por qué las ediciones no propagan.
         console.error('❌ importSharedEvent → registerCollaborator falló (ediciones no propagarán hasta que se registre):', {
@@ -1757,65 +1763,119 @@ export function DataProvider({ children }: { children: ReactNode }) {
         });
       }
     }
-    await refreshData();
-    // Subir el evento importado a Supabase para que sea accesible desde otros dispositivos
-    backgroundPush();
+    onProgress?.('sync', 'running');
+    try {
+      await refreshData();
+      // Subir el evento importado a Supabase para que sea accesible desde otros dispositivos
+      backgroundPush();
+      onProgress?.('sync', 'ok');
+    } catch (e) {
+      onProgress?.('sync', 'error', (e as any)?.message || String(e));
+      throw e;
+    }
+    // Verificación de integridad del evento recién importado (informativa, no bloquea).
+    onProgress?.('verify', 'running');
+    try {
+      const { IntegrityService } = await import('../services/integrity/IntegrityService');
+      const { summarizeReport } = await import('../services/integrity/checkIntegrity');
+      const report = await IntegrityService.check(databaseService as any, newEvent.id);
+      // Solo los ERRORES marcan el paso en rojo; los avisos se muestran pero el paso queda OK.
+      if (report.issues.length === 0) onProgress?.('verify', 'ok');
+      else onProgress?.('verify', report.errors > 0 ? 'error' : 'ok', summarizeReport(report, 6), report);
+    } catch (e) {
+      onProgress?.('verify', 'error', (e as any)?.message || String(e));
+    }
     return newEvent;
   }, [refreshData, backgroundPush]);
+
+  /** Arma el snapshot COMPLETO del evento (todo lo que ve el dueño). */
+  const buildShareSnapshot = useCallback(async (eventId: string, role: 'editor' | 'viewer') => {
+    const [ev, participants, expenses, splits, extras] = await Promise.all([
+      databaseService.getEventById(eventId),
+      databaseService.getEventParticipants(eventId),
+      databaseService.getExpensesByEvent(eventId),
+      databaseService.getSplitsByEvent(eventId),
+      (databaseService as any).getEventShareExtras ? (databaseService as any).getEventShareExtras(eventId) : Promise.resolve({}),
+    ]);
+    if (!ev) throw new Error('Event not found');
+    const exExtra = new Map<string, any>((extras.expenseExtras || []).map((r: any) => [r.id, r]));
+    return {
+      v: 2,
+      role,
+      e: { id: ev.id, n: ev.name, d: ev.description || '', s: ev.startDate, l: ev.location || '', c: ev.currency, cat: ev.category || 'evento' },
+      p: participants.map(p => ({ id: p.id, n: p.name, pp: (p as any).parentParticipantId || undefined })),
+      ex: expenses.map(e => {
+        const x = exExtra.get(e.id);
+        return { id: e.id, d: e.description, a: e.amount, dt: e.date, c: e.currency, cat: e.category || '', pid: e.payerId, pn: e.payerName || '',
+          oa: x?.original_amount ?? undefined, cr: x?.conversion_rate ?? undefined,
+          rc: ReceiptStorageService.cloudRefFor('expense', { id: e.id, event_id: eventId, receipt_image: x?.receipt_image ?? (e as any).receiptImage }) };
+      }),
+      sp: splits.map(s => ({ id: s.id, eid: s.expenseId, pid: s.participantId, a: s.amount, t: s.type || 'equal' })),
+      epy: (extras.expensePayers || []).map((r: any) => ({ id: r.id, eid: r.expense_id, pid: r.participant_id, a: r.amount })),
+      st: (extras.settlements || []).map((r: any) => ({ id: r.id, fp: r.from_participant_id, fn: r.from_participant_name, tp: r.to_participant_id, tn: r.to_participant_name,
+        a: r.amount, ip: r.is_paid ? 1 : 0, pa: r.paid_at || undefined, es: r.event_status, n: r.notes || undefined,
+        rc: ReceiptStorageService.cloudRefFor('settlement', { id: r.id, event_id: eventId, receipt_image: r.receipt_image }) })),
+      ca: (extras.consolidations || []).map((r: any) => ({ p: r.payer_id, pn: r.payer_name, d: r.debtor_id, dn: r.debtor_name })),
+      ac: (extras.activities || []).map((r: any) => ({ id: r.id, t: r.title, d: r.description || undefined, pos: r.position ?? 0, cb: r.created_by_user_id || undefined })),
+      ap: (extras.activityParticipants || []).map((r: any) => ({ id: r.id, aid: r.activity_id, pid: r.participant_id })),
+    };
+  }, []);
+
+  /**
+   * Exige que el evento esté 100% sincronizado en la nube antes de compartirlo.
+   * Sin esto, el invitado no podría registrarse como colaborador (FK a events)
+   * ni recibir todos los datos. Sube lo pendiente y verifica; si no se logra, aborta.
+   */
+  const ensureEventSyncedForShare = useCallback(async (eventId: string) => {
+    // Error con código para que la UI lo muestre traducido (detail: NO_SYNC | PENDING:<n> | NOT_IN_CLOUD | texto técnico).
+    const notSynced = (detail?: string) => {
+      const err: any = new Error(`EVENT_NOT_SYNCED${detail ? `: ${detail}` : ''}`);
+      err.code = 'EVENT_NOT_SYNCED';
+      err.detail = detail;
+      return err;
+    };
+    const dbs: any = databaseService;
+    const countPending = async () => (dbs.countPendingSyncForEvent ? await dbs.countPendingSyncForEvent(eventId) : 0);
+
+    // 1) Sincronización FORZADA (siempre, haya o no pendientes aparentes).
+    if (!syncUserId || !syncService.isEnabled) throw notSynced('NO_SYNC');
+    const result = await syncService.push(syncUserId);
+    if (!result.success) throw notSynced(result.error);
+    // 2) Verificar que no quede nada pendiente localmente.
+    const left = await countPending();
+    if (left > 0) throw notSynced(`PENDING:${left}`);
+    // 3) Verificar que el evento realmente está en la nube.
+    const { data, error } = await supabase.from('events').select('id').eq('id', eventId).maybeSingle();
+    if (error) throw notSynced(error.message);
+    if (!data) throw notSynced('NOT_IN_CLOUD');
+  }, [syncUserId]);
 
   const createShareLink = useCallback(async (eventId: string, role: 'editor' | 'viewer'): Promise<{ shareId: string; shortCode: string }> => {
     const SharedEventService = (await import('../services/SharedEventService')).default;
     // Obtener el owner_id desde la sesión REAL de Supabase para garantizar que
     // auth.uid() = owner_id (requisito de la política RLS shared_events_insert).
-    // Sin sesión activa el INSERT es rechazado por RLS → error genérico.
     const { data: { session } } = await supabase.auth.getSession();
     const ownerId = session?.user?.id;
     if (!ownerId) throw new Error('REQUIRES_ONLINE');
-    // Obtener datos del evento
-    const [ev, participants, expenses, splits] = await Promise.all([
-      databaseService.getEventById(eventId),
-      databaseService.getEventParticipants(eventId),
-      databaseService.getExpensesByEvent(eventId),
-      databaseService.getSplitsByEvent(eventId),
-    ]);
-    if (!ev) throw new Error('Event not found');
-    const snapshot = {
-      v: 1,
-      role,
-      e: { id: ev.id, n: ev.name, d: ev.description || '', s: ev.startDate, l: ev.location || '', c: ev.currency, cat: ev.category || 'evento' },
-      p: participants.map(p => ({ id: p.id, n: p.name, pp: (p as any).parentParticipantId || undefined })),
-      ex: expenses.map(e => ({ id: e.id, d: e.description, a: e.amount, dt: e.date, c: e.currency, cat: e.category || '', pid: e.payerId, pn: e.payerName || '' })),
-      sp: splits.map(s => ({ id: s.id, eid: s.expenseId, pid: s.participantId, a: s.amount, t: s.type || 'equal' })),
-    };
+    // Regla: no se puede compartir un evento que no esté sincronizado.
+    await ensureEventSyncedForShare(eventId);
+    const snapshot = await buildShareSnapshot(eventId, role);
     const { shareId, shortCode } = await SharedEventService.createShare(snapshot as any, ownerId, user?.name || 'SplitSmart');
     // Guardar registro local
     await databaseService.saveEventShare(shareId, eventId, 'sent', role);
     return { shareId, shortCode };
-  }, [user, refreshData]);
+  }, [user, ensureEventSyncedForShare, buildShareSnapshot]);
 
   const refreshShareLink = useCallback(async (shareId: string, eventId: string, role: 'editor' | 'viewer'): Promise<void> => {
     const SharedEventService = (await import('../services/SharedEventService')).default;
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.user?.id) throw new Error('REQUIRES_ONLINE');
-    const [ev, participants, expenses, splits] = await Promise.all([
-      databaseService.getEventById(eventId),
-      databaseService.getEventParticipants(eventId),
-      databaseService.getExpensesByEvent(eventId),
-      databaseService.getSplitsByEvent(eventId),
-    ]);
-    if (!ev) throw new Error('Event not found');
-    const snapshot = {
-      v: 1,
-      role,
-      e: { id: ev.id, n: ev.name, d: ev.description || '', s: ev.startDate, l: ev.location || '', c: ev.currency, cat: ev.category || 'evento' },
-      p: participants.map(p => ({ id: p.id, n: p.name, pp: (p as any).parentParticipantId || undefined })),
-      ex: expenses.map(e => ({ id: e.id, d: e.description, a: e.amount, dt: e.date, c: e.currency, cat: e.category || '', pid: e.payerId, pn: e.payerName || '' })),
-      sp: splits.map(s => ({ id: s.id, eid: s.expenseId, pid: s.participantId, a: s.amount, t: s.type || 'equal' })),
-    };
+    await ensureEventSyncedForShare(eventId);
+    const snapshot = await buildShareSnapshot(eventId, role);
     await SharedEventService.refreshShare(shareId, snapshot as any);
     // Actualizar synced_at local
     await databaseService.saveEventShare(shareId, eventId, 'sent', role);
-  }, [user]);
+  }, [user, ensureEventSyncedForShare, buildShareSnapshot]);
 
   return (
     <DataContext.Provider value={{

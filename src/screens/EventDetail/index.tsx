@@ -40,6 +40,7 @@ import { ConsolidationService } from '../../services/ConsolidationService';
 import { showAlert, dismissAlert } from '../../services/alertService';
 import { generateId } from '../../utils/uuid';
 import * as ImagePicker from 'expo-image-picker';
+import ReceiptImage from '../../components/ReceiptImage';
 import { createStyles } from './styles';
 import TutorialOverlay from '../../components/TutorialOverlay';
 
@@ -202,6 +203,21 @@ export default function EventDetailScreen() {
   const [qrPermission, setQrPermission] = useState<'editor' | 'viewer'>('viewer');
   const [shareId, setShareId] = useState<string | null>(event?.shareId || null);
   const [shortCode, setShortCode] = useState<string | null>(null);
+  // Traduce los errores del flujo de compartir (evento no sincronizado, sin conexión, etc.)
+  const shareErrorMessage = (err: any): string => {
+    if (err?.code === 'EVENT_NOT_SYNCED') {
+      const d: string | undefined = err.detail;
+      let detail = '';
+      if (d === 'NO_SYNC') detail = t('eventDetail.qrNotSyncedNoSync');
+      else if (d === 'NOT_IN_CLOUD') detail = t('eventDetail.qrNotSyncedMissing');
+      else if (d?.startsWith('PENDING:')) detail = t('eventDetail.qrNotSyncedPending').replace('{n}', d.split(':')[1]);
+      else if (d) detail = d;
+      return detail ? `${t('eventDetail.qrNotSynced')}\n(${detail})` : t('eventDetail.qrNotSynced');
+    }
+    if (err?.message === 'REQUIRES_ONLINE') return t('eventDetail.qrRequiresOnlineDesc');
+    return err?.message ? `${t('eventDetail.qrGenerateError')}\n\n${err.message}` : t('eventDetail.qrGenerateError');
+  };
+
   const [shareLoading, setShareLoading] = useState(false);
 
   // Use calculations hook for balance and settlement calculations  
@@ -3878,8 +3894,8 @@ export default function EventDetailScreen() {
                             setShowImageModal(true);
                           }}
                         >
-                          <Image
-                            source={{ uri: payment.receiptImage }}
+                          <ReceiptImage
+                            uri={payment.receiptImage}
                             style={styles.receiptThumbnail}
                           />
                           <Text style={styles.receiptLabel}>{t('eventDetail.viewReceipt')}</Text>
@@ -5082,8 +5098,8 @@ export default function EventDetailScreen() {
                           setShowImageModal(true);
                         }}
                       >
-                        <Image
-                          source={{ uri: selectedExpenseForDetail.expense.receiptImage }}
+                        <ReceiptImage
+                          uri={selectedExpenseForDetail.expense.receiptImage}
                           style={styles.receiptPreview}
                           resizeMode="cover"
                         />
@@ -5114,8 +5130,8 @@ export default function EventDetailScreen() {
             </View>
           </TouchableOpacity>
           {selectedImage && (
-            <Image
-              source={{ uri: selectedImage }}
+            <ReceiptImage
+              uri={selectedImage}
               style={{ width: '90%', height: '80%' }}
               resizeMode="contain"
             />
@@ -5300,10 +5316,7 @@ export default function EventDetailScreen() {
                           setShareId(newShareId);
                           setShortCode(newCode);
                         } catch (err: any) {
-                          const msg = err?.message === 'REQUIRES_ONLINE'
-                            ? t('eventDetail.qrRequiresOnlineDesc')
-                            : (err?.message ? `${t('eventDetail.qrGenerateError')}\n\n${err.message}` : t('eventDetail.qrGenerateError'));
-                          showAlert({ type: 'error', title: t('common.error'), message: msg, buttons: [{ text: 'OK' }] });
+                          showAlert({ type: 'error', title: t('common.error'), message: shareErrorMessage(err), buttons: [{ text: 'OK' }] });
                         } finally {
                           setShareLoading(false);
                         }
@@ -5394,8 +5407,8 @@ export default function EventDetailScreen() {
                             setShareLoading(true);
                             await refreshShareLink(shareId, eventId, qrPermission);
                             showAlert({ type: 'success', title: '✅', message: t('eventDetail.qrRefreshed'), buttons: [{ text: 'OK' }] });
-                          } catch {
-                            showAlert({ type: 'error', title: t('common.error'), message: t('eventDetail.qrGenerateError'), buttons: [{ text: 'OK' }] });
+                          } catch (err: any) {
+                            showAlert({ type: 'error', title: t('common.error'), message: shareErrorMessage(err), buttons: [{ text: 'OK' }] });
                           } finally {
                             setShareLoading(false);
                           }

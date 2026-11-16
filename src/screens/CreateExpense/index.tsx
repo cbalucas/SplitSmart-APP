@@ -18,6 +18,7 @@ import {
 import TutorialOverlay from '../../components/TutorialOverlay';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
+import ReceiptImage from '../../components/ReceiptImage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -1680,8 +1681,8 @@ const CreateExpenseScreen: React.FC = () => {
           
           {receiptImage ? (
             <View>
-              <Image
-                source={{ uri: receiptImage }}
+              <ReceiptImage
+                uri={receiptImage}
                 style={{ width: '100%', height: 200, borderRadius: 8, marginBottom: 12 }}
                 resizeMode="cover"
               />

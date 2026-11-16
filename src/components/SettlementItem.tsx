@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import ReceiptImage from './ReceiptImage';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -185,8 +186,8 @@ export const SettlementItem: React.FC<SettlementItemProps> = ({
         {settlement.receiptImage ? (
           <>
             <TouchableOpacity onPress={handleAddReceipt} disabled={disabled}>
-              <Image 
-                source={{ uri: settlement.receiptImage }} 
+              <ReceiptImage
+                uri={settlement.receiptImage}
                 style={styles.receiptThumbnail}
               />
             </TouchableOpacity>

@@ -12,19 +12,29 @@
 
 ### 🚀 Nuevas Funcionalidades
 
-_(ninguna aún)_
+- **Popup de progreso al unirse a un evento (QR/código):** muestra paso a paso Evento, Participantes, Gastos, Pagadores y liquidaciones, Organización, Colaborador, Sincronización y Verificación, con el error exacto si algo falla.
+- **Compartir el evento COMPLETO (snapshot v2):** ahora viajan pagadores múltiples, liquidaciones, consolidación, actividades de Organización y datos de moneda (web y móvil).
+- **Compartir exige evento sincronizado:** al generar/refrescar el QR se fuerza la sincronización y se verifica que todo esté en la nube antes de crear el share.
+- **Verificador de integridad (web y móvil):** detecta huérfanos, referencias rotas, duplicados y descuadres; ofrece reparación segura. Botón en Perfil → Datos y respaldo y paso automático tras importar. Alertas en es/en/pt.
+- **Comprobantes (fotos) en Supabase Storage:** se suben al sincronizar y se ven en todos los dispositivos (descarga a demanda). Requiere `supabase/receipts-storage.sql`.
 
 ### 🔧 Correcciones de Bugs
 
-_(ninguna aún)_
+- Importación de evento compartido atómica (transacción en móvil, rollback en web): ya no quedan eventos a medias ni reintentos que fallan por UNIQUE.
+- Importación tolerante: pagadores/participantes ausentes del snapshot se reemplazan en vez de romper por FK.
+- Importar tu propio QR ya no te degrada a "visualizador" de tu propio evento.
+- El pull ya no pisa el comprobante local con valores vacíos o rutas de otro celular.
+- Errores de compartir/importar traducidos a es/en/pt.
 
 ### ✨ Mejoras
 
-_(ninguna aún)_
+- Mensajes de error de importación con el detalle técnico real para diagnosticar.
+- Tests nuevos: integridad (8) y comprobantes (7).
 
 ### 📁 Archivos Modificados
 
-_(ninguno aún)_
+- Nuevos: `src/services/importProgress.ts`, `src/services/ReceiptStorageService.ts`, `src/services/integrity/*`, `src/components/ReceiptImage.tsx`, `supabase/receipts-storage.sql`, `__tests__/integrity.test.ts`, `__tests__/receipts.test.ts`
+- Modificados: `database.ts`, `IndexedDBDatabaseService.ts`, `IDatabaseService.ts`, `SupabaseSyncService.ts`, `SharedEventService.ts`, `DataContext.tsx`, `LanguageContext.tsx`, `Home/index.tsx`, `Home/language.ts`, `EventDetail/index.tsx`, `CreateExpense/index.tsx`, `SettlementItem.tsx`, `ProfileScreen/index.tsx`
 
 ---
 

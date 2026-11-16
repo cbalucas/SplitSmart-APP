@@ -1,3 +1,4 @@
+import type { ImportProgressFn, ImportStepId } from './importProgress';
 import * as SQLite from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Event, Participant, Expense, EventParticipant, Split, Payment, Activity, ActivityTemplate } from '../types';
@@ -1433,7 +1434,7 @@ class DatabaseService implements IDatabaseService {
    * Los IDs originales se reemplazan por nuevos IDs locales.
    * Si se provee shareId (QR online), lo guarda en event_shares.
    */
-  async importSharedEvent(payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string): Promise<Event> {
+  async importSharedEvent(payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string, onProgress?: ImportProgressFn): Promise<Event> {
     if (!this.db) throw new Error('Database not initialized');
 
     const now = new Date().toISOString();
@@ -1452,54 +1453,169 @@ class DatabaseService implements IDatabaseService {
     const newEventId = isCloudShare && payload.e?.id ? payload.e.id : generateId();
     const creatorId = isCloudShare && ownerId ? ownerId : null;
 
-    // Crear el evento
-    await this.db.runAsync(
-      `INSERT INTO events (id, name, description, start_date, location, currency, total_amount, status, type, category, creator_id, is_locked, is_express, is_shared, shared_role, share_id, sync_status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, 'active', 'public', ?, ?, 0, 0, 1, ?, ?, ?, ?, ?)`,
-      [newEventId, payload.e.n, payload.e.d || null, payload.e.s, payload.e.l || null,
-       payload.e.c, payload.e.cat || 'evento', creatorId, role, shareId || null, importSyncStatus, now, now]
-    );
+    const db = this.db;
+    // Ejecuta una fase informando inicio/ok/error para el popup de diagnóstico.
+    const step = async (id: ImportStepId, fn: () => Promise<void>) => {
+      onProgress?.(id, 'running');
+      try {
+        await fn();
+        onProgress?.(id, 'ok');
+      } catch (e: any) {
+        onProgress?.(id, 'error', e?.message || String(e));
+        throw e;
+      }
+    };
+    // Todo el import en UNA transacción: si algo falla se revierte completo y no
+    // queda un evento "a medias" (que luego rompía los reintentos por UNIQUE y
+    // nunca llegaba a registrarse como colaborador en la nube).
+    // En shares de la nube se usa INSERT OR IGNORE para que reimportar un evento
+    // ya existente (reintento / ya traído por sync) sea idempotente.
+    const ins = isCloudShare ? 'INSERT OR IGNORE' : 'INSERT';
 
-    // Mapear IDs originales a IDs locales (identidad si es share de la nube).
-    const idMap: Record<string, string> = {};
+    await db.withTransactionAsync(async () => {
+      // Crear el evento
+      await step('event', async () => {
+      await db.runAsync(
+        `${ins} INTO events (id, name, description, start_date, location, currency, total_amount, status, type, category, creator_id, is_locked, is_express, is_shared, shared_role, share_id, sync_status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, 0, 'active', 'public', ?, ?, 0, 0, 1, ?, ?, ?, ?, ?)`,
+        [newEventId, payload.e.n, payload.e.d || null, payload.e.s, payload.e.l || null,
+         payload.e.c, payload.e.cat || 'evento', creatorId, role, shareId || null, importSyncStatus, now, now]
+      );
+      if (isCloudShare) {
+        // Si el evento ya existe y es PROPIO (no compartido), no se toca: evita que el dueño
+        // (o el mismo usuario en otro equipo) se degrade a "viewer" de su propio evento.
+        const existing: any = await db.getFirstAsync(`SELECT is_shared FROM events WHERE id = ?`, [newEventId]);
+        if (existing && !(existing.is_shared === 1 || existing.is_shared === true)) {
+          throw new Error('EVENT_ALREADY_OWNED');
+        }
+        // Reimport de un evento ya compartido: refrescar rol/share.
+        await db.runAsync(`UPDATE events SET shared_role = ?, share_id = ? WHERE id = ? AND is_shared = 1`, [role, shareId || null, newEventId]);
+      }
+      });
 
-    // Crear participantes (pasada 1: participants + idMap)
-    for (const p of (payload.p || [])) {
-      const newParticipantId = isCloudShare && p.id ? p.id : generateId();
-      idMap[p.id] = newParticipantId;
-      await this.db.runAsync(
-        `INSERT INTO participants (id, name, is_active, participant_type, sync_status, created_at, updated_at) VALUES (?, ?, 1, 'temporary', ?, ?, ?)`,
-        [newParticipantId, p.n, importSyncStatus, now, now]
-      );
-    }
-    // Vincular al evento (pasada 2: event_participants con parent ya mapeado)
-    for (const p of (payload.p || [])) {
-      const parentId = p.pp ? (idMap[p.pp] || null) : null;
-      await this.db.runAsync(
-        `INSERT INTO event_participants (id, event_id, participant_id, role, joined_at, parent_participant_id) VALUES (?, ?, ?, 'member', ?, ?)`,
-        [generateId(), newEventId, idMap[p.id], now, parentId]
-      );
-    }
+      // Mapear IDs originales a IDs locales (identidad si es share de la nube).
+      const idMap: Record<string, string> = {};
+      // placeholder=true: participante de reemplazo (la referencia no estaba en el snapshot).
+      // Queda 'pending' para que se suba a la nube y no deje referencias rotas.
+      const ensureParticipant = async (id: string, name: string, placeholder = true) => {
+        await db.runAsync(
+          `INSERT OR IGNORE INTO participants (id, name, is_active, participant_type, sync_status, created_at, updated_at) VALUES (?, ?, 1, 'temporary', ?, ?, ?)`,
+          [id, name || '?', placeholder ? 'pending' : importSyncStatus, now, now]
+        );
+      };
 
-    // Crear gastos y splits
-    for (const ex of (payload.ex || [])) {
-      const newExpenseId = isCloudShare && ex.id ? ex.id : generateId();
-      idMap[ex.id] = newExpenseId;
-      const newPayerId = idMap[ex.pid] || generateId();
-      await this.db.runAsync(
-        `INSERT INTO expenses (id, event_id, description, amount, currency, date, category, payer_id, payer_name, is_active, sync_status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
-        [newExpenseId, newEventId, ex.d, ex.a, ex.c || payload.e.c,
-         ex.dt, ex.cat || null, newPayerId, ex.pn || '', importSyncStatus, now, now]
-      );
-      for (const sp of (payload.sp || []).filter((s: any) => s.eid === ex.id)) {
-        const newSplitId = isCloudShare && sp.id ? sp.id : generateId();
-        await this.db.runAsync(
-          `INSERT INTO splits (id, expense_id, participant_id, amount, type, is_paid, sync_status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`,
-          [newSplitId, newExpenseId, idMap[sp.pid] || sp.pid, sp.a, sp.t || 'equal', importSyncStatus, now, now]
+      await step('participants', async () => {
+      // Crear participantes (pasada 1: participants + idMap)
+      for (const p of (payload.p || [])) {
+        const newParticipantId = isCloudShare && p.id ? p.id : generateId();
+        idMap[p.id] = newParticipantId;
+        await ensureParticipant(newParticipantId, p.n, false);
+      }
+      // Vincular al evento (pasada 2: event_participants con parent ya mapeado)
+      for (const p of (payload.p || [])) {
+        const parentId = p.pp ? (idMap[p.pp] || null) : null;
+        await db.runAsync(
+          `INSERT OR IGNORE INTO event_participants (id, event_id, participant_id, role, joined_at, parent_participant_id) VALUES (?, ?, ?, 'member', ?, ?)`,
+          [generateId(), newEventId, idMap[p.id], now, parentId]
         );
       }
-    }
+      });
+
+      await step('expenses', async () => {
+      // Crear gastos y splits
+      for (const ex of (payload.ex || [])) {
+        const newExpenseId = isCloudShare && ex.id ? ex.id : generateId();
+        idMap[ex.id] = newExpenseId;
+        let newPayerId = idMap[ex.pid];
+        if (!newPayerId) {
+          // Pagador ausente del snapshot: crear placeholder para no violar la FK payer_id.
+          newPayerId = isCloudShare && ex.pid ? ex.pid : generateId();
+          idMap[ex.pid] = newPayerId;
+          await ensureParticipant(newPayerId, ex.pn);
+        }
+        await db.runAsync(
+          `${ins} INTO expenses (id, event_id, description, amount, currency, date, category, payer_id, payer_name, is_active, sync_status, created_at, updated_at, original_amount, conversion_rate, receipt_image)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+          [newExpenseId, newEventId, ex.d, ex.a, ex.c || payload.e.c,
+           ex.dt, ex.cat || null, newPayerId, ex.pn || '', importSyncStatus, now, now,
+           ex.oa ?? null, ex.cr ?? 1.0, ex.rc ?? null]
+        );
+        for (const sp of (payload.sp || []).filter((s: any) => s.eid === ex.id)) {
+          const newSplitId = isCloudShare && sp.id ? sp.id : generateId();
+          let splitPid = idMap[sp.pid];
+          if (!splitPid) {
+            splitPid = sp.pid;
+            await ensureParticipant(splitPid, '?');
+          }
+          await db.runAsync(
+            `${ins} INTO splits (id, expense_id, participant_id, amount, type, is_paid, sync_status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`,
+            [newSplitId, newExpenseId, splitPid, sp.a, sp.t || 'equal', importSyncStatus, now, now]
+          );
+        }
+      }
+      });
+
+      // Pagadores múltiples, liquidaciones y consolidación.
+      await step('settlements', async () => {
+        for (const epy of (payload.epy || [])) {
+          const expId = idMap[epy.eid];
+          if (!expId) continue;
+          let pid = idMap[epy.pid];
+          if (!pid) { pid = epy.pid; await ensureParticipant(pid, '?'); }
+          await db.runAsync(
+            `INSERT OR IGNORE INTO expense_payers (id, expense_id, participant_id, amount, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`,
+            [isCloudShare && epy.id ? epy.id : generateId(), expId, pid, epy.a, now, now]
+          );
+        }
+        for (const st of (payload.st || [])) {
+          let fp = idMap[st.fp]; if (!fp) { fp = st.fp; await ensureParticipant(fp, st.fn); }
+          let tp = idMap[st.tp]; if (!tp) { tp = st.tp; await ensureParticipant(tp, st.tn); }
+          await db.runAsync(
+            `${ins} INTO settlements (id, event_id, from_participant_id, from_participant_name, to_participant_id, to_participant_name, amount, is_paid, paid_at, event_status, notes, created_at, updated_at, sync_status, receipt_image)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [isCloudShare && st.id ? st.id : generateId(), newEventId, fp, st.fn || '', tp, st.tn || '', st.a,
+             st.ip ? 1 : 0, st.pa || null, st.es || 'active', st.n || null, now, now, importSyncStatus, st.rc ?? null]
+          );
+        }
+        for (const ca of (payload.ca || [])) {
+          let pay = idMap[ca.p]; if (!pay) { pay = ca.p; await ensureParticipant(pay, ca.pn); }
+          let deb = idMap[ca.d]; if (!deb) { deb = ca.d; await ensureParticipant(deb, ca.dn); }
+          const exists = await db.getFirstAsync(
+            `SELECT id FROM consolidation_assignments WHERE event_id = ? AND payer_id = ? AND debtor_id = ?`,
+            [newEventId, pay, deb]
+          );
+          if (!exists) {
+            await db.runAsync(
+              `INSERT INTO consolidation_assignments (event_id, payer_id, payer_name, debtor_id, debtor_name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [newEventId, pay, ca.pn || '', deb, ca.dn || '', now, now]
+            );
+          }
+        }
+      });
+
+      // Organización (actividades y participantes asignados).
+      await step('organization', async () => {
+        for (const ac of (payload.ac || [])) {
+          const actId = isCloudShare && ac.id ? ac.id : generateId();
+          idMap[ac.id] = actId;
+          await db.runAsync(
+            `INSERT OR IGNORE INTO activities (id, event_id, title, description, position, created_by_user_id, created_at, updated_at, sync_status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [actId, newEventId, ac.t, ac.d || null, ac.pos ?? 0, ac.cb || null, now, now, importSyncStatus]
+          );
+        }
+        for (const ap of (payload.ap || [])) {
+          const actId = idMap[ap.aid];
+          if (!actId) continue;
+          let pid = idMap[ap.pid];
+          if (!pid) { pid = ap.pid; await ensureParticipant(pid, '?'); }
+          await db.runAsync(
+            `INSERT OR IGNORE INTO activity_participants (id, activity_id, participant_id, created_at, sync_status) VALUES (?, ?, ?, ?, ?)`,
+            [isCloudShare && ap.id ? ap.id : generateId(), actId, pid, now, importSyncStatus]
+          );
+        }
+      });
+    });
 
     // Registrar en event_shares si viene de Supabase (tiene shareId)
     if (shareId) {
@@ -1517,6 +1633,100 @@ class DatabaseService implements IDatabaseService {
     const importedEvent = await this.getEventById(newEventId);
     if (!importedEvent) throw new Error('Failed to retrieve imported event');
     return importedEvent;
+  }
+
+  /** Verificador de integridad: filas crudas (de un evento, o de todos). */
+  async loadIntegrityDataset(eventId?: string): Promise<any> {
+    if (!this.db) throw new Error('Database not initialized');
+    const db = this.db;
+    const all = async (sql: string, params: any[] = []) => {
+      try { return (await db.getAllAsync(sql, params)) as any[]; } catch { return []; }
+    };
+    if (!eventId) {
+      const [events, participants, event_participants, expenses, splits, expense_payers, settlements, activities, activity_participants, consolidation_assignments] = await Promise.all([
+        all('SELECT * FROM events'), all('SELECT id, name FROM participants'), all('SELECT * FROM event_participants'),
+        all('SELECT * FROM expenses'), all('SELECT * FROM splits'), all('SELECT * FROM expense_payers'),
+        all('SELECT * FROM settlements'), all('SELECT * FROM activities'), all('SELECT * FROM activity_participants'),
+        all('SELECT * FROM consolidation_assignments'),
+      ]);
+      return { events, participants, event_participants, expenses, splits, expense_payers, settlements, activities, activity_participants, consolidation_assignments };
+    }
+    const [events, participants, event_participants, expenses, splits, expense_payers, settlements, activities, activity_participants, consolidation_assignments] = await Promise.all([
+      all('SELECT * FROM events WHERE id = ?', [eventId]),
+      all('SELECT id, name FROM participants'),
+      all('SELECT * FROM event_participants WHERE event_id = ?', [eventId]),
+      all('SELECT * FROM expenses WHERE event_id = ?', [eventId]),
+      all('SELECT s.* FROM splits s JOIN expenses e ON e.id = s.expense_id WHERE e.event_id = ?', [eventId]),
+      all('SELECT p.* FROM expense_payers p JOIN expenses e ON e.id = p.expense_id WHERE e.event_id = ?', [eventId]),
+      all('SELECT * FROM settlements WHERE event_id = ?', [eventId]),
+      all('SELECT * FROM activities WHERE event_id = ?', [eventId]),
+      all('SELECT ap.* FROM activity_participants ap JOIN activities a ON a.id = ap.activity_id WHERE a.event_id = ?', [eventId]),
+      all('SELECT * FROM consolidation_assignments WHERE event_id = ?', [eventId]),
+    ]);
+    return { events, participants, event_participants, expenses, splits, expense_payers, settlements, activities, activity_participants, consolidation_assignments };
+  }
+
+  /** Aplica reparaciones del verificador en una transacción. */
+  async applyIntegrityFixes(fixes: Array<any>): Promise<number> {
+    if (!this.db) throw new Error('Database not initialized');
+    const db = this.db;
+    const allowed = new Set(['events', 'participants', 'event_participants', 'expenses', 'splits', 'expense_payers', 'settlements', 'activities', 'activity_participants', 'consolidation_assignments']);
+    let applied = 0;
+    const now = new Date().toISOString();
+    await db.withTransactionAsync(async () => {
+      for (const f of fixes) {
+        if (f.op === 'createParticipant') {
+          await db.runAsync(
+            `INSERT OR IGNORE INTO participants (id, name, is_active, participant_type, sync_status, created_at, updated_at) VALUES (?, ?, 1, 'temporary', 'pending', ?, ?)`,
+            [f.id, f.name || '?', now, now]
+          );
+          applied++;
+        } else if (f.op === 'delete' && allowed.has(f.table)) {
+          await db.runAsync(`DELETE FROM ${f.table} WHERE id = ?`, [f.key]);
+          applied++;
+        }
+      }
+    });
+    return applied;
+  }
+
+  /** Datos extra del evento para un snapshot COMPLETO. */
+  async getEventShareExtras(eventId: string): Promise<any> {
+    if (!this.db) throw new Error('Database not initialized');
+    const q = async (sql: string) => {
+      try { return (await this.db!.getAllAsync(sql, [eventId])) as any[]; } catch { return []; }
+    };
+    const [expenseExtras, expensePayers, settlements, consolidations, activities, activityParticipants] = await Promise.all([
+      q(`SELECT id, original_amount, conversion_rate, receipt_image FROM expenses WHERE event_id = ?`),
+      q(`SELECT ep.id, ep.expense_id, ep.participant_id, ep.amount FROM expense_payers ep JOIN expenses e ON e.id = ep.expense_id WHERE e.event_id = ?`),
+      q(`SELECT * FROM settlements WHERE event_id = ?`),
+      q(`SELECT * FROM consolidation_assignments WHERE event_id = ?`),
+      q(`SELECT * FROM activities WHERE event_id = ? ORDER BY position ASC`),
+      q(`SELECT ap.* FROM activity_participants ap JOIN activities a ON a.id = ap.activity_id WHERE a.event_id = ?`),
+    ]);
+    return { expenseExtras, expensePayers, settlements, consolidations, activities, activityParticipants };
+  }
+
+  /** Registros del evento todavía pendientes de subir a la nube. */
+  async countPendingSyncForEvent(eventId: string): Promise<number> {
+    if (!this.db) throw new Error('Database not initialized');
+    const queries = [
+      `SELECT COUNT(*) AS c FROM events WHERE id = ? AND sync_status = 'pending'`,
+      `SELECT COUNT(*) AS c FROM expenses WHERE event_id = ? AND sync_status = 'pending'`,
+      `SELECT COUNT(*) AS c FROM splits WHERE sync_status = 'pending' AND expense_id IN (SELECT id FROM expenses WHERE event_id = ?)`,
+      `SELECT COUNT(*) AS c FROM settlements WHERE event_id = ? AND sync_status = 'pending'`,
+      `SELECT COUNT(*) AS c FROM activities WHERE event_id = ? AND sync_status = 'pending'`,
+      `SELECT COUNT(*) AS c FROM activity_participants WHERE sync_status = 'pending' AND activity_id IN (SELECT id FROM activities WHERE event_id = ?)`,
+      `SELECT COUNT(*) AS c FROM participants WHERE sync_status = 'pending' AND id IN (SELECT participant_id FROM event_participants WHERE event_id = ?)`,
+    ];
+    let total = 0;
+    for (const sql of queries) {
+      try {
+        const row: any = await this.db.getFirstAsync(sql, [eventId]);
+        total += row?.c || 0;
+      } catch { /* tabla/columna ausente: ignorar */ }
+    }
+    return total;
   }
 
   /** Guarda o actualiza un registro de share enviado en event_shares. */
