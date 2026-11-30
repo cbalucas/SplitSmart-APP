@@ -48,11 +48,12 @@ export const createStyles = (theme: Theme) => StyleSheet.create({
   },
   tabItem: {
     flex: 1,
-    flexDirection: 'row',
+    minWidth: 0,
+    flexDirection: 'column',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 12,
-    paddingHorizontal: 8
+    paddingVertical: 8,
+    paddingHorizontal: 2
   },
   activeTabItem: {
     borderBottomWidth: 2,
@@ -61,7 +62,9 @@ export const createStyles = (theme: Theme) => StyleSheet.create({
   tabText: {
     ...theme.typography.labelMedium,
     color: theme.colors.onSurfaceVariant,
-    marginLeft: 4,
+    marginTop: 2,
+    fontSize: 12,
+    textAlign: 'center',
     fontWeight: '500'
   },
   activeTabText: {

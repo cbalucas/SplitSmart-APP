@@ -48,7 +48,7 @@ const ExpressEventScreen: React.FC = () => {
   const { theme } = useTheme();
   const { language } = useLanguage();
   const { user } = useAuth();
-  const { addEvent, addExistingParticipantToEvent, addParticipantToEvent, addExpense, getFriends } = useData();
+  const { addEvent, addExistingParticipantToEvent, addParticipantToEvent, addExpense, getFriends, getUserProfile } = useData();
   const insets = useSafeAreaInsets();
   const styles = createStyles(theme);
   const t = expressLanguage[(language as ExpressLanguage)] || expressLanguage.es;
@@ -748,11 +748,19 @@ const ExpressEventScreen: React.FC = () => {
     setStep('done');
     try {
       const eventId = generateId();
+      // Moneda preferida del perfil (por defecto ARS)
+      let eventCurrency = 'ARS';
+      try {
+        const profile = user?.id ? await getUserProfile(user.id) : null;
+        if (['ARS', 'USD', 'EUR', 'BRL'].includes(profile?.preferred_currency)) {
+          eventCurrency = profile.preferred_currency;
+        }
+      } catch {}
       await addEvent({
         id: eventId,
         name: state.eventName,
         startDate: state.eventDate,
-        currency: 'ARS',
+        currency: eventCurrency,
         totalAmount: state.expenses.reduce((s, e) => s + e.amount, 0),
         status: 'active',
         type: 'public',
@@ -812,7 +820,7 @@ const ExpressEventScreen: React.FC = () => {
           eventId,
           description: e.title,
           amount: e.amount,
-          currency: 'ARS',
+          currency: eventCurrency,
           date: e.date,
           payerId: e.payerId,
           payerName: e.payerName,

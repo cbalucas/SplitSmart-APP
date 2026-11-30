@@ -18,6 +18,10 @@
 - Importar tu propio QR ya no te convierte en "visualizador" de tu propio evento.
 - La sincronización ya no pisa el comprobante local con datos vacíos o de otro celular.
 - Errores de compartir e importar traducidos a español, inglés y portugués, con el detalle real del problema.
+- **Cierre automático de sesión**: la opción "Cierre Aut." de Perfil (5, 15 o 30 minutos) ahora funciona: cierra la sesión tras la inactividad, también si la app estuvo en segundo plano.
+- **Splitty Express** ahora crea el evento y los gastos en tu moneda preferida del perfil (antes siempre en ARS).
+- **Pagos realizados en eventos cerrados**: la lista de liquidaciones pagadas (con sus comprobantes) ya se puede ver cuando el evento está cerrado.
+- **Menú del evento** (Resumen, Participantes, Gastos, Organización): ya no se desborda en pantallas angostas ni en portugués.
 
 ---
 

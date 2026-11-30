@@ -1595,6 +1595,7 @@ const ProfileScreen: React.FC = () => {
                 setProfileData(prev => ({ ...prev, autoLogout: nextOption.value }));
                 try {
                   await updateUserProfile(user!.id, { auto_logout: nextOption.value });
+                  await refreshUser();
                 } catch (error) {
                   console.error('Error updating auto-logout preference:', error);
                 }

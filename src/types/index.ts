@@ -8,6 +8,8 @@ export interface User {
   autoLogin?: boolean;
   chatModeAdvanced?: boolean;
   biometricEnabled?: boolean;
+  /** Tiempo de inactividad antes de cerrar sesión automáticamente. */
+  autoLogout?: 'never' | '5min' | '15min' | '30min';
   createdAt: string;
   updatedAt: string;
   /** UUID de Supabase Auth vinculado a este usuario local. undefined = solo local. */

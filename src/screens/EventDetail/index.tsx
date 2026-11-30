@@ -1859,7 +1859,12 @@ export default function EventDetailScreen() {
                 size={20}
                 color={isActive ? tab.color : theme.colors.onSurfaceVariant}
               />
-              <Text style={[styles.tabText, isActive && { color: tab.color, fontWeight: '600' }]}>
+              <Text
+                style={[styles.tabText, isActive && { color: tab.color, fontWeight: '600' }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 {tab.title}
               </Text>
             </TouchableOpacity>
@@ -3205,7 +3210,7 @@ export default function EventDetailScreen() {
         })()}
 
         {/* ══ Sub-sección PAGADAS ══ */}
-        {!isClosed && (() => {
+        {(() => {
           const paidSettlements = dbSettlements
             .filter((s: any) => s.isPaid)
             .sort((a: any, b: any) => {
@@ -3225,7 +3230,7 @@ export default function EventDetailScreen() {
                   </Text>
                 </View>
                 <View style={{ flex: 1, height: 1, backgroundColor: theme.colors.outline + '30' }} />
-                {!allowUndoPayments && !isViewerReadOnly && (
+                {!allowUndoPayments && !isViewerReadOnly && !isClosed && (
                   <TouchableOpacity
                     style={{ backgroundColor: theme.colors.surfaceVariant, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
                     onPress={() => { setAllowUndoPayments(true); setSelectedUndoIds(new Set()); }}

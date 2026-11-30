@@ -72,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     autoLogin: dbUser.auto_login === 1,
     chatModeAdvanced: dbUser.chat_mode_advanced === 1,
     biometricEnabled: dbUser.biometric_enabled === 1,
+    autoLogout: (['5min', '15min', '30min'].includes(dbUser.auto_logout) ? dbUser.auto_logout : 'never') as User['autoLogout'],
     createdAt: dbUser.created_at,
     updatedAt: dbUser.updated_at,
     supabaseUserId: dbUser.supabase_user_id || undefined,
