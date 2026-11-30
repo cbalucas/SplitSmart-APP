@@ -12,7 +12,7 @@ export const lightTheme = {
     // Secondary colors
     secondary: '#625B71',
     onSecondary: '#FFFFFF',
-    secondaryContainer: '#E8DEF8',
+    secondaryContainer: '#D9C8F5',
     onSecondaryContainer: '#1E192B',
     
     // Surface colors usando AppColors
@@ -219,8 +219,8 @@ export const darkTheme = {
     // Secondary colors - mejor contraste
     secondary: '#B8A7C8',
     onSecondary: '#2A1E35',
-    secondaryContainer: '#41344C',
-    onSecondaryContainer: '#D4C3E4',
+    secondaryContainer: '#5E4B78',
+    onSecondaryContainer: '#F0E6FF',
     
     // Surface colors usando AppColors - mayor contraste y separación
     surface: AppColors.surface.dark.primary,
