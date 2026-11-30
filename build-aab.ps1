@@ -1,6 +1,6 @@
 # Script para generar AAB de SplitSmart - Listo para Google Play Store
 # Uso: .\build-aab.ps1 [-Copia]
-param([switch]$Copia)
+param([switch]$Copia, [switch]$NuevoKeystore)
 
 Write-Host "`n════════════════════════════════════════" -ForegroundColor Cyan
 Write-Host "  GENERAR AAB DE SPLITSMART (Google Play)" -ForegroundColor Green
@@ -30,6 +30,14 @@ $keystoreConfigured = $gradlePropsContent -match "MYAPP_UPLOAD_STORE_FILE"
 $keystoreExists     = Test-Path $keystoreFile
 
 if (-not $keystoreConfigured -or -not $keystoreExists) {
+
+    if (-not $NuevoKeystore) {
+        Write-Host "ERROR: falta el keystore de release o su configuracion en android\gradle.properties." -ForegroundColor Red
+        Write-Host "Restaura el keystore ORIGINAL (o el aprobado por Google Play) antes de continuar." -ForegroundColor Yellow
+        Write-Host "Un keystore nuevo genera un AAB rechazado por Google Play (huella distinta)." -ForegroundColor Yellow
+        Write-Host "Si de verdad queres crear uno nuevo: .uild-aab.ps1 -NuevoKeystore" -ForegroundColor Gray
+        exit 1
+    }
 
     Write-Host "════ CONFIGURACION DE KEYSTORE ════" -ForegroundColor Magenta
     Write-Host "No se encontro un keystore de release. Se creara uno nuevo.`n" -ForegroundColor Yellow
