@@ -126,9 +126,10 @@ SplitSmart is ideal for travelers, roommates, friend groups, or any situation in
 ## 3. Configuración de contenido (Obligatorio)
 
 ### Política de privacidad
-- **Estado:** ✅ Redactada en `docs/privacy-policy.html` (publicarla y completar la URL)
-- **Dónde alojarla (gratis):** GitHub Pages (carpeta `docs/`) o Google Sites
-- **URL final (completar una vez publicada):** `___________________________________`
+- **Estado:** ✅ Redactada en `docs/privacy-policy.html` (actualizada 30/11/2026: eliminación de cuenta en la app y copias de seguridad de Android). ⚠️ Falta publicarla.
+- **Dónde alojarla (gratis):** GitHub Pages sobre la carpeta `docs/` (repo Settings → Pages → Branch `main`, carpeta `/docs`).
+- **URL esperada (verificar que abra antes de cargarla en Play Console):** `https://cbalucas.github.io/SplitSmart-APP/privacy-policy.html`
+- **URL de eliminación de cuenta (campo "Eliminación de datos" de Data Safety):** `https://cbalucas.github.io/SplitSmart-APP/delete-account.html`
 
 **Modelo de datos de la app:** sin iniciar sesión con Google los datos quedan solo en el dispositivo; con Google se sincronizan con la nube (Supabase). La política y el formulario de Seguridad de los datos deben decir exactamente esto.
 
@@ -151,8 +152,9 @@ SplitSmart is ideal for travelers, roommates, friend groups, or any situation in
 | Ubicación, contactos, mensajes, audio, analíticas, publicidad | **No** | — | — |
 
 ### Eliminación de cuenta (obligatorio si hay creación de cuentas)
-- **URL para solicitar la eliminación:** la URL de la política de privacidad (sección 5).
-- **Pendiente:** hoy la eliminación se solicita por email a cbalucas@gmail.com. Google además exige una opción **dentro de la app**; falta implementarla.
+- **Dentro de la app:** ✅ implementado (Perfil → Datos y respaldo → *Eliminar mi cuenta*). Llama a la Edge Function `delete-account`, que borra datos, fotos de comprobantes y el usuario de auth, y después limpia la base local.
+- **URL web para solicitar la eliminación:** `docs/delete-account.html` (ver arriba). Alternativa por email: cbalucas@gmail.com.
+- **Antes de publicar, en Supabase:** ejecutar `supabase/11-delete-account.sql` y desplegar la función (`supabase functions deploy delete-account`). Sin esto el botón falla.
 
 **Permisos reales:** `CAMERA` (comprobantes y escaneo de QR), `USE_BIOMETRIC`/`USE_FINGERPRINT` (acceso local), `INTERNET` (sincronización y chequeo de versión). Se bloquean `RECORD_AUDIO`, `SYSTEM_ALERT_WINDOW` y `READ/WRITE_EXTERNAL_STORAGE`.
 
@@ -199,7 +201,8 @@ Respuestas para el cuestionario de Google Play:
 |---|---|---|
 | Ícono de la app | 512 x 512 px (PNG) | ✅ `assets/splitsmart/icon.png` |
 | Ícono adaptativo (fondo) | 1024 x 500 px | ✅ `assets/splitsmart/adaptive-icon.png` |
-| Capturas de pantalla (mínimo 2) | 16:9 o 9:16 | ⚠️ Pendiente |
+| Capturas de teléfono (mínimo 2) | 9:16 (opcional horizontal 16:9) | ⚠️ Pendiente |
+| Capturas de plegables (3) — obligatorias desde abril de 2027 | pantalla interior 1:1 y 4:3, y exterior 10:16 | ⚠️ Pendiente (se pueden tomar con el emulador de foldables) |
 | Gráfico de función (Feature Graphic) | 1024 x 500 px | ⚠️ Pendiente |
 
 ---
@@ -208,8 +211,22 @@ Respuestas para el cuestionario de Google Play:
 
 - **Usar Prueba Interna primero:** Subir el AAB a "Prueba interna" en Play Console y enviárselo a amigos para validar que todo funcione antes del lanzamiento público.
 - **Derechos de autor:** La app usa solo íconos y recursos propios. No usa imágenes de terceros ni marcas registradas externas.
-- **Versión a subir:** v1.4.1 (versionCode 7) — archivo `SplitSmart_v1.4.1_*.aab`
+- **Versión a subir:** ver `app.json` (`expo.version` / `android.versionCode`). Hoy: 2.0.0 (32) publicada como APK; la próxima es 2.0.1 y requiere subir el `versionCode`. Generar con `build-aab.ps1`.
 - **Keystore:** Guardar backup del archivo `android/app/splitsmart-release-key.keystore` en un lugar seguro (nube/email). Sin él no se pueden publicar actualizaciones.
+
+---
+
+## 5 bis. Novedades de políticas de Google (noviembre 2026) — a seguir
+
+| Fecha | Qué exige | Estado en SplitSmart |
+|---|---|---|
+| 30/09/2026 | Registrar el paquete en la verificación de desarrolladores de Android (Play Console) | ⚠️ Verificar en la página principal de Play Console |
+| Abril 2027 | **Calidad adaptativa Tier 3**: sin letterboxing, estado conservado al rotar/plegar/redimensionar, multi-ventana. Apps nuevas y actualizaciones | ❌ La app está bloqueada en vertical (`orientation: portrait` y `screenOrientation="portrait"`). Requiere trabajo |
+| Abril 2027 | 3 capturas de plegables + 2 de teléfono al enviar | ⚠️ Pendiente |
+| Agosto 2027 | `targetSdk 37` (Android 17); desaparecen las exclusiones de orientación/redimensionado | ⚠️ Hoy 36; actualizar al subir de SDK de Expo |
+| 27/01/2027 y 25/08/2027 | Permisos de contactos, ubicación, SMS, red local | ✅ No aplica (la app no los usa) |
+
+Fuentes: blog "Google Play adaptive quality standards" (18/11/2026) y la tabla de cambios de políticas de Play Console.
 
 ---
 

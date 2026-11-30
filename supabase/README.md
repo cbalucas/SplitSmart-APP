@@ -13,6 +13,7 @@ Ejecutar **en este orden**:
 | 07 | `07-lww-sync.sql` | Last-Write-Wins por `updated_at` (sincronización sin pisar cambios nuevos). |
 | 08 | `08-shared-collaboration.sql` | Colaboradores (editor/viewer) en eventos compartidos. |
 | 09 | `09-receipts-storage.sql` | Bucket privado `receipts` + políticas (fotos de comprobantes). |
+| 11 | `11-delete-account.sql` | Función `delete_user_data` (solo `service_role`) para eliminar cuenta. Requiere desplegar la Edge Function `delete-account`. |
 
 En una base nueva **se saltean 03–06**: el `01-schema.sql` ya incluye lo que hacen.
 
@@ -29,6 +30,13 @@ Solo si tu base se creó con una versión previa. Ejecutarlas **antes de `08`**:
 
 > ⚠️ `04` recrea las políticas de actividades. Si se ejecuta **después** de `08`, deshace el permiso de
 > escritura de los editores. Por eso el orden numérico importa.
+
+## Eliminación de cuenta (requisito de Google Play)
+
+1. Ejecutar `11-delete-account.sql` en el SQL Editor.
+2. Desplegar la función: `supabase functions deploy delete-account` (usa las variables que inyecta Supabase; no hay que configurar secretos).
+3. En la app: Perfil → Datos y respaldo → *Eliminar mi cuenta*. La función verifica el JWT, borra las fotos del bucket `receipts`
+   de los eventos del usuario, llama a `delete_user_data` y elimina el usuario de `auth.users`.
 
 ## Mantenimiento (puntuales)
 

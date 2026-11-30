@@ -30,6 +30,8 @@ interface AuthContextValue {
   loginWithBiometric: (userId?: string) => Promise<boolean>;
   toggleBiometric: (enabled: boolean) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
+  /** Elimina la cuenta en la nube (datos + login). Lanza error si falla. No toca los datos locales. */
+  deleteCloudAccount: () => Promise<void>;
   isOnlineUser: boolean;
 }
 
@@ -49,6 +51,7 @@ const AuthContext = createContext<AuthContextValue>({
   loginWithBiometric: async (_userId?: string) => false,
   toggleBiometric: async () => {},
   loginWithGoogle: async () => {},
+  deleteCloudAccount: async () => {},
   isOnlineUser: false,
 });
 
@@ -337,6 +340,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return dbUser ? await getLockRemainingSeconds(dbUser.id) : 0;
     } catch {
       return 0;
+    }
+  };
+
+  const deleteCloudAccount = async (): Promise<void> => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return; // cuenta solo local: no hay nada en la nube
+    const { data, error } = await supabase.functions.invoke('delete-account', { method: 'POST' });
+    if (error || (data && (data as any).error)) {
+      throw new Error(error?.message || (data as any)?.detail || 'delete_failed');
     }
   };
 
@@ -667,6 +679,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loginWithBiometric,
       toggleBiometric,
       loginWithGoogle,
+      deleteCloudAccount,
       isOnlineUser: isOnlineUser && user?.id !== DEMO_USER_ID && !!user,
     }}>
       {children}

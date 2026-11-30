@@ -1,6 +1,6 @@
 # CONTEXTO DEL PROYECTO — SplitSmart App
 
-> Documento de contexto para retomar el trabajo (por otra IA o en otra sesión). Generado el 2026-08-31; actualizado el 2026-10-13.
+> Documento de contexto para retomar el trabajo (por otra IA o en otra sesión). Generado el 2026-08-31; actualizado el 2026-11-30.
 
 Sos un asistente de programación que va a continuar el trabajo en **SplitSmart**, una app React Native (Expo) para dividir gastos entre grupos de personas (viajes, eventos, etc.). Leé este documento antes de tocar código.
 
@@ -9,7 +9,7 @@ Sos un asistente de programación que va a continuar el trabajo en **SplitSmart*
 - **Persistencia local**: SQLite (`expo-sqlite`) en nativo (Android/iOS), IndexedDB (librería `idb`) en web. Selección de plataforma vía `DatabaseFactory` (interfaz común `IDatabaseService`).
 - **Backend/Sync**: Supabase (Postgres + RLS) como nube opcional. Sincronización bidireccional (push/pull) disparada al loguear, tras cada escritura, al volver a primer plano (mín. 30 s) y por Supabase Realtime (suscripción a events/expenses/settlements/participants → pull con debounce de 1,5 s).
 - **Auth**: sistema local (usuario/password con hash PBKDF2-SHA256 + salt, ver `src/utils/passwordHash.ts`; migra claves viejas en texto plano al primer login correcto; bloqueo de 30 s tras 5 fallos en `src/utils/loginThrottle.ts`) + Google OAuth vía Supabase (PKCE) + biometría (`expo-local-authentication`) + usuario demo.
-- **Versión actual**: `1.10.5` (package.json / app.json), próxima en desarrollo `1.10.6` (ver `PENDING_CHANGES.md`).
+- **Versión actual**: `2.0.0` (versionCode 32; package.json / app.json), próxima en desarrollo `2.0.1` (ver `PENDING_CHANGES.md`).
 - Scripts de build: `build-apk.ps1`, `build-apk-dev.ps1`, `build-aab.ps1`, `versiones.ps1` (incrementa versión antes de un build EAS).
 
 ## 2. Estructura clave
@@ -19,7 +19,7 @@ Sos un asistente de programación que va a continuar el trabajo en **SplitSmart*
 - `src/services/SupabaseSyncService.ts`: push/pull hacia Supabase.
 - `src/services/SharedEventService.ts`: compartir eventos por QR/código corto.
 - `src/screens/EventDetail/index.tsx`: pantalla principal de gestión de un evento (gastos, participantes, liquidaciones, actividades/organización), con lógica de roles (dueño/editor/viewer).
-- `supabase/*.sql`: scripts numerados en orden de ejecución (`01-schema` … `09-receipts-storage`, `10` mantenimiento, `99-wipe-all-data`). Ver `supabase/README.md`.
+- `supabase/*.sql`: scripts numerados en orden de ejecución (`01-schema` … `09-receipts-storage`, `10` mantenimiento, `11-delete-account`, `99-wipe-all-data`). `supabase/functions/delete-account`: Edge Function de eliminación de cuenta. Ver `supabase/README.md`.
 - `CHANGELOG.md`: historial de versiones publicadas. `PENDING_CHANGES.md`: bitácora de cambios sin publicar aún (se vacía al generar un build).
 
 ## 3. Funcionalidades principales ya implementadas
@@ -42,7 +42,7 @@ Sos un asistente de programación que va a continuar el trabajo en **SplitSmart*
 - Reconciliación de borrados remotos: en el pull se eliminan localmente registros que ya no existen en la nube, con salvaguardas para no borrar datos propios por error.
 - **IMPORTANTE**: cambios en código nativo (SQLite/lógica de sync nativa) **no se ven sin rebuild del APK** (el bundle JS va embebido en release/dev builds). Cambios web sí se ven recargando Metro.
 
-## 5. Estado actual (v1.10.6, sin publicar aún)
+## 5. Estado actual (v2.0.0 publicada como APK; v2.0.1 en desarrollo; lo de 1.10.6 ya está incluido)
 Todo el detalle está en `PENDING_CHANGES.md`. Resumen:
 - **Rol viewer de solo lectura** (guarda `isViewerReadOnly` en `EventDetail`) y **reintento idempotente del alta en `event_collaborators`** al inicio de cada pull (`_ensureCollaboratorRegistration*`). Pendiente: validar en dispositivo real.
 - **Limpieza de tipos**: `npx tsc --noEmit` = 0 errores (antes 53). `IDatabaseService` declara ahora las funciones de consolidación y `linkUserToSupabase`; el handle crudo `db` se sigue usando con `(databaseService as any).db` (es privado en ambas implementaciones).
@@ -55,7 +55,7 @@ Todo el detalle está en `PENDING_CHANGES.md`. Resumen:
 ## 6. Deuda técnica / problemas conocidos
 - Archivos enormes: `EventDetail/index.tsx` (~5.800 líneas), `database.ts` (~4.800), `ProfileScreen/index.tsx` (~3.600). Candidatos a dividir.
 - Los scripts de `test/*.js` no usan Jest; `npm test` no ejecuta pruebas reales. No hay tests automatizados de cálculo/sync.
-- Posibles duplicados sin confirmar: `components/Button/index.tsx` y `components/Card/index.tsx` (los imports resuelven a `Button.tsx`/`Card.tsx`), `CHANGELOG.md.bak`. `services/SyncService.ts` NO es duplicado: es `LocalOnlySyncService`, el fallback de `SyncFactory`.
+- Posibles duplicados sin confirmar: `components/Button/index.tsx` y `components/Card/index.tsx` (los imports resuelven a `Button.tsx`/`Card.tsx`). (`CHANGELOG.md.bak` ya fue eliminado.) `services/SyncService.ts` NO es duplicado: es `LocalOnlySyncService`, el fallback de `SyncFactory`.
 - `CHANGELOG.md` ya incluye 1.10.0–1.10.6 (1.10.0–1.10.4 consolidadas).
 - Escrituras web no marcan `sync_status` de forma uniforme (mitigado con la guarda LWW; ver §4).
 - El `share_id` actúa como token del QR y `shared_events` es legible por quien lo conozca (por diseño); el código corto de 8 caracteres se genera con `Math.random()` (no criptográfico).
@@ -70,8 +70,10 @@ Todo el detalle está en `PENDING_CHANGES.md`. Resumen:
 - Cambios en lógica nativa requieren rebuild de APK para poder probarse en dispositivo/emulador.
 
 ## 8. Hacia dónde vamos (próximos pasos sugeridos)
-- Validar en dispositivo real el rol viewer/editor y el rendimiento del hash de contraseñas (PBKDF2, 20.000 iteraciones), y hacer el build de la 1.10.6.
-- Al generar el build, poner fecha a la 1.10.6 en `CHANGELOG.md` y vaciar `PENDING_CHANGES.md`.
+- **Publicación en Google Play** (ver `datos_google_play.md`): ejecutar `supabase/11-delete-account.sql` y desplegar la función `delete-account`; publicar `docs/` en GitHub Pages; capturas y feature graphic; AAB con `build-aab.ps1`.
+- **Calidad adaptativa (Google, abril 2027):** la app está bloqueada en vertical; hay que quitar el bloqueo y verificar plegables/tablets (Tier 3). `targetSdk 37` en agosto de 2027.
+- Validar en dispositivo real el rol viewer/editor y el rendimiento del hash de contraseñas (PBKDF2, 20.000 iteraciones).
+- Al generar el build, mover `PENDING_CHANGES.md` a `CHANGELOG.md` y vaciar `PENDING_CHANGES.md`.
 - Confirmar y borrar los archivos duplicados de §6.
 - Agregar pruebas automatizadas (Jest) para `calculations.ts`, `ConsolidationService` y `passwordHash`.
 - Evaluar partir los archivos gigantes.

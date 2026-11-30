@@ -165,7 +165,7 @@ const SettingItem: React.FC<SettingItemProps> = ({
 const ProfileScreen: React.FC = () => {
   const navigation = useNavigation();
   const { theme, toggleTheme, isDarkMode } = useTheme();
-  const { user, logout, refreshUser, initializeAuth, toggleAutoLogin, toggleChatMode, toggleBiometric } = useAuth();
+  const { user, logout, deleteCloudAccount, isOnlineUser, refreshUser, initializeAuth, toggleAutoLogin, toggleChatMode, toggleBiometric } = useAuth();
   const { language, setLanguage, t } = useLanguage();
 
   // Helper function to get auto-logout options
@@ -965,6 +965,30 @@ const ProfileScreen: React.FC = () => {
     }
   };
 
+  const handleDeleteAccount = () => {
+    showAlert({ type: 'destructive', title: t('profile.deleteAccount'), message: t('profile.deleteAccountMsg'), buttons: [
+      { text: t('cancel'), style: 'cancel' },
+      {
+        text: t('profile.deleteAccountConfirm'),
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            // 1) Nube primero: si falla no se toca nada local y el usuario puede reintentar
+            await deleteCloudAccount();
+            // 2) Datos locales
+            await nukeDatabase();
+            showAlert({ type: 'success', title: t('profile.deleteAccountDoneTitle'), message: t('profile.deleteAccountDone') });
+            logout();
+            navigation.reset({ index: 0, routes: [{ name: 'Home' as never }] });
+          } catch (error) {
+            console.error('❌ Error deleting account:', error);
+            showAlert({ type: 'error', title: t('error'), message: t('profile.deleteAccountError') });
+          }
+        }
+      }
+    ] });
+  };
+
   const handleLogout = () => {
     showAlert({ type: 'destructive', title: t('profile.message.logoutTitle'), message: t('profile.message.logoutMessage'), buttons: [
         { text: t('cancel'), style: 'cancel' },
@@ -1712,6 +1736,10 @@ const ProfileScreen: React.FC = () => {
             <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: '#FF9800' }]} onPress={handleCheckIntegrity}>
               <MaterialCommunityIcons name="shield-check-outline" size={22} color="#FF9800" />
               <Text style={styles.infoNavCardTitle}>{t('profile.integrityCheck')}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: '#B71C1C' }]} onPress={handleDeleteAccount}>
+              <MaterialCommunityIcons name="account-remove" size={22} color="#B71C1C" />
+              <Text style={styles.infoNavCardTitle}>{t('profile.deleteAccount')}</Text>
             </TouchableOpacity>
           </View>
         </ProfileSection>

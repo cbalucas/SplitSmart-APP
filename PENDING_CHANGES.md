@@ -18,6 +18,9 @@
 - **Verificador de integridad (web y móvil):** detecta huérfanos, referencias rotas, duplicados y descuadres; ofrece reparación segura. Botón en Perfil → Datos y respaldo y paso automático tras importar. Alertas en es/en/pt.
 - **Comprobantes (fotos) en Supabase Storage:** se suben al sincronizar y se ven en todos los dispositivos (descarga a demanda). Requiere `supabase/receipts-storage.sql`.
 
+- **Eliminar mi cuenta (requisito de Google Play):** Perfil → Datos y respaldo → *Eliminar mi cuenta* borra la cuenta, los datos, las fotos en la nube y los datos locales. Incluye Edge Function `delete-account` y `supabase/11-delete-account.sql`. Textos en es/en/pt.
+- **Páginas web de privacidad y eliminación de cuenta:** `docs/privacy-policy.html` actualizada y nueva `docs/delete-account.html`.
+
 ### 🔧 Correcciones de Bugs
 
 - Importación de evento compartido atómica (transacción en móvil, rollback en web): ya no quedan eventos a medias ni reintentos que fallan por UNIQUE.
@@ -33,8 +36,8 @@
 
 ### 📁 Archivos Modificados
 
-- Nuevos: `src/services/importProgress.ts`, `src/services/ReceiptStorageService.ts`, `src/services/integrity/*`, `src/components/ReceiptImage.tsx`, `supabase/receipts-storage.sql`, `__tests__/integrity.test.ts`, `__tests__/receipts.test.ts`
-- Modificados: `database.ts`, `IndexedDBDatabaseService.ts`, `IDatabaseService.ts`, `SupabaseSyncService.ts`, `SharedEventService.ts`, `DataContext.tsx`, `LanguageContext.tsx`, `Home/index.tsx`, `Home/language.ts`, `EventDetail/index.tsx`, `CreateExpense/index.tsx`, `SettlementItem.tsx`, `ProfileScreen/index.tsx`
+- Nuevos: `supabase/11-delete-account.sql`, `supabase/functions/delete-account/index.ts`, `docs/delete-account.html`, `src/services/importProgress.ts`, `src/services/ReceiptStorageService.ts`, `src/services/integrity/*`, `src/components/ReceiptImage.tsx`, `supabase/receipts-storage.sql`, `__tests__/integrity.test.ts`, `__tests__/receipts.test.ts`
+- Modificados: `AuthContext.tsx`, `tsconfig.json`, `docs/privacy-policy.html`, `database.ts`, `IndexedDBDatabaseService.ts`, `IDatabaseService.ts`, `SupabaseSyncService.ts`, `SharedEventService.ts`, `DataContext.tsx`, `LanguageContext.tsx`, `Home/index.tsx`, `Home/language.ts`, `EventDetail/index.tsx`, `CreateExpense/index.tsx`, `SettlementItem.tsx`, `ProfileScreen/index.tsx`
 
 ---
 
