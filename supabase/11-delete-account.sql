@@ -39,6 +39,7 @@ BEGIN
   DELETE FROM public.participants p
    WHERE p.created_by_user_id = p_user_id
      AND NOT EXISTS (SELECT 1 FROM public.event_participants ep WHERE ep.participant_id = p.id)
+     AND NOT EXISTS (SELECT 1 FROM public.expenses        e  WHERE e.payer_id        = p.id)
      AND NOT EXISTS (SELECT 1 FROM public.expense_payers   x  WHERE x.participant_id  = p.id)
      AND NOT EXISTS (SELECT 1 FROM public.splits           s  WHERE s.participant_id  = p.id)
      AND NOT EXISTS (SELECT 1 FROM public.settlements      st WHERE st.from_participant_id = p.id OR st.to_participant_id = p.id)
