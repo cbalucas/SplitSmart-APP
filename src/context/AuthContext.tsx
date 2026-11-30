@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 import { Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as WebBrowser from 'expo-web-browser';
 import * as Linking from 'expo-linking';
@@ -55,6 +56,10 @@ const AuthContext = createContext<AuthContextValue>({
   isOnlineUser: false,
 });
 
+/** Valor guardado → opción válida; cualquier cosa desconocida o vacía equivale a "nunca". */
+const parseAutoLogout = (value: unknown): User['autoLogout'] =>
+  value === '5min' || value === '15min' || value === '30min' ? value : 'never';
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
@@ -72,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     autoLogin: dbUser.auto_login === 1,
     chatModeAdvanced: dbUser.chat_mode_advanced === 1,
     biometricEnabled: dbUser.biometric_enabled === 1,
-    autoLogout: (['5min', '15min', '30min'].includes(dbUser.auto_logout) ? dbUser.auto_logout : 'never') as User['autoLogout'],
+    autoLogout: parseAutoLogout(dbUser.auto_logout),
     createdAt: dbUser.created_at,
     updatedAt: dbUser.updated_at,
     supabaseUserId: dbUser.supabase_user_id || undefined,
@@ -164,6 +169,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     initializeAuth();
   }, []);
+
+  // v2.0.1: la opción "Cierre automático" empieza a funcionar. Para que nadie quede con un valor
+  // viejo que nunca se aplicaba, se reinicia UNA sola vez a "Nunca" por usuario en este dispositivo.
+  useEffect(() => {
+    if (!user?.id) return;
+    const userId = user.id;
+    const currentValue = user.autoLogout;
+    (async () => {
+      const flagKey = `@splitsmart/auto_logout_reset_v201_${userId}`;
+      try {
+        if (await AsyncStorage.getItem(flagKey)) return;
+        if (currentValue && currentValue !== 'never') {
+          await databaseService.updateUserProfile(userId, { auto_logout: 'never' });
+          const dbUser = await databaseService.getUserProfile(userId);
+          if (dbUser) setUser(_mapDbUserToUser(dbUser, isOnlineUser));
+        }
+        await AsyncStorage.setItem(flagKey, '1');
+      } catch (e) {
+        console.warn('⚠️ No se pudo reiniciar el cierre automático:', e);
+      }
+    })();
+  }, [user?.id]);
 
   // Listener para eventos OAuth (Google, etc.)
   useEffect(() => {
@@ -274,6 +301,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           autoLogin: dbUser.auto_login === 1,
           chatModeAdvanced: dbUser.chat_mode_advanced === 1,
           biometricEnabled: dbUser.biometric_enabled === 1,
+          autoLogout: parseAutoLogout(dbUser.auto_logout),
           createdAt: dbUser.created_at,
           updatedAt: dbUser.updated_at,
           supabaseUserId: dbUser.supabase_user_id || undefined,
@@ -314,6 +342,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           autoLogin: dbUser.auto_login === 1,
           chatModeAdvanced: dbUser.chat_mode_advanced === 1,
           biometricEnabled: dbUser.biometric_enabled === 1,
+          autoLogout: parseAutoLogout(dbUser.auto_logout),
           createdAt: dbUser.created_at,
           updatedAt: dbUser.updated_at,
           supabaseUserId: dbUser.supabase_user_id || undefined,
