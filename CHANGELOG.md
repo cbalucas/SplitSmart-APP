@@ -2,7 +2,26 @@
 
 ---
 
-## [1.10.6] — Pendiente de publicar
+## [2.0.1] — 30 de noviembre de 2026
+
+### ✨ Novedades
+- **Eliminar mi cuenta**: desde Perfil → Datos y respaldo podés borrar tu cuenta y todos tus datos (en el dispositivo y en la nube).
+- **Unirse a un evento con progreso**: al escanear un QR o ingresar un código se muestra paso a paso qué se está importando y el error exacto si algo falla.
+- **Compartir el evento completo**: ahora viajan también los pagadores múltiples, las liquidaciones, la consolidación, las actividades de Organización y la moneda.
+- **Compartir exige evento sincronizado**: antes de generar el QR se sincroniza y se verifica que todo esté en la nube.
+- **Verificador de integridad**: detecta datos huérfanos, referencias rotas, duplicados y descuadres, y ofrece repararlos. Está en Perfil → Datos y respaldo y se ejecuta solo tras importar.
+- **Comprobantes en la nube**: las fotos de comprobantes se suben al sincronizar y se ven en todos tus dispositivos.
+
+### 🔧 Problemas resueltos
+- La importación de un evento compartido ya no deja eventos a medias ni falla por duplicados al reintentar.
+- Importación más tolerante: si faltan pagadores o participantes en el evento recibido, se reemplazan en lugar de fallar.
+- Importar tu propio QR ya no te convierte en "visualizador" de tu propio evento.
+- La sincronización ya no pisa el comprobante local con datos vacíos o de otro celular.
+- Errores de compartir e importar traducidos a español, inglés y portugués, con el detalle real del problema.
+
+---
+
+## [2.0.0] — noviembre de 2026
 
 ### ✨ Novedades
 - **Contraseñas protegidas**: las contraseñas locales ahora se guardan con hash (PBKDF2-SHA256) y no en texto plano. Las cuentas existentes se migran solas en el próximo inicio de sesión correcto.

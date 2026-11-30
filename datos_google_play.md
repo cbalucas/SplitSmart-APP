@@ -211,7 +211,7 @@ Respuestas para el cuestionario de Google Play:
 
 - **Usar Prueba Interna primero:** Subir el AAB a "Prueba interna" en Play Console y enviárselo a amigos para validar que todo funcione antes del lanzamiento público.
 - **Derechos de autor:** La app usa solo íconos y recursos propios. No usa imágenes de terceros ni marcas registradas externas.
-- **Versión a subir:** ver `app.json` (`expo.version` / `android.versionCode`). Hoy: 2.0.0 (32) publicada como APK; la próxima es 2.0.1 y requiere subir el `versionCode`. Generar con `build-aab.ps1`.
+- **Versión a subir:** ver `app.json` (`expo.version` / `android.versionCode`). Hoy: 2.0.1 (versionCode 33), lista para generar el AAB. Generar con `build-aab.ps1`.
 - **Keystore:** Guardar backup del archivo `android/app/splitsmart-release-key.keystore` en un lugar seguro (nube/email). Sin él no se pueden publicar actualizaciones.
 
 ---
