@@ -164,6 +164,8 @@ Write-Host "Construyendo Android App Bundle (.aab)..." -ForegroundColor Yellow
 Write-Host "Esto puede tardar 5-10 minutos la primera vez.`n" -ForegroundColor Gray
 
 Push-Location android
+# Modo produccion: Expo NO lee .env.development, solo .env (base de PRODUCCION)
+$env:NODE_ENV = 'production'
 .\gradlew.bat bundleRelease --no-daemon
 $buildResult = $LASTEXITCODE
 Pop-Location
