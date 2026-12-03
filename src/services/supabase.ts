@@ -15,6 +15,11 @@ if (!supabaseUrl || !supabaseAnonKey) {
   console.warn('⚠️ Supabase: EXPO_PUBLIC_SUPABASE_URL o EXPO_PUBLIC_SUPABASE_ANON_KEY no están definidas.');
 }
 
+// Solo en desarrollo: deja en la consola de Metro a qué proyecto de Supabase apunta la app.
+if (__DEV__ && supabaseUrl) {
+  console.log(`🗄️ Supabase → ${supabaseUrl.replace(/^https?:\/\//, '')}`);
+}
+
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     // AsyncStorage funciona tanto en nativo como en web (usa localStorage en web)
