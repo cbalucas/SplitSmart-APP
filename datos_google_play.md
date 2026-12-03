@@ -239,3 +239,23 @@ Fuentes: blog "Google Play adaptive quality standards" (18/11/2026) y la tabla d
 | Google Sites (alojar política gratis) | https://sites.google.com |
 | Guía oficial de publicación | https://support.google.com/googleplay/android-developer/answer/9859152 |
 | Requisitos de calidad de Play Store | https://developer.android.com/docs/quality-guidelines/core-app-quality |
+
+
+---
+
+## Novedades de la versión 2.0.1 (máx. 250 caracteres por idioma)
+
+**Español (es-419):**
+```
+Versión 2.0: eliminá tu cuenta desde la app, cierre automático por inactividad, eventos Express en tu moneda preferida, pagos visibles en eventos cerrados, menú del evento más claro y mejor contraste en modo oscuro.
+```
+
+**English (en-US):**
+```
+Version 2.0: delete your account from the app, auto-logout on inactivity, Express events in your preferred currency, paid settlements visible in closed events, clearer event menu and better dark-mode contrast.
+```
+
+**Português (pt-BR):**
+```
+Versão 2.0: exclua sua conta pelo app, logout automático por inatividade, eventos Express na sua moeda preferida, pagamentos visíveis em eventos encerrados, menu do evento mais claro e melhor contraste no modo escuro.
+```

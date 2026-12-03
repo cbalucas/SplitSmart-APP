@@ -20,6 +20,31 @@ $keystoreFile     = "android\app\splitsmart-release-key.keystore"
 $keyAlias         = "splitsmart-key"
 $gradlePropsPath  = "android\gradle.properties"
 
+# --- Verificar contra que base de Supabase se compila ------------------------
+function Get-EnvUrl($file) {
+    if (-not (Test-Path $file)) { return $null }
+    $l = Get-Content $file | Where-Object { $_ -match '^\s*EXPO_PUBLIC_SUPABASE_URL\s*=' } | Select-Object -First 1
+    if (-not $l) { return $null }
+    return (($l -split '=', 2)[1]).Trim().Trim('"').Trim("'")
+}
+$urlBuild = Get-EnvUrl ".env"
+$urlDev   = Get-EnvUrl ".env.development"
+Write-Host "Base de datos (Supabase) de este build:" -ForegroundColor Yellow
+if (-not $urlBuild) {
+    Write-Host "  ERROR: .env no define EXPO_PUBLIC_SUPABASE_URL. El AAB saldria sin nube." -ForegroundColor Red
+    exit 1
+}
+Write-Host "  $urlBuild" -ForegroundColor White
+if ($urlDev -and ($urlDev -eq $urlBuild)) {
+    Write-Host "  ERROR: .env apunta a la misma base que .env.development (DEV)." -ForegroundColor Red
+    Write-Host "  Un AAB de Google Play debe usar la base de PRODUCCION. Corregi .env." -ForegroundColor Yellow
+    exit 1
+}
+$resp = Read-Host "Es la base de PRODUCCION? (s/n)"
+if ($resp -notmatch '^[sSyY]') { Write-Host "Cancelado." -ForegroundColor Yellow; exit 1 }
+Write-Host ""
+
+
 # ─── Directorio de copia (backup) ────────────────────────────────────────────
 $copiaDir = "C:\APPs\SplitSmart-APP\app_aab_apk\aab"
 # ─────────────────────────────────────────────────────────────────────────────

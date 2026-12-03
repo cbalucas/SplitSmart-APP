@@ -8,6 +8,9 @@ build/
 *.log
 *.local
 .env*
+!.env.example
+!.env.*.example
+supabase/_dev-setup-all.sql
 .DS_Store
 .vscode/
 npm-debug.log

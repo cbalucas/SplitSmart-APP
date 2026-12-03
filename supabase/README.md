@@ -63,3 +63,7 @@ falta en la nube como "borrado" o intentará subir datos de usuarios que ya no e
 
 > Para **reconstruir** todo desde cero (estructura incluida) en vez de solo vaciar: eliminar el esquema
 > `public` y volver a correr la instalación 01 → 02 → 07 → 08 → 09.
+
+## Entorno de desarrollo
+
+Ver `DEV-SETUP.md` para crear un proyecto DEV separado de producción.
