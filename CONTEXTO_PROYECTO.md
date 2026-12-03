@@ -9,7 +9,7 @@ Sos un asistente de programación que va a continuar el trabajo en **SplitSmart*
 - **Persistencia local**: SQLite (`expo-sqlite`) en nativo (Android/iOS), IndexedDB (librería `idb`) en web. Selección de plataforma vía `DatabaseFactory` (interfaz común `IDatabaseService`).
 - **Backend/Sync**: Supabase (Postgres + RLS) como nube opcional. Sincronización bidireccional (push/pull) disparada al loguear, tras cada escritura, al volver a primer plano (mín. 30 s) y por Supabase Realtime (suscripción a events/expenses/settlements/participants → pull con debounce de 1,5 s).
 - **Auth**: sistema local (usuario/password con hash PBKDF2-SHA256 + salt, ver `src/utils/passwordHash.ts`; migra claves viejas en texto plano al primer login correcto; bloqueo de 30 s tras 5 fallos en `src/utils/loginThrottle.ts`) + Google OAuth vía Supabase (PKCE) + biometría (`expo-local-authentication`) + usuario demo.
-- **Versión actual**: `2.0.1` (versionCode 33; package.json / app.json), próxima en desarrollo `2.0.2` (ver `PENDING_CHANGES.md`).
+- **Versión actual**: `2.0.2` (versionCode 34; package.json / app.json), próxima en desarrollo `2.0.3` (ver `PENDING_CHANGES.md`).
 - Scripts de build: `build-apk.ps1`, `build-apk-dev.ps1`, `build-aab.ps1`, `versiones.ps1` (incrementa versión antes de un build EAS).
 
 ## 2. Estructura clave
@@ -42,7 +42,7 @@ Sos un asistente de programación que va a continuar el trabajo en **SplitSmart*
 - Reconciliación de borrados remotos: en el pull se eliminan localmente registros que ya no existen en la nube, con salvaguardas para no borrar datos propios por error.
 - **IMPORTANTE**: cambios en código nativo (SQLite/lógica de sync nativa) **no se ven sin rebuild del APK** (el bundle JS va embebido en release/dev builds). Cambios web sí se ven recargando Metro.
 
-## 5. Estado actual (v2.0.1 lista para generar el AAB; lo de 1.10.6 está incluido en 2.0.0)
+## 5. Estado actual (v2.0.2 lista para generar el AAB; lo de 1.10.6 está incluido en 2.0.0)
 Todo el detalle está en `PENDING_CHANGES.md`. Resumen:
 - **Rol viewer de solo lectura** (guarda `isViewerReadOnly` en `EventDetail`) y **reintento idempotente del alta en `event_collaborators`** al inicio de cada pull (`_ensureCollaboratorRegistration*`). Pendiente: validar en dispositivo real.
 - **Limpieza de tipos**: `npx tsc --noEmit` = 0 errores (antes 53). `IDatabaseService` declara ahora las funciones de consolidación y `linkUserToSupabase`; el handle crudo `db` se sigue usando con `(databaseService as any).db` (es privado en ambas implementaciones).

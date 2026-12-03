@@ -211,7 +211,7 @@ Respuestas para el cuestionario de Google Play:
 
 - **Usar Prueba Interna primero:** Subir el AAB a "Prueba interna" en Play Console y enviárselo a amigos para validar que todo funcione antes del lanzamiento público.
 - **Derechos de autor:** La app usa solo íconos y recursos propios. No usa imágenes de terceros ni marcas registradas externas.
-- **Versión a subir:** ver `app.json` (`expo.version` / `android.versionCode`). Hoy: 2.0.1 (versionCode 33), lista para generar el AAB. Generar con `build-aab.ps1`.
+- **Versión a subir:** ver `app.json` (`expo.version` / `android.versionCode`). Hoy: 2.0.2 (versionCode 34), lista para generar el AAB. Generar con `build-aab.ps1`.
 - **Keystore:** Guardar backup del archivo `android/app/splitsmart-release-key.keystore` en un lugar seguro (nube/email). Sin él no se pueden publicar actualizaciones.
 
 ---
@@ -258,4 +258,23 @@ Version 2.0: delete your account from the app, auto-logout on inactivity, Expres
 **Português (pt-BR):**
 ```
 Versão 2.0: exclua sua conta pelo app, logout automático por inatividade, eventos Express na sua moeda preferida, pagamentos visíveis em eventos encerrados, menu do evento mais claro e melhor contraste no modo escuro.
+```
+
+---
+
+## Novedades de la versión 2.0.2 (máx. 250 caracteres por idioma)
+
+**Español (es-419):**
+```
+Versión 2.0.2: vinculá tu cuenta local con Google, acciones del evento reordenadas con menú Compartir, nuevo ícono con fondo transparente, mejor contraste de colores y aviso de nueva versión corregido.
+```
+
+**English (en-US):**
+```
+Version 2.0.2: link your local account to Google, event actions reorganized with a Share menu, new icon with transparent background, better color contrast and a fixed new-version notice.
+```
+
+**Português (pt-BR):**
+```
+Versão 2.0.2: vincule sua conta local ao Google, ações do evento reorganizadas com menu Compartilhar, novo ícone com fundo transparente, melhor contraste de cores e aviso de nova versão corrigido.
 ```

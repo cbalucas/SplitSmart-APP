@@ -2,6 +2,23 @@
 
 ---
 
+## [2.0.2] — 3 de diciembre de 2026
+
+### ✨ Novedades
+- **Vincular tu cuenta local con Google**: si entrás con Google y no hay una cuenta local con el mismo email, la app te pregunta si querés vincularla con una cuenta local. Elegís cuál, confirmás su contraseña y se unifican: conservás tus eventos y amigos y se suben a la nube.
+- **Acciones del evento reordenadas**: tres botones (Compartir, Bloquear y Cerrar). "Compartir" abre un menú con Resumen, Detalle, Invitar QR y Organización.
+
+### 🔧 Correcciones
+- **Ícono de la app**: fondo transparente y solo la "S" (antes tenía fondo azul y el logo recortado).
+- **Aviso de nueva versión**: ahora se compara con Play Store y con el archivo de versiones y se usa la más nueva, para que el aviso salga siempre.
+- **Colores**: más contraste del lila y del violeta (etiqueta de conversión de moneda, Invitar QR, rol editor) en modo claro y oscuro.
+- **Cuenta local con el mismo email que Google**: ahora se enlaza correctamente a tu cuenta en la nube.
+
+### ⚙️ Interno
+- Optimización de código (R8) en el build de release, entorno de desarrollo separado de producción y etiqueta DEV/PROD en pruebas.
+
+---
+
 ## [2.0.1] — 30 de noviembre de 2026
 
 ### ✨ Novedades
