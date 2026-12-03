@@ -2,6 +2,14 @@
 
 ---
 
+## [2.0.3] — 3 de diciembre de 2026
+
+### 🔧 Correcciones
+- **Pantalla de inicio (splash)**: se quitó el fondo azul; ahora usa el fondo de la app (claro u oscuro, según el teléfono) con el logo transparente.
+- **Color violeta**: un único violeta del tema, más vivo y distinto del azul, con mejor contraste en modo claro y oscuro (Invitar QR, rol editor, menús, escáner, perfil y eventos archivados).
+
+---
+
 ## [2.0.2] — 3 de diciembre de 2026
 
 ### ✨ Novedades
