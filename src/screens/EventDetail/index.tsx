@@ -2846,10 +2846,10 @@ export default function EventDetailScreen() {
                 <MaterialCommunityIcons
                   name={sharedRole === 'editor' ? 'account-edit' : 'eye'}
                   size={18}
-                  color={sharedRole === 'editor' ? '#9C27B0' : '#2196F3'}
+                  color={sharedRole === 'editor' ? (theme.isDark ? '#D7A8EC' : '#7B1FA2') : '#2196F3'}
                 />
                 <View style={{ flex: 1 }}>
-                  <Text style={{ fontSize: 12, fontWeight: '700', color: sharedRole === 'editor' ? '#9C27B0' : '#2196F3' }}>
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: sharedRole === 'editor' ? (theme.isDark ? '#D7A8EC' : '#7B1FA2') : '#2196F3' }}>
                     {t('eventDetail.sharedEventBanner')}
                   </Text>
                   <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, marginTop: 1 }}>
@@ -2990,7 +2990,7 @@ export default function EventDetailScreen() {
                 { key: 'summary', icon: 'whatsapp' as const, color: '#25D366', label: t('eventDetail.shareSummaryLabel'), sub: 'WhatsApp', onPress: handleShareSummary, disabled: false },
                 { key: 'detail', icon: 'whatsapp' as const, color: '#25D366', label: t('eventDetail.shareEventLabel'), sub: 'WhatsApp', onPress: handleShareEvent, disabled: false },
                 {
-                  key: 'qr', icon: 'qrcode' as const, color: '#9C27B0', label: t('eventDetail.qrInviteButton'),
+                  key: 'qr', icon: 'qrcode' as const, color: theme.isDark ? '#D7A8EC' : '#7B1FA2', label: t('eventDetail.qrInviteButton'),
                   sub: `${t('eventDetail.qrPermissionEdit')} / ${t('eventDetail.qrPermissionView')}`,
                   disabled: !isOnlineUser,
                   onPress: () => {
@@ -5464,7 +5464,7 @@ export default function EventDetailScreen() {
                       onPress={() => { setShareId(null); setShortCode(null); }}
                       activeOpacity={0.7}
                     >
-                      <Text style={{ fontSize: 12, color: '#9C27B0', fontWeight: '600' }}>
+                      <Text style={{ fontSize: 12, color: (theme.isDark ? '#D7A8EC' : '#7B1FA2'), fontWeight: '600' }}>
                         {t('eventDetail.qrNewPermission')}
                       </Text>
                     </TouchableOpacity>
