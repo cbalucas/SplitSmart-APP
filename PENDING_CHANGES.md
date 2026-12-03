@@ -22,6 +22,7 @@
 
 ### ✨ Mejoras
 
+- **Optimización de código (R8):** `android.enableMinifyInReleaseBuilds` y `enableShrinkResourcesInReleaseBuilds` en `android/gradle.properties` + reglas en `android/app/proguard-rules.pro` (la carpeta `android/` no se versiona: si se regenera con `expo prebuild`, repetir). Subir `mapping.txt` a Play Console junto con el AAB.
 - Entorno DEV de Supabase separado de producción (`supabase/DEV-SETUP.md`, `.env.development`) y chequeo de base de datos en `build-aab.ps1`.
 
 ### 📁 Archivos Modificados
