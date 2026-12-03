@@ -200,6 +200,7 @@ export default function EventDetailScreen() {
 
   // ── Modal: QR de invitación ────────────────────────────────
   const [showQRModal, setShowQRModal] = useState(false);
+  const [showShareMenu, setShowShareMenu] = useState(false);
   const [qrPermission, setQrPermission] = useState<'editor' | 'viewer'>('viewer');
   const [shareId, setShareId] = useState<string | null>(event?.shareId || null);
   const [shortCode, setShortCode] = useState<string | null>(null);
@@ -2924,23 +2925,15 @@ export default function EventDetailScreen() {
           <MaterialCommunityIcons name="cog-outline" size={20} color="#4CAF50" />
           <Text style={[styles.sectionTitle, { marginBottom: 0 }]}>{t('events.actions')}</Text>
         </View>
-        {/* 4 botones en una fila: ícono arriba + texto abajo */}
+        {/* 3 botones en una fila: Compartir (abre un menú) · Bloquear · Cerrar */}
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <TouchableOpacity
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#25D36618', paddingVertical: 12, borderRadius: 10, gap: 4 }}
-            onPress={handleShareSummary}
+            onPress={() => setShowShareMenu(true)}
             activeOpacity={0.7}
           >
-            <MaterialCommunityIcons name="whatsapp" size={22} color="#25D366" />
-            <Text style={{ fontSize: 11, fontWeight: '600', color: '#25D366', textAlign: 'center' }}>{t('eventDetail.shareSummaryLabel')}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#25D36618', paddingVertical: 12, borderRadius: 10, gap: 4 }}
-            onPress={handleShareEvent}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="whatsapp" size={22} color="#25D366" />
-            <Text style={{ fontSize: 11, fontWeight: '600', color: '#25D366', textAlign: 'center' }}>{t('eventDetail.shareEventLabel')}</Text>
+            <MaterialCommunityIcons name="share-variant" size={22} color="#25D366" />
+            <Text style={{ fontSize: 11, fontWeight: '600', color: '#25D366', textAlign: 'center' }}>{t('events.share')}</Text>
           </TouchableOpacity>
           {canManageEvent && isEditable && (
             <TouchableOpacity
@@ -2984,48 +2977,57 @@ export default function EventDetailScreen() {
           )}
         </View>
 
-        {/* Segunda fila: botón QR */}
-        <View style={{ marginTop: 8 }}>
+        {/* Menú Compartir: Resumen · Detalle · Invitar QR · Organización */}
+        <Modal visible={showShareMenu} transparent animationType="fade" onRequestClose={() => setShowShareMenu(false)}>
           <TouchableOpacity
-            style={{
-              flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-              backgroundColor: '#9C27B018', paddingVertical: 12, borderRadius: 10,
-              borderWidth: 1.5, borderColor: '#9C27B040',
-              opacity: isOnlineUser ? 1 : 0.45,
-            }}
-            onPress={() => {
-              // Compartir/exportar el evento usa la nube: solo con cuenta de Google (usuario online).
-              if (!isOnlineUser) {
-                showAlert({ type: 'warning', title: t('eventDetail.qrRequiresOnlineTitle'), message: t('eventDetail.qrRequiresOnlineDesc'), buttons: [{ text: 'OK' }] });
-                return;
-              }
-              setShowQRModal(true);
-            }}
-            activeOpacity={0.7}
+            style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}
+            activeOpacity={1}
+            onPress={() => setShowShareMenu(false)}
           >
-            <MaterialCommunityIcons name="qrcode" size={22} color="#9C27B0" />
-            <View>
-              <Text style={{ fontSize: 13, fontWeight: '700', color: '#9C27B0' }}>{t('eventDetail.qrInviteButton')}</Text>
-              <Text style={{ fontSize: 10, color: '#9C27B0', opacity: 0.8 }}>{t('eventDetail.qrPermissionEdit')} / {t('eventDetail.qrPermissionView')}</Text>
+            <View style={{ backgroundColor: theme.colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.onSurface, marginBottom: 12 }}>{t('events.share')}</Text>
+              {[
+                { key: 'summary', icon: 'whatsapp' as const, color: '#25D366', label: t('eventDetail.shareSummaryLabel'), sub: 'WhatsApp', onPress: handleShareSummary, disabled: false },
+                { key: 'detail', icon: 'whatsapp' as const, color: '#25D366', label: t('eventDetail.shareEventLabel'), sub: 'WhatsApp', onPress: handleShareEvent, disabled: false },
+                {
+                  key: 'qr', icon: 'qrcode' as const, color: '#9C27B0', label: t('eventDetail.qrInviteButton'),
+                  sub: `${t('eventDetail.qrPermissionEdit')} / ${t('eventDetail.qrPermissionView')}`,
+                  disabled: !isOnlineUser,
+                  onPress: () => {
+                    // Compartir/exportar el evento usa la nube: solo con cuenta de Google (usuario online).
+                    if (!isOnlineUser) {
+                      showAlert({ type: 'warning', title: t('eventDetail.qrRequiresOnlineTitle'), message: t('eventDetail.qrRequiresOnlineDesc'), buttons: [{ text: 'OK' }] });
+                      return;
+                    }
+                    setShowQRModal(true);
+                  },
+                },
+                { key: 'org', icon: 'whatsapp' as const, color: '#FF6F00', label: t('organization.shareWhatsapp'), sub: 'WhatsApp', onPress: handleShareOrganization, disabled: false },
+              ].map((opt) => (
+                <TouchableOpacity
+                  key={opt.key}
+                  style={{
+                    flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 12,
+                    borderRadius: 12, marginBottom: 8, backgroundColor: opt.color + '18',
+                    borderWidth: 1, borderColor: opt.color + '40', opacity: opt.disabled ? 0.45 : 1,
+                  }}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    setShowShareMenu(false);
+                    // deja cerrar el menú antes de abrir WhatsApp / otro modal / un aviso
+                    setTimeout(() => opt.onPress(), 250);
+                  }}
+                >
+                  <MaterialCommunityIcons name={opt.icon} size={24} color={opt.color} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontSize: 14, fontWeight: '700', color: opt.color }}>{opt.label}</Text>
+                    <Text style={{ fontSize: 11, color: opt.color, opacity: 0.8 }}>{opt.sub}</Text>
+                  </View>
+                </TouchableOpacity>
+              ))}
             </View>
           </TouchableOpacity>
-        </View>
-
-        {/* Tercera fila: compartir Organización por WhatsApp */}
-        <View style={{ marginTop: 8 }}>
-          <TouchableOpacity
-            style={{
-              flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-              backgroundColor: '#FF6F0018', paddingVertical: 12, borderRadius: 10,
-              borderWidth: 1.5, borderColor: '#FF6F0040',
-            }}
-            onPress={handleShareOrganization}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="whatsapp" size={22} color="#FF6F00" />
-            <Text style={{ fontSize: 13, fontWeight: '700', color: '#FF6F00' }}>{t('organization.shareWhatsapp')}</Text>
-          </TouchableOpacity>
-        </View>
+        </Modal>
       </Card>
       </View>
 

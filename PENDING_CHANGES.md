@@ -23,6 +23,7 @@
 ### ✨ Mejoras
 
 - **Optimización de código (R8):** `android.enableMinifyInReleaseBuilds` y `enableShrinkResourcesInReleaseBuilds` en `android/gradle.properties` + reglas en `android/app/proguard-rules.pro` (la carpeta `android/` no se versiona: si se regenera con `expo prebuild`, repetir). Subir `mapping.txt` a Play Console junto con el AAB.
+- **Acciones del evento reordenadas:** fila de 3 botones (Compartir · Bloquear/Desbloquear/Reactivar · Cerrar). "Compartir" abre un menú con Resumen, Detalle, Invitar QR y Organización. Texto de la guía actualizado.
 - Entorno DEV de Supabase separado de producción (`supabase/DEV-SETUP.md`, `.env.development`) y chequeo de base de datos en `build-aab.ps1`.
 
 ### 📁 Archivos Modificados
