@@ -1082,7 +1082,7 @@ const ProfileScreen: React.FC = () => {
       { title: 'Contraseña incorrecta', desc: 'La contraseña actual ingresada no coincide con la guardada.' },
       { title: 'Contraseña muy corta', desc: 'La nueva contraseña debe tener al menos 6 caracteres.' },
     ]},
-    { key: 'eventDetail', title: 'Detalle de Evento', icon: 'calendar-check', color: '#9C27B0', errors: [
+    { key: 'eventDetail', title: 'Detalle de Evento', icon: 'calendar-check', color: theme.colors.violet, errors: [
       { title: 'Evento no editable', desc: 'Solo se pueden agregar/editar/eliminar gastos y participantes en eventos activos.' },
       { title: 'Nombre requerido', desc: 'Se intentó guardar un participante sin ingresar nombre.' },
       { title: 'Error al eliminar gasto', desc: 'No se pudo eliminar el gasto seleccionado de la base de datos.' },
@@ -1410,8 +1410,8 @@ const ProfileScreen: React.FC = () => {
             </View>
             {/* Teléfono - condicional */}
             {profileData.phone && (
-              <View style={[styles.statCardWide, { borderLeftColor: '#9C27B0' }]}>
-                <MaterialCommunityIcons name="phone-outline" size={24} color="#9C27B0" />
+              <View style={[styles.statCardWide, { borderLeftColor: theme.colors.violet }]}>
+                <MaterialCommunityIcons name="phone-outline" size={24} color={theme.colors.violet} />
                 <View style={{ flex: 1 }}>
                   <Text numberOfLines={1} style={[styles.statCardNumber, { color: theme.colors.onSurface, fontSize: 13 }]}>{profileData.phone}</Text>
                   <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant, textAlign: 'left' }]}>{t('profile.phone')}</Text>
@@ -1478,7 +1478,7 @@ const ProfileScreen: React.FC = () => {
           {Platform.OS !== 'web' && (
             <View style={[styles.statsGrid, { marginTop: 10 }]}>
               <TouchableOpacity
-                style={[styles.infoNavCard, { borderTopColor: biometricEnabled ? '#9C27B0' : theme.colors.outline }]}
+                style={[styles.infoNavCard, { borderTopColor: biometricEnabled ? theme.colors.violet : theme.colors.outline }]}
                 onPress={async () => {
                   try {
                     if (!user?.id) {
@@ -1501,8 +1501,8 @@ const ProfileScreen: React.FC = () => {
                 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                  <MaterialCommunityIcons name="fingerprint" size={20} color={biometricEnabled ? '#9C27B0' : theme.colors.onSurfaceVariant} />
-                  <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: biometricEnabled ? '#9C27B0' : theme.colors.onSurfaceVariant }}>
+                  <MaterialCommunityIcons name="fingerprint" size={20} color={biometricEnabled ? theme.colors.violet : theme.colors.onSurfaceVariant} />
+                  <Text numberOfLines={1} style={{ fontSize: 11, fontWeight: '700', color: biometricEnabled ? theme.colors.violet : theme.colors.onSurfaceVariant }}>
                     {biometricEnabled ? t('profile.biometricActive') : t('profile.biometricInactive')}
                   </Text>
                 </View>
@@ -2264,10 +2264,10 @@ const ProfileScreen: React.FC = () => {
                           </View>
                           <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>Registros</Text>
                         </View>
-                        <View style={[styles.statCard, { borderTopColor: '#9C27B0' }]}>
+                        <View style={[styles.statCard, { borderTopColor: theme.colors.violet }]}>
                           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <MaterialCommunityIcons name="account-multiple" size={18} color="#9C27B0" />
-                            <Text style={[styles.statCardNumber, { color: '#9C27B0' }]}>{databaseStats.tables['users'] || 0}</Text>
+                            <MaterialCommunityIcons name="account-multiple" size={18} color={theme.colors.violet} />
+                            <Text style={[styles.statCardNumber, { color: theme.colors.violet }]}>{databaseStats.tables['users'] || 0}</Text>
                           </View>
                           <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>Usuarios</Text>
                         </View>

@@ -362,8 +362,8 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
         <Pressable style={[styles.dropdownMenu, { backgroundColor: theme.colors.surfaceContainer, top: menuTop }]} onPress={() => {}}>
           {/* Items antes del bloque estándar */}
           {(overflowBeforeItems || []).map((item, i) => (
-            <TouchableOpacity key={`before-${i}`} style={[styles.sheetItem, { borderLeftColor: '#9C27B0', backgroundColor: theme.colors.surfaceVariant }, item.disabled && { opacity: 0.4 }]} onPress={() => { setOverflowVisible(false); item.onPress(); }} activeOpacity={0.7}>
-              <MaterialCommunityIcons name={item.icon as any} size={22} color="#9C27B0" />
+            <TouchableOpacity key={`before-${i}`} style={[styles.sheetItem, { borderLeftColor: theme.colors.violet, backgroundColor: theme.colors.surfaceVariant }, item.disabled && { opacity: 0.4 }]} onPress={() => { setOverflowVisible(false); item.onPress(); }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name={item.icon as any} size={22} color={theme.colors.violet} />
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{item.label}</Text>
             </TouchableOpacity>
           ))}
@@ -390,15 +390,15 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           )}
 
           {rightIcon && (
-            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: '#9C27B0', backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { setOverflowVisible(false); handleRightPress(); }} activeOpacity={0.7}>
-              <MaterialCommunityIcons name={rightIcon as any} size={22} color="#9C27B0" />
+            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: theme.colors.violet, backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { setOverflowVisible(false); handleRightPress(); }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name={rightIcon as any} size={22} color={theme.colors.violet} />
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{rightIconLabel || rightIcon}</Text>
             </TouchableOpacity>
           )}
 
           {rightText && (
-            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: '#9C27B0', backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { setOverflowVisible(false); handleRightPress(); }} activeOpacity={0.7}>
-              <MaterialCommunityIcons name="text" size={22} color="#9C27B0" />
+            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: theme.colors.violet, backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { setOverflowVisible(false); handleRightPress(); }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name="text" size={22} color={theme.colors.violet} />
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{rightText}</Text>
             </TouchableOpacity>
           )}

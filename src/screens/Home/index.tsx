@@ -857,7 +857,7 @@ const HomeScreen: React.FC = () => {
             >
               {/* Marco de escaneo */}
               <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-                <View style={{ width: 240, height: 240, borderWidth: 3, borderColor: '#9C27B0', borderRadius: 16 }} />
+                <View style={{ width: 240, height: 240, borderWidth: 3, borderColor: theme.colors.violet, borderRadius: 16 }} />
                 <Text style={{ color: '#FFFFFF', marginTop: 24, fontSize: 14, textAlign: 'center', paddingHorizontal: 32, lineHeight: 20 }}>
                   {t.qr.scanInstructions}
                 </Text>
@@ -868,10 +868,10 @@ const HomeScreen: React.FC = () => {
               <MaterialCommunityIcons name="camera-off" size={64} color="#888" />
               <Text style={{ color: '#FFFFFF', fontSize: 16, textAlign: 'center' }}>{t.qr.permissionMessage}</Text>
               <TouchableOpacity
-                style={{ backgroundColor: '#9C27B0', paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 }}
+                style={{ backgroundColor: theme.colors.violet, paddingHorizontal: 24, paddingVertical: 12, borderRadius: 12 }}
                 onPress={() => Linking.openSettings()}
               >
-                <Text style={{ color: '#FFFFFF', fontWeight: '600' }}>{t.qr.grantPermission}</Text>
+                <Text style={{ color: theme.colors.onViolet, fontWeight: '600' }}>{t.qr.grantPermission}</Text>
               </TouchableOpacity>
             </View>
           )}
@@ -881,7 +881,7 @@ const HomeScreen: React.FC = () => {
             <TouchableOpacity
               style={{
                 flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
-                paddingVertical: 14, borderRadius: 12, borderWidth: 1.5, borderColor: '#9C27B0',
+                paddingVertical: 14, borderRadius: 12, borderWidth: 1.5, borderColor: theme.colors.violet,
               }}
               onPress={() => { setCodeInput(''); setShowCodeInput(true); }}
               activeOpacity={0.8}
@@ -932,9 +932,9 @@ const HomeScreen: React.FC = () => {
                   <Text style={{ fontWeight: '700', color: theme.colors.onSurface }}>{t.qr.progressClose}</Text>
                 </TouchableOpacity>
                 {!importProgress.failed && !!importProgress.eventId && (
-                  <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: '#9C27B0' }}
+                  <TouchableOpacity style={{ flex: 1, paddingVertical: 12, borderRadius: 12, alignItems: 'center', backgroundColor: theme.colors.violet }}
                     onPress={() => { const id = importProgress.eventId; setImportProgress(null); (navigation as any).navigate('EventDetail', { eventId: id }); }}>
-                    <Text style={{ fontWeight: '700', color: '#FFFFFF' }}>{t.qr.progressOpen}</Text>
+                    <Text style={{ fontWeight: '700', color: theme.colors.onViolet }}>{t.qr.progressOpen}</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -953,7 +953,7 @@ const HomeScreen: React.FC = () => {
         <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.55)', justifyContent: 'center', alignItems: 'center', padding: 24 }}>
           <View style={{ backgroundColor: theme.colors.surface, borderRadius: 20, padding: 24, width: '100%', maxWidth: 360 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8, gap: 10 }}>
-              <MaterialCommunityIcons name="ticket-confirmation-outline" size={24} color="#9C27B0" />
+              <MaterialCommunityIcons name="ticket-confirmation-outline" size={24} color={theme.colors.violet} />
               <Text style={{ fontSize: 18, fontWeight: '700', color: theme.colors.onSurface, flex: 1 }}>
                 {t.qr.enterCodeTitle}
               </Text>
@@ -981,7 +981,7 @@ const HomeScreen: React.FC = () => {
             />
             <TouchableOpacity
               style={{
-                backgroundColor: codeInput.trim() ? '#9C27B0' : theme.colors.surfaceVariant,
+                backgroundColor: codeInput.trim() ? theme.colors.violet : theme.colors.surfaceVariant,
                 paddingVertical: 14, borderRadius: 12, alignItems: 'center',
                 flexDirection: 'row', justifyContent: 'center', gap: 8,
               }}
@@ -990,9 +990,9 @@ const HomeScreen: React.FC = () => {
               activeOpacity={0.8}
             >
               {codeLoading
-                ? <MaterialCommunityIcons name="loading" size={20} color="#FFFFFF" />
-                : <MaterialCommunityIcons name="link-variant" size={20} color={codeInput.trim() ? '#FFFFFF' : theme.colors.onSurfaceVariant} />}
-              <Text style={{ fontSize: 14, fontWeight: '700', color: codeInput.trim() ? '#FFFFFF' : theme.colors.onSurfaceVariant }}>
+                ? <MaterialCommunityIcons name="loading" size={20} color={theme.colors.onViolet} />
+                : <MaterialCommunityIcons name="link-variant" size={20} color={codeInput.trim() ? theme.colors.onViolet : theme.colors.onSurfaceVariant} />}
+              <Text style={{ fontSize: 14, fontWeight: '700', color: codeInput.trim() ? theme.colors.onViolet : theme.colors.onSurfaceVariant }}>
                 {t.qr.enterCodeSubmit}
               </Text>
             </TouchableOpacity>

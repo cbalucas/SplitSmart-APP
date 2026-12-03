@@ -72,7 +72,9 @@ export const lightTheme = {
     inactive: AppColors.interactive.light.inactive,
     pending: AppColors.status.warning.light,
     completed: AppColors.status.info.light,
-    archived: '#9C27B0'
+    archived: '#9C27B0',
+    violet: '#7C3AED',
+    onViolet: '#FFFFFF'
   },
   
   typography: {
@@ -279,7 +281,9 @@ export const darkTheme = {
     inactive: AppColors.interactive.dark.inactive,
     pending: AppColors.status.warning.dark,
     completed: AppColors.status.info.dark,
-    archived: '#AB47BC'
+    archived: '#CE93D8',
+    violet: '#A78BFA',
+    onViolet: '#1B0B3A'
   }
 };
 

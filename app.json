@@ -10,7 +10,11 @@
     "splash": {
       "image": "./assets/splitsmart/splash-icon-light.png",
       "resizeMode": "contain",
-      "backgroundColor": "#4B89DC"
+      "backgroundColor": "#F8F9FA",
+      "dark": {
+        "image": "./assets/splitsmart/splash-icon-light.png",
+        "backgroundColor": "#0F0F0F"
+      }
     },
     "assetBundlePatterns": [
       "**/*"

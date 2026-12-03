@@ -147,9 +147,9 @@ const EventCard: React.FC<EventCardProps> = ({
               </Text>
               {event.isShared && (
                 <View style={{
-                  backgroundColor: event.sharedRole === 'editor' ? '#9C27B015' : '#2196F315',
+                  backgroundColor: event.sharedRole === 'editor' ? theme.colors.violet + '15' : '#2196F315',
                   borderWidth: 1,
-                  borderColor: event.sharedRole === 'editor' ? '#9C27B060' : '#2196F360',
+                  borderColor: event.sharedRole === 'editor' ? theme.colors.violet + '60' : '#2196F360',
                   borderRadius: 6,
                   paddingHorizontal: 5,
                   paddingVertical: 1,
@@ -161,9 +161,9 @@ const EventCard: React.FC<EventCardProps> = ({
                   <MaterialCommunityIcons
                     name={event.sharedRole === 'editor' ? 'pencil' : 'eye'}
                     size={10}
-                    color={event.sharedRole === 'editor' ? '#9C27B0' : '#2196F3'}
+                    color={event.sharedRole === 'editor' ? theme.colors.violet : '#2196F3'}
                   />
-                  <Text style={{ fontSize: 9, fontWeight: '700', color: event.sharedRole === 'editor' ? '#9C27B0' : '#2196F3' }}>
+                  <Text style={{ fontSize: 9, fontWeight: '700', color: event.sharedRole === 'editor' ? theme.colors.violet : '#2196F3' }}>
                     {event.sharedRole === 'editor' ? 'EDITOR' : 'VISTA'}
                   </Text>
                 </View>

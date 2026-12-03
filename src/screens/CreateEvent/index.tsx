@@ -421,7 +421,7 @@ const CreateEventScreen: React.FC = () => {
       viaje: '#2196F3', // Azul para viajes
       casa: '#4CAF50',  // Verde para casa
       cena: '#FF9800',  // Naranja para cena
-      trabajo: '#9C27B0', // Morado para trabajo
+      trabajo: theme.colors.violet, // Morado para trabajo
       evento: '#F44336',  // Rojo para eventos
       otro: '#607D8B'     // Gris azulado para otros
     };
