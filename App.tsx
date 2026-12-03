@@ -11,6 +11,7 @@ import SplashScreen from './src/screens/SplashScreen';
 import CustomAlertContainer from './src/components/CustomAlert';
 import ErrorBoundary from './src/components/ErrorBoundary';
 import InactivityGuard from './src/components/InactivityGuard';
+import LinkLocalAccountModal from './src/components/LinkLocalAccountModal';
 
 // Si estamos volviendo de un redirect OAuth (web), saltamos el splash
 // para que el usuario entre directo al home sin esperar 6 segundos.
@@ -43,6 +44,7 @@ export default function App() {
                     <RootNavigator />
                   </NavigationContainer>
                   <CustomAlertContainer />
+                  <LinkLocalAccountModal />
                 </DataProvider>
               </InactivityGuard>
             </AuthProvider>

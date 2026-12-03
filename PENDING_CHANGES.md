@@ -12,19 +12,24 @@
 
 ### 🚀 Nuevas Funcionalidades
 
-_(ninguna aún)_
+- **Vincular una cuenta local con Google:** si al ingresar con Google no hay una cuenta local con el mismo email y existen cuentas locales, se pregunta si se quiere vincular con alguna. Se elige la cuenta, se pide su contraseña y se unifica: se le pone el email de Google y el id de Supabase, conserva todos sus eventos y amigos y se suben a la nube. Los ingresos siguientes con Google entran a esa misma cuenta. Con "No, usar una cuenta nueva" se crea una cuenta nueva como antes. Una cuenta local con el mismo email ahora también se enlaza al id de Supabase.
 
 ### 🔧 Correcciones de Bugs
 
-_(ninguna aún)_
+- **Ícono de la app:** ícono adaptativo con fondo transparente y solo la "S" dentro de la zona segura (antes llevaba fondo azul y el logo con texto recortado).
+- **Aviso de nueva versión:** se consultan Play Store y `latest-version.json` y se usa la versión más nueva (antes, si Play devolvía una versión vieja, nunca se miraba el JSON y el aviso no salía).
+- **Contraste del lila** (etiqueta de conversión de moneda y tecla de borrar) en modo claro y oscuro.
 
 ### ✨ Mejoras
 
-_(ninguna aún)_
+- Entorno DEV de Supabase separado de producción (`supabase/DEV-SETUP.md`, `.env.development`) y chequeo de base de datos en `build-aab.ps1`.
 
 ### 📁 Archivos Modificados
 
-_(ninguno aún)_
+- `src/context/AuthContext.tsx`, `src/components/LinkLocalAccountModal.tsx` (nuevo), `App.tsx`, `src/context/LanguageContext.tsx`
+- `src/services/UpdateService.ts`, `src/constants/theme.ts`, `src/screens/EventDetail/styles.ts`
+- `app.json`, `assets/splitsmart/adaptive-foreground.png`
+- `__tests__/googleLink.test.tsx`, `__tests__/updateService.test.ts`
 
 ---
 

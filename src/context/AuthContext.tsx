@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useEffect, useRef } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -13,6 +13,20 @@ import { getLockRemainingSeconds, registerFailedAttempt, clearFailedAttempts } f
 
 // Necesario para completar el flujo OAuth en iOS/Android
 WebBrowser.maybeCompleteAuthSession();
+
+/** Cuenta local que se ofrece para vincular con el Google que acaba de ingresar. */
+export interface LinkableLocalUser {
+  id: string;
+  name: string;
+  username: string;
+  /** false = la cuenta no tiene contraseña (no hay nada que pedir). */
+  hasPassword: boolean;
+}
+export interface PendingGoogleLink {
+  email: string;
+  candidates: LinkableLocalUser[];
+}
+export type GoogleLinkResult = 'ok' | 'bad_password' | 'locked' | 'error';
 
 interface AuthContextValue {
   user: User | null;
@@ -34,6 +48,14 @@ interface AuthContextValue {
   /** Elimina la cuenta en la nube (datos + login). Lanza error si falla. No toca los datos locales. */
   deleteCloudAccount: () => Promise<void>;
   isOnlineUser: boolean;
+  /** Distinto de null cuando entró un Google sin cuenta local equivalente y hay cuentas locales para vincular. */
+  pendingGoogleLink: PendingGoogleLink | null;
+  /** Vincula el Google pendiente con la cuenta local elegida (pide su contraseña si tiene). */
+  confirmGoogleLink: (localUserId: string, password: string) => Promise<GoogleLinkResult>;
+  /** No vincular: se crea una cuenta nueva para este Google. */
+  skipGoogleLink: () => Promise<void>;
+  /** Cancelar el ingreso con Google (cierra la sesión de Google). */
+  cancelGoogleLink: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
@@ -54,6 +76,10 @@ const AuthContext = createContext<AuthContextValue>({
   loginWithGoogle: async () => {},
   deleteCloudAccount: async () => {},
   isOnlineUser: false,
+  pendingGoogleLink: null,
+  confirmGoogleLink: async () => 'error',
+  skipGoogleLink: async () => {},
+  cancelGoogleLink: async () => {},
 });
 
 /** Valor guardado → opción válida; cualquier cosa desconocida o vacía equivale a "nunca". */
@@ -65,6 +91,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
   const [isOnlineUser, setIsOnlineUser] = useState(false);
+  const [pendingGoogleLink, setPendingGoogleLink] = useState<PendingGoogleLink | null>(null);
+  const pendingSupaRef = useRef<any>(null);
 
   // Mapea datos de BD local a objeto User
   const _mapDbUserToUser = (dbUser: any, supabaseBased = false): User => ({
@@ -192,6 +220,163 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     })();
   }, [user?.id]);
 
+  // ── Login con Google: crear/enlazar el usuario local ─────────────────────
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
+
+  /** Todas las cuentas locales con su fila completa. */
+  const loadLocalUsers = async (): Promise<any[]> => {
+    const infos = await databaseService.getAllUsersWithLoginInfo();
+    const rows = await Promise.all(infos.map((i: any) => databaseService.getUserById(i.id)));
+    return rows.filter(Boolean);
+  };
+
+  /**
+   * Termina el ingreso con Google. Con linkLocalId se vincula esa cuenta local (se le pone el
+   * email de Google y el id de Supabase) y se entra con ella: conserva todos sus datos.
+   */
+  const finishGoogleSignIn = async (supaUser: any, linkLocalId?: string, updateEmail = true) => {
+    const email = supaUser.email!;
+    const name =
+      supaUser.user_metadata?.full_name ||
+      supaUser.user_metadata?.name ||
+      email.split('@')[0];
+    const rawUsername = (supaUser.user_metadata?.preferred_username || email.split('@')[0])
+      .toLowerCase()
+      .replace(/[^a-z0-9_]/g, '_');
+    const avatarUrl =
+      supaUser.user_metadata?.avatar_url ||
+      supaUser.user_metadata?.picture ||
+      undefined;
+
+    await databaseService.init();
+    let localUser: any = null;
+    if (linkLocalId) {
+      if (updateEmail) await databaseService.updateUserProfile(linkLocalId, { email });
+      await databaseService.linkUserToSupabase(linkLocalId, supaUser.id);
+      localUser = await databaseService.getUserById(linkLocalId);
+    } else {
+      localUser = await databaseService.getUserByCredential(email);
+      if (!localUser) {
+        // Evitar colisión de username
+        let username = rawUsername;
+        const existingUsername = await databaseService.getUserByCredential(username);
+        if (existingUsername) username = `${rawUsername}_${Date.now().toString().slice(-4)}`;
+
+        await databaseService.createUser({
+          id: supaUser.id,
+          username,
+          email,
+          password: '',
+          name,
+          skipPassword: true,
+        });
+        localUser = await databaseService.getUserById(supaUser.id);
+      } else if (localUser.id !== supaUser.id && !localUser.supabase_user_id) {
+        // Cuenta local con el mismo email: se enlaza para que la sincronización use el id de Supabase.
+        try {
+          await databaseService.linkUserToSupabase(localUser.id, supaUser.id);
+          localUser = await databaseService.getUserById(localUser.id);
+        } catch (e) {
+          console.warn('⚠️ No se pudo enlazar la cuenta local por email:', (e as any)?.message || e);
+        }
+      }
+    }
+    if (localUser) {
+      // Usar el avatar de la cuenta de Google si el usuario aún no tiene uno propio
+      if (avatarUrl && !localUser.avatar) {
+        try {
+          await databaseService.updateUserProfile(localUser.id, { avatar: avatarUrl });
+          localUser = await databaseService.getUserById(localUser.id);
+        } catch (_) {}
+      }
+      // El "amigo" propio NO se crea aquí: en un dispositivo nuevo la base local aún está
+      // vacía y se duplicaría el que ya existe en la nube. DataContext lo crea (si de
+      // verdad no existe) después de la primera sincronización.
+      try { await databaseService.updateLastLogin(localUser.id); } catch (_) {}
+      setUser(_mapDbUserToUser(localUser, true));
+      setIsOnlineUser(true);
+      console.log('✅ Google OAuth: usuario autenticado como', localUser.username);
+    }
+  };
+
+  /**
+   * Entrada de un Google: si no hay cuenta local equivalente (mismo email / mismo id) y hay
+   * cuentas locales para vincular, se consulta al usuario antes de crear una cuenta nueva.
+   */
+  const processGoogleSignIn = async (supaUser: any) => {
+    await databaseService.init();
+    const known =
+      (await databaseService.getUserByCredential(supaUser.email!)) ||
+      (await databaseService.getUserById(supaUser.id));
+    if (!known) {
+      const all = await loadLocalUsers();
+      const alreadyLinked = all.find((u) => u.supabase_user_id === supaUser.id);
+      if (alreadyLinked) return finishGoogleSignIn(supaUser, alreadyLinked.id, false);
+      const candidates = all.filter(
+        (u) => u.id !== DEMO_USER_ID && !u.supabase_user_id && !UUID_RE.test(u.id)
+      );
+      if (candidates.length > 0) {
+        if (pendingSupaRef.current) return; // ya hay una consulta abierta
+        pendingSupaRef.current = supaUser;
+        setPendingGoogleLink({
+          email: supaUser.email!,
+          candidates: candidates.map((u) => ({
+            id: u.id,
+            name: u.name,
+            username: u.username,
+            hasPassword: !!u.password,
+          })),
+        });
+        return;
+      }
+    }
+    return finishGoogleSignIn(supaUser);
+  };
+
+  const clearPendingLink = () => {
+    pendingSupaRef.current = null;
+    setPendingGoogleLink(null);
+  };
+
+  const confirmGoogleLink = async (localUserId: string, password: string): Promise<GoogleLinkResult> => {
+    const supaUser = pendingSupaRef.current;
+    if (!supaUser) return 'error';
+    try {
+      const row = await databaseService.getUserById(localUserId);
+      if (!row) return 'error';
+      if (row.password) {
+        if ((await getLockRemainingSeconds(localUserId)) > 0) return 'locked';
+        if (!(await databaseService.verifyUserPassword(localUserId, password))) {
+          await registerFailedAttempt(localUserId);
+          return (await getLockRemainingSeconds(localUserId)) > 0 ? 'locked' : 'bad_password';
+        }
+        await clearFailedAttempts(localUserId);
+      }
+      await finishGoogleSignIn(supaUser, localUserId);
+      clearPendingLink();
+      return 'ok';
+    } catch (e) {
+      console.error('❌ Error vinculando cuenta local con Google:', e);
+      return 'error';
+    }
+  };
+
+  const skipGoogleLink = async (): Promise<void> => {
+    const supaUser = pendingSupaRef.current;
+    clearPendingLink();
+    if (!supaUser) return;
+    try {
+      await finishGoogleSignIn(supaUser);
+    } catch (e) {
+      console.error('❌ Error creando usuario Google:', e);
+    }
+  };
+
+  const cancelGoogleLink = async (): Promise<void> => {
+    clearPendingLink();
+    try { await supabase.auth.signOut(); } catch (_) {}
+  };
+
   // Listener para eventos OAuth (Google, etc.)
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
@@ -199,56 +384,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Solo procesar sign-ins de Google (email/password los maneja login())
         const provider = session.user.app_metadata?.provider;
         if (provider !== 'google') return;
-
-        const supaUser = session.user;
-        const email = supaUser.email!;
-        const name =
-          supaUser.user_metadata?.full_name ||
-          supaUser.user_metadata?.name ||
-          email.split('@')[0];
-        const rawUsername = (supaUser.user_metadata?.preferred_username || email.split('@')[0])
-          .toLowerCase()
-          .replace(/[^a-z0-9_]/g, '_');
-        const avatarUrl =
-          supaUser.user_metadata?.avatar_url ||
-          supaUser.user_metadata?.picture ||
-          undefined;
-
         try {
-          await databaseService.init();
-          let localUser = await databaseService.getUserByCredential(email);
-          if (!localUser) {
-            // Evitar colisión de username
-            let username = rawUsername;
-            const existingUsername = await databaseService.getUserByCredential(username);
-            if (existingUsername) username = `${rawUsername}_${Date.now().toString().slice(-4)}`;
-
-            await databaseService.createUser({
-              id: supaUser.id,
-              username,
-              email,
-              password: '',
-              name,
-              skipPassword: true,
-            });
-            localUser = await databaseService.getUserById(supaUser.id);
-          }
-          if (localUser) {
-            // Usar el avatar de la cuenta de Google si el usuario aún no tiene uno propio
-            if (avatarUrl && !localUser.avatar) {
-              try {
-                await databaseService.updateUserProfile(localUser.id, { avatar: avatarUrl });
-                localUser = await databaseService.getUserById(localUser.id);
-              } catch (_) {}
-            }
-            // El "amigo" propio NO se crea aquí: en un dispositivo nuevo la base local aún está
-            // vacía y se duplicaría el que ya existe en la nube. DataContext lo crea (si de
-            // verdad no existe) después de la primera sincronización.
-            try { await databaseService.updateLastLogin(localUser.id); } catch (_) {}
-            setUser(_mapDbUserToUser(localUser, true));
-            setIsOnlineUser(true);
-            console.log('✅ Google OAuth: usuario autenticado como', localUser.username);
-          }
+          await processGoogleSignIn(session.user);
         } catch (err) {
           console.error('❌ Error procesando usuario Google OAuth:', err);
         }
@@ -711,6 +848,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loginWithGoogle,
       deleteCloudAccount,
       isOnlineUser: isOnlineUser && user?.id !== DEMO_USER_ID && !!user,
+      pendingGoogleLink,
+      confirmGoogleLink,
+      skipGoogleLink,
+      cancelGoogleLink,
     }}>
       {children}
     </AuthContext.Provider>
