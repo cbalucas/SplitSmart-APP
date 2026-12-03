@@ -78,27 +78,37 @@ async function fetchVersionFromPlayStore(): Promise<string | null> {
   }
 }
 
-export async function fetchVersionInfo(): Promise<RemoteVersionInfo | null> {
-  // En nativo: intentar obtener la versión directo del Play Store
-  if (Platform.OS !== 'web') {
-    const playStoreVersion = await fetchVersionFromPlayStore();
-    if (playStoreVersion) {
-      return {
-        version: playStoreVersion,
-        playStoreUrl: PLAY_STORE_URL,
-        forceUpdate: false,
-      };
-    }
-  }
-
-  // Fallback: GitHub JSON (web siempre llega aquí por CORS)
+async function fetchVersionFromGithub(): Promise<RemoteVersionInfo | null> {
   try {
     const response = await fetchWithTimeout(FALLBACK_VERSION_URL, { cache: 'no-store' });
     if (!response.ok) return null;
-    return await response.json();
+    const data = await response.json();
+    return data?.version ? data : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * Consulta las dos fuentes (Play Store y latest-version.json de GitHub) y se queda con
+ * la versión MÁS NUEVA. Antes, si la página de Play devolvía algo (aunque fuera una
+ * versión vieja o un número mal leído), nunca se miraba el JSON y el aviso no salía.
+ */
+export async function fetchVersionInfo(): Promise<RemoteVersionInfo | null> {
+  const [playStoreVersion, github] = await Promise.all([
+    Platform.OS !== 'web' ? fetchVersionFromPlayStore() : Promise.resolve(null),
+    fetchVersionFromGithub(),
+  ]);
+
+  if (playStoreVersion && github) {
+    return isNewerVersion(github.version, playStoreVersion)
+      ? { ...github, version: playStoreVersion, playStoreUrl: PLAY_STORE_URL }
+      : github;
+  }
+  if (playStoreVersion) {
+    return { version: playStoreVersion, playStoreUrl: PLAY_STORE_URL, forceUpdate: false };
+  }
+  return github;
 }
 
 export async function checkForUpdate(currentVersion: string): Promise<void> {
