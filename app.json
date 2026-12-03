@@ -21,8 +21,8 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/splitsmart/splash-icon-app_google.png",
-        "backgroundColor": "#4B89DC"
+        "foregroundImage": "./assets/splitsmart/adaptive-foreground.png",
+        "backgroundColor": "#00000000"
       },
       "package": "com.cbalucas.splitsmart",
       "versionCode": 33,
