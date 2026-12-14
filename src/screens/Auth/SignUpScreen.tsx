@@ -12,6 +12,9 @@ import { databaseService } from '../../services/DatabaseFactory';
 import { useAuth } from '../../context/AuthContext';
 import { createSignUpStyles } from './SignUpScreen.styles';
 import { signUpLanguage } from './language';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useDesign } from '../../design/designFlag';
+import { ModernSignUpView } from './modern/ModernSignUpView';
 import { RootStackParamList } from '../../types/navigation';
 import { showAlert } from '../../services/alertService';
 import { generateId } from '../../utils/uuid';
@@ -83,6 +86,20 @@ export default function SignUpScreen() {
   };
 
   const navigation = useNavigation<NavigationProp>();
+  const isModern = useDesign('auth');
+
+  // Tour propio del diseño nuevo: se muestra solo la primera vez
+  React.useEffect(() => {
+    if (!isModern) return;
+    AsyncStorage.getItem('splitsmart_signup_tour_modern_seen')
+      .then(seen => {
+        if (seen) return;
+        setSuTourStep(0);
+        setSuTourVisible(true);
+        return AsyncStorage.setItem('splitsmart_signup_tour_modern_seen', 'true');
+      })
+      .catch(() => {});
+  }, [isModern]);
   const { theme } = useTheme();
   const { language } = useLanguage();
   const { login } = useAuth();
@@ -293,6 +310,13 @@ export default function SignUpScreen() {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
+  const handlePhone = (text: string) => {
+    const startsWithPlus = text.startsWith('+');
+    let digits = text.replace(/\D/g, '');
+    if (digits.length > 16) digits = digits.slice(0, 16);
+    updateFormData('phone', startsWithPlus ? '+' + digits : digits);
+  };
+
   const hasFieldError = (field: keyof SignUpFormData): boolean => {
     if (!submittedOnce) return false;
     switch (field) {
@@ -328,202 +352,221 @@ export default function SignUpScreen() {
       {/* ── Contenido principal ───────────────────────────── */}
       <KeyboardAvoidingView style={styles.keyboardWrapper} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <SafeAreaView style={styles.safeContent} edges={['bottom', 'left', 'right']}>
-          <ScrollView
-            ref={suScrollRef}
-            style={styles.scrollView}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {/* ── Card: Información Básica ─────────────────── */}
-            <View ref={suBasicRef} collapsable={false}>
-              <Card style={[styles.card, styles.cardBasic]}>
-                <View style={styles.cardHeaderRow}>
-                  <MaterialCommunityIcons name="account-outline" size={20} color="#4CAF50" />
-                  <Text style={styles.cardHeaderTitle}>{t.form.basicSectionTitle || 'Información Básica'}</Text>
-                </View>
+          {isModern ? (
+            <ModernSignUpView
+              labels={t}
+              form={formData}
+              onChange={updateFormData}
+              onPhone={handlePhone}
+              hasError={hasFieldError}
+              username={usernameValidation}
+              strength={passwordStrength}
+              passwordsMatch={passwordsMatch}
+              loading={loading}
+              onSubmit={handleSignUp}
+              onCancel={() => navigation.navigate('Login')}
+              tour={{
+                visible: suTourVisible,
+                step: suTourStep,
+                onNext: () => setSuTourStep(p => p + 1),
+                onPrev: () => setSuTourStep(p => p - 1),
+                onClose: () => { setSuTourVisible(false); setSuTourStep(0); },
+              }}
+            />
+          ) : (
+            <>
+              <ScrollView
+                ref={suScrollRef}
+                style={styles.scrollView}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                {/* ── Card: Información Básica ─────────────────── */}
+                <View ref={suBasicRef} collapsable={false}>
+                  <Card style={[styles.card, styles.cardBasic]}>
+                    <View style={styles.cardHeaderRow}>
+                      <MaterialCommunityIcons name="account-outline" size={20} color="#4CAF50" />
+                      <Text style={styles.cardHeaderTitle}>{t.form.basicSectionTitle || 'Información Básica'}</Text>
+                    </View>
 
-                <Input
-                  label={t.form.nameLabel}
-                  required
-                  value={formData.name}
-                  onChangeText={(text) => updateFormData('name', text)}
-                  placeholder={t.form.namePlaceholder}
-                  autoCapitalize="words"
-                  autoCorrect={false}
-                  error={hasFieldError('name') ? t.errors.nameRequired : undefined}
-                  icon="account-outline"
-                />
-
-                <View style={styles.inputSpacer} />
-
-                <View style={styles.usernameWrapper}>
-                  <Input
-                    label={t.form.usernameLabel}
-                    required
-                    value={formData.username}
-                    onChangeText={(text) => updateFormData('username', text)}
-                    placeholder={t.form.usernamePlaceholder}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    error={hasFieldError('username') ? (usernameValidation.message || t.errors.usernameRequired) : undefined}
-                    success={usernameValidation.isValid}
-                    icon="at"
-                  />
-                  <View style={styles.usernameIndicator}>
-                    {usernameValidation.isChecking ? (
-                      <MaterialCommunityIcons name="loading" size={20} color={theme.colors.primary} />
-                    ) : usernameValidation.isValid ? (
-                      <MaterialCommunityIcons name="check-circle" size={20} color="#4CAF50" />
-                    ) : usernameValidation.message ? (
-                      <MaterialCommunityIcons name="close-circle" size={20} color="#FF5252" />
-                    ) : null}
-                  </View>
-                </View>
-                {usernameValidation.message && !hasFieldError('username') && (
-                  <Text style={[
-                    styles.validationText,
-                    usernameValidation.isValid ? styles.validationTextSuccess : styles.validationTextError,
-                  ]}>
-                    {usernameValidation.message}
-                  </Text>
-                )}
-
-                <View style={styles.inputSpacer} />
-
-                <Input
-                  label={t.form.phoneLabel}
-                  required
-                  value={formData.phone}
-                  onChangeText={(text) => {
-                    const startsWithPlus = text.startsWith('+');
-                    let digits = text.replace(/\D/g, '');
-                    if (digits.length > 16) digits = digits.slice(0, 16);
-                    const filtered = startsWithPlus ? '+' + digits : digits;
-                    updateFormData('phone', filtered);
-                  }}
-                  placeholder={t.form.phonePlaceholder}
-                  keyboardType="phone-pad"
-                  error={hasFieldError('phone') ? t.errors.phoneRequired : undefined}
-                  icon="phone-outline"
-                />
-
-                <View style={styles.inputSpacer} />
-
-                <Input
-                  label={t.form.emailLabel}
-                  value={formData.email}
-                  onChangeText={(text) => updateFormData('email', text.toLowerCase().replace(/\s/g, ''))}
-                  placeholder={t.form.emailPlaceholder}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  icon="email-outline"
-                />
-              </Card>
-            </View>
-
-            {/* ── Card: Seguridad ──────────────────────────── */}
-            <View ref={suPasswordRef} collapsable={false}>
-              <Card style={[styles.card, styles.cardSecurity]}>
-                <TouchableOpacity
-                  style={[styles.cardHeaderRow, { marginBottom: formData.skipPassword ? 0 : 16 }]}
-                  onPress={() => updateFormData('skipPassword', !formData.skipPassword)}
-                  activeOpacity={0.7}
-                >
-                  <MaterialCommunityIcons name="shield-lock-outline" size={20} color="#4CAF50" />
-                  <Text style={[styles.cardHeaderTitle, { flex: 1 }]}>{t.form.securitySectionTitle || 'Seguridad'}</Text>
-                  <MaterialCommunityIcons
-                    name={formData.skipPassword ? 'checkbox-marked' : 'checkbox-blank-outline'}
-                    size={22}
-                    color={formData.skipPassword ? theme.colors.primary : theme.colors.onSurfaceVariant}
-                  />
-                  <Text style={[styles.noPasswordTileText, formData.skipPassword && styles.noPasswordTileTextActive]}>
-                    {t.form.skipPasswordLabel}
-                  </Text>
-                </TouchableOpacity>
-
-                {!formData.skipPassword && (
-                  <>
                     <Input
-                      label={t.form.passwordLabel}
+                      label={t.form.nameLabel}
                       required
-                      type="password"
-                      value={formData.password}
-                      onChangeText={(text) => updateFormData('password', text)}
-                      placeholder={t.form.passwordPlaceholder}
-                      error={hasFieldError('password') ? t.errors.passwordRequired : undefined}
-                      icon="lock-outline"
+                      value={formData.name}
+                      onChangeText={(text) => updateFormData('name', text)}
+                      placeholder={t.form.namePlaceholder}
+                      autoCapitalize="words"
+                      autoCorrect={false}
+                      error={hasFieldError('name') ? t.errors.nameRequired : undefined}
+                      icon="account-outline"
                     />
 
-                    {formData.password ? (
-                      <View style={styles.strengthContainer}>
-                        <View style={styles.strengthBarBg}>
-                          <View
-                            style={[
-                              styles.strengthBarFill,
-                              { width: `${(passwordStrength.score / 5) * 100}%`, backgroundColor: passwordStrength.color },
-                            ]}
-                          />
-                        </View>
-                        <Text style={[styles.strengthText, { color: passwordStrength.color }]}>
-                          {passwordStrength.label}
-                        </Text>
+                    <View style={styles.inputSpacer} />
+
+                    <View style={styles.usernameWrapper}>
+                      <Input
+                        label={t.form.usernameLabel}
+                        required
+                        value={formData.username}
+                        onChangeText={(text) => updateFormData('username', text)}
+                        placeholder={t.form.usernamePlaceholder}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        error={hasFieldError('username') ? (usernameValidation.message || t.errors.usernameRequired) : undefined}
+                        success={usernameValidation.isValid}
+                        icon="at"
+                      />
+                      <View style={styles.usernameIndicator}>
+                        {usernameValidation.isChecking ? (
+                          <MaterialCommunityIcons name="loading" size={20} color={theme.colors.primary} />
+                        ) : usernameValidation.isValid ? (
+                          <MaterialCommunityIcons name="check-circle" size={20} color="#4CAF50" />
+                        ) : usernameValidation.message ? (
+                          <MaterialCommunityIcons name="close-circle" size={20} color="#FF5252" />
+                        ) : null}
                       </View>
-                    ) : null}
+                    </View>
+                    {usernameValidation.message && !hasFieldError('username') && (
+                      <Text style={[
+                        styles.validationText,
+                        usernameValidation.isValid ? styles.validationTextSuccess : styles.validationTextError,
+                      ]}>
+                        {usernameValidation.message}
+                      </Text>
+                    )}
 
                     <View style={styles.inputSpacer} />
 
                     <Input
-                      label={t.form.confirmPasswordLabel}
+                      label={t.form.phoneLabel}
                       required
-                      type="password"
-                      value={formData.confirmPassword}
-                      onChangeText={(text) => updateFormData('confirmPassword', text)}
-                      placeholder={t.form.confirmPasswordPlaceholder}
-                      error={
-                        hasFieldError('confirmPassword')
-                          ? t.errors.passwordMismatch
-                          : passwordsMatch === false && formData.confirmPassword
-                          ? t.errors.passwordMismatch
-                          : undefined
-                      }
-                      success={passwordsMatch === true}
-                      icon="lock-check-outline"
+                      value={formData.phone}
+                      onChangeText={handlePhone}
+                      placeholder={t.form.phonePlaceholder}
+                      keyboardType="phone-pad"
+                      error={hasFieldError('phone') ? t.errors.phoneRequired : undefined}
+                      icon="phone-outline"
                     />
-                  </>
-                )}
-              </Card>
-            </View>
-          </ScrollView>
 
-          {/* ── Footer fijo ─────────────────────────────────── */}
-          <View ref={suButtonRef} collapsable={false} style={styles.footer}>
-            <View style={styles.footerButtonFlex}>
-              <Button
-                title={t.links.backToLogin}
-                variant="outlined"
-                onPress={() => navigation.navigate('Login')}
-                fullWidth
-              />
-            </View>
-            <View style={styles.footerButtonFlex}>
-              <Button
-                title={t.form.signUpButton}
-                variant="filled"
-                onPress={handleSignUp}
-                loading={loading}
-                disabled={loading}
-                fullWidth
-              />
-            </View>
-          </View>
+                    <View style={styles.inputSpacer} />
+
+                    <Input
+                      label={t.form.emailLabel}
+                      value={formData.email}
+                      onChangeText={(text) => updateFormData('email', text.toLowerCase().replace(/\s/g, ''))}
+                      placeholder={t.form.emailPlaceholder}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      icon="email-outline"
+                    />
+                  </Card>
+                </View>
+
+                {/* ── Card: Seguridad ──────────────────────────── */}
+                <View ref={suPasswordRef} collapsable={false}>
+                  <Card style={[styles.card, styles.cardSecurity]}>
+                    <TouchableOpacity
+                      style={[styles.cardHeaderRow, { marginBottom: formData.skipPassword ? 0 : 16 }]}
+                      onPress={() => updateFormData('skipPassword', !formData.skipPassword)}
+                      activeOpacity={0.7}
+                    >
+                      <MaterialCommunityIcons name="shield-lock-outline" size={20} color="#4CAF50" />
+                      <Text style={[styles.cardHeaderTitle, { flex: 1 }]}>{t.form.securitySectionTitle || 'Seguridad'}</Text>
+                      <MaterialCommunityIcons
+                        name={formData.skipPassword ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                        size={22}
+                        color={formData.skipPassword ? theme.colors.primary : theme.colors.onSurfaceVariant}
+                      />
+                      <Text style={[styles.noPasswordTileText, formData.skipPassword && styles.noPasswordTileTextActive]}>
+                        {t.form.skipPasswordLabel}
+                      </Text>
+                    </TouchableOpacity>
+
+                    {!formData.skipPassword && (
+                      <>
+                        <Input
+                          label={t.form.passwordLabel}
+                          required
+                          type="password"
+                          value={formData.password}
+                          onChangeText={(text) => updateFormData('password', text)}
+                          placeholder={t.form.passwordPlaceholder}
+                          error={hasFieldError('password') ? t.errors.passwordRequired : undefined}
+                          icon="lock-outline"
+                        />
+
+                        {formData.password ? (
+                          <View style={styles.strengthContainer}>
+                            <View style={styles.strengthBarBg}>
+                              <View
+                                style={[
+                                  styles.strengthBarFill,
+                                  { width: `${(passwordStrength.score / 5) * 100}%`, backgroundColor: passwordStrength.color },
+                                ]}
+                              />
+                            </View>
+                            <Text style={[styles.strengthText, { color: passwordStrength.color }]}>
+                              {passwordStrength.label}
+                            </Text>
+                          </View>
+                        ) : null}
+
+                        <View style={styles.inputSpacer} />
+
+                        <Input
+                          label={t.form.confirmPasswordLabel}
+                          required
+                          type="password"
+                          value={formData.confirmPassword}
+                          onChangeText={(text) => updateFormData('confirmPassword', text)}
+                          placeholder={t.form.confirmPasswordPlaceholder}
+                          error={
+                            hasFieldError('confirmPassword')
+                              ? t.errors.passwordMismatch
+                              : passwordsMatch === false && formData.confirmPassword
+                              ? t.errors.passwordMismatch
+                              : undefined
+                          }
+                          success={passwordsMatch === true}
+                          icon="lock-check-outline"
+                        />
+                      </>
+                    )}
+                  </Card>
+                </View>
+              </ScrollView>
+
+              {/* ── Footer fijo ─────────────────────────────────── */}
+              <View ref={suButtonRef} collapsable={false} style={styles.footer}>
+                <View style={styles.footerButtonFlex}>
+                  <Button
+                    title={t.links.backToLogin}
+                    variant="outlined"
+                    onPress={() => navigation.navigate('Login')}
+                    fullWidth
+                  />
+                </View>
+                <View style={styles.footerButtonFlex}>
+                  <Button
+                    title={t.form.signUpButton}
+                    variant="filled"
+                    onPress={handleSignUp}
+                    loading={loading}
+                    disabled={loading}
+                    fullWidth
+                  />
+                </View>
+              </View>
+            </>
+          )}
         </SafeAreaView>
       </KeyboardAvoidingView>
 
       {/* ── Tour guiado ─────────────────────────────────────── */}
       <TutorialOverlay
-        visible={suTourVisible}
+        visible={suTourVisible && !isModern}
         steps={[
           { ref: suBasicRef,    titleKey: 'tour.signUp.basic.title',    descKey: 'tour.signUp.basic.desc',    popupPosition: 'below' },
           { ref: suPasswordRef, titleKey: 'tour.signUp.password.title', descKey: 'tour.signUp.password.desc', popupPosition: 'center', onBeforeShow: () => suScrollTo(suPasswordRef), delay: 400 },

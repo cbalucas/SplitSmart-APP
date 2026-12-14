@@ -10,6 +10,8 @@ import { HeaderBar, Card, Button, Input } from '../../components';
 import { databaseService } from '../../services/DatabaseFactory';
 import { createForgotPasswordStyles } from './ForgotPasswordScreen.styles';
 import { forgotPasswordLanguage } from './language';
+import { useDesign } from '../../design/designFlag';
+import { ModernForgotView } from './modern/ModernForgotView';
 import { RootStackParamList } from '../../types/navigation';
 import { showAlert } from '../../services/alertService';
 
@@ -22,6 +24,7 @@ export default function ForgotPasswordScreen() {
   const [submittedOnce, setSubmittedOnce] = useState(false);
 
   const navigation = useNavigation<NavigationProp>();
+  const isModern = useDesign('auth');
   const { theme } = useTheme();
   const { language } = useLanguage();
   
@@ -136,70 +139,85 @@ export default function ForgotPasswordScreen() {
       {/* ── Contenido principal ───────────────────────────── */}
       <KeyboardAvoidingView style={styles.keyboardWrapper} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <SafeAreaView style={styles.safeContent} edges={['bottom', 'left', 'right']}>
-          <ScrollView
-            style={styles.scrollView}
-            contentContainerStyle={styles.scrollContent}
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-          >
-            {/* ── Card: Recuperar contraseña ───────────────── */}
-            <Card style={styles.card}>
-              {/* Header de card */}
-              <View style={styles.cardHeaderRow}>
-                <MaterialCommunityIcons name="lock-reset" size={20} color="#FF9800" />
-                <Text style={styles.cardHeaderTitle}>{t.form.sectionTitle || 'Recuperar Contraseña'}</Text>
+          {isModern ? (
+            <ModernForgotView
+              labels={t}
+              credential={credential}
+              onCredential={setCredential}
+              error={submittedOnce && !credential.trim() ? t.errors.credentialRequired : undefined}
+              loading={loading}
+              onSubmit={handleResetPassword}
+              onCancel={() => navigation.navigate('Login')}
+              onSignUp={() => navigation.navigate('SignUp')}
+            />
+          ) : (
+            <>
+              <ScrollView
+                style={styles.scrollView}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+              >
+                {/* ── Card: Recuperar contraseña ───────────────── */}
+                <Card style={styles.card}>
+                  {/* Header de card */}
+                  <View style={styles.cardHeaderRow}>
+                    <MaterialCommunityIcons name="lock-reset" size={20} color="#FF9800" />
+                    <Text style={styles.cardHeaderTitle}>{t.form.sectionTitle || 'Recuperar Contraseña'}</Text>
+                  </View>
+
+                  {/* Info box */}
+                  <View style={styles.infoBox}>
+                    <MaterialCommunityIcons name="information-outline" size={18} color="#FF9800" />
+                    <Text style={styles.infoText}>{t.form.infoText}</Text>
+                  </View>
+
+                  {/* Input de credencial */}
+                  <Input
+                    label={t.form.credentialLabel}
+                    required
+                    value={credential}
+                    onChangeText={setCredential}
+                    placeholder={t.form.credentialPlaceholder}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    error={submittedOnce && !credential.trim() ? t.errors.credentialRequired : undefined}
+                    icon="account-search-outline"
+                  />
+                </Card>
+
+                {/* Link secundario */}
+                <TouchableOpacity
+                  style={styles.linkRow}
+                  onPress={() => navigation.navigate('SignUp')}
+                >
+                  <Text style={styles.linkText}>{t.links.createAccount}</Text>
+                </TouchableOpacity>
+              </ScrollView>
+
+              {/* ── Footer fijo ─────────────────────────────────── */}
+              <View style={styles.footer}>
+                <View style={styles.footerButtonFlex}>
+                  <Button
+                    title={t.links.backToLogin}
+                    variant="outlined"
+                    onPress={() => navigation.navigate('Login')}
+                    fullWidth
+                  />
+                </View>
+                <View style={styles.footerButtonFlex}>
+                  <Button
+                    title={loading ? t.form.resetButtonLoading : t.form.resetButton}
+                    variant="filled"
+                    onPress={handleResetPassword}
+                    loading={loading}
+                    disabled={loading}
+                    fullWidth
+                  />
+                </View>
               </View>
-
-              {/* Info box */}
-              <View style={styles.infoBox}>
-                <MaterialCommunityIcons name="information-outline" size={18} color="#FF9800" />
-                <Text style={styles.infoText}>{t.form.infoText}</Text>
-              </View>
-
-              {/* Input de credencial */}
-              <Input
-                label={t.form.credentialLabel}
-                required
-                value={credential}
-                onChangeText={setCredential}
-                placeholder={t.form.credentialPlaceholder}
-                autoCapitalize="none"
-                autoCorrect={false}
-                error={submittedOnce && !credential.trim() ? t.errors.credentialRequired : undefined}
-                icon="account-search-outline"
-              />
-            </Card>
-
-            {/* Link secundario */}
-            <TouchableOpacity
-              style={styles.linkRow}
-              onPress={() => navigation.navigate('SignUp')}
-            >
-              <Text style={styles.linkText}>{t.links.createAccount}</Text>
-            </TouchableOpacity>
-          </ScrollView>
-
-          {/* ── Footer fijo ─────────────────────────────────── */}
-          <View style={styles.footer}>
-            <View style={styles.footerButtonFlex}>
-              <Button
-                title={t.links.backToLogin}
-                variant="outlined"
-                onPress={() => navigation.navigate('Login')}
-                fullWidth
-              />
-            </View>
-            <View style={styles.footerButtonFlex}>
-              <Button
-                title={loading ? t.form.resetButtonLoading : t.form.resetButton}
-                variant="filled"
-                onPress={handleResetPassword}
-                loading={loading}
-                disabled={loading}
-                fullWidth
-              />
-            </View>
-          </View>
+            </>
+          )}
         </SafeAreaView>
       </KeyboardAvoidingView>
     </View>

@@ -12,6 +12,9 @@ import { HeaderBar, Card, Button, Input } from '../../components';
 import { LoginFormData } from './types';
 import { createLoginStyles } from './LoginScreen.styles';
 import { loginLanguage } from './language';
+import { useDesign } from '../../design/designFlag';
+import { ModernLoginView } from './modern/ModernLoginView';
+import { DemoPopup } from './modern/DemoPopup';
 import { RootStackParamList } from '../../types/navigation';
 import { showAlert } from '../../services/alertService';
 import { databaseService } from '../../services/DatabaseFactory';
@@ -56,6 +59,7 @@ export default function LoginScreen() {
   const { theme } = useTheme();
   const { language } = useLanguage();
   const navigation = useNavigation<NavigationProp>();
+  const isModern = useDesign('auth');
 
   useFocusEffect(
     useCallback(() => {
@@ -175,6 +179,22 @@ export default function LoginScreen() {
     } catch (_) {}
   };
 
+  const handleBiometric = async () => {
+    const success = await loginWithBiometric(lastLoggedUser?.id);
+    if (!success) {
+      showAlert({ type: 'error', title: t.errors.general, message: t.errors.biometricFailed, buttons: [{ text: 'OK' }] });
+    }
+  };
+
+  // La cuenta demo no tiene contraseña: entra directo
+  const handleDemoLogin = async () => {
+    setShowDemoModal(false);
+    const success = await login('Demo', '');
+    if (!success) {
+      showAlert({ type: 'error', title: t.errors.general, message: t.errors.invalidCredentials, buttons: [{ text: 'OK' }] });
+    }
+  };
+
   const handleGoogleLogin = async () => {
     setGoogleLoading(true);
     try {
@@ -277,7 +297,7 @@ export default function LoginScreen() {
       <Modal
         animationType="fade"
         transparent={true}
-        visible={showDemoModal}
+        visible={showDemoModal && !isModern}
         onRequestClose={() => setShowDemoModal(false)}
       >
         <View style={styles.modalOverlay}>
@@ -310,6 +330,16 @@ export default function LoginScreen() {
         </View>
       </Modal>
 
+      {isModern ? (
+        <DemoPopup
+          visible={showDemoModal}
+          title={t.demo.title}
+          passwordNote={t.demo.passwordNote}
+          onUse={handleDemoLogin}
+          onClose={() => setShowDemoModal(false)}
+        />
+      ) : null}
+
       {/* ── Header ────────────────────────────────────────── */}
       <HeaderBar
         title={t.title}
@@ -326,179 +356,198 @@ export default function LoginScreen() {
       {/* ── Contenido principal ───────────────────────────── */}
       <KeyboardAvoidingView style={styles.keyboardWrapper} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <SafeAreaView style={styles.safeContent} edges={['bottom', 'left', 'right']}>
-          <ScrollView
-            style={styles.scrollView}
-            contentContainerStyle={styles.scrollContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
-            {/* Logo */}
-            <View style={styles.logoSection}>
-              <Image
-                source={require('../../../assets/splitsmart/adaptive-icon.png')}
-                style={styles.appIcon}
-                resizeMode="contain"
-              />
-            </View>
-
-            {/* ── Card: Credencial ─────────────────────────── */}
-            <Card style={styles.cardCredential}>
-              {/* Header de card */}
-              <View style={styles.cardHeaderRow}>
-                <MaterialCommunityIcons name="account-outline" size={20} color="#2196F3" />
-                <Text style={styles.cardHeaderTitle}>
-                  {showLastUserCard && lastLoggedUser ? t.form.welcomeBack : t.form.credentialLabel}
-                </Text>
-                {/* Chip de datos demo — solo en formulario normal */}
-                {!showLastUserCard && (
-                  <TouchableOpacity style={styles.demoChip} onPress={() => setShowDemoModal(true)} activeOpacity={0.7}>
-                    <MaterialCommunityIcons name="flask-outline" size={13} color={theme.colors.onSurfaceVariant} />
-                    <Text style={styles.demoChipText}>{t.demo.title}</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {/* ── Modo: último usuario recordado ─────────── */}
-              {showLastUserCard && lastLoggedUser ? (
-                <View style={styles.lastUserRow}>
-                  {/* Avatar (foto o inicial) */}
-                  {lastLoggedUser.avatar ? (
-                    <Image
-                      source={{ uri: lastLoggedUser.avatar }}
-                      style={styles.lastUserAvatar as any}
-                    />
-                  ) : (
-                    <View style={styles.lastUserAvatar}>
-                      <Text style={styles.lastUserAvatarText}>
-                        {lastLoggedUser.name.charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
-                  {/* Info */}
-                  <View style={styles.lastUserInfo}>
-                    <Text style={styles.lastUserName}>{lastLoggedUser.name}</Text>
-                    <Text style={styles.lastUserUsername}>@{lastLoggedUser.username}</Text>
-                  </View>
-                  {/* Cambiar cuenta */}
-                  <TouchableOpacity
-                    onPress={openSwitchModal}
-                    activeOpacity={0.7}
-                  >
-                    <Text style={styles.changeUserLink}>{t.links.changeUser}</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                /* ── Modo: formulario normal ──────────────── */
-                <>
-                  <Input
-                    label={t.form.credentialLabel}
-                    required
-                    value={formData.credential}
-                    onChangeText={(text) => setFormData(prev => ({ ...prev, credential: text }))}
-                    placeholder={t.form.credentialPlaceholder}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    error={hasFieldError('credential') ? t.errors.credentialRequired : undefined}
-                    icon="account-circle-outline"
-                  />
-                  {/* Link ¿No tienes cuenta? */}
-                  <TouchableOpacity
-                    style={{ alignItems: 'flex-end', marginTop: 6 }}
-                    onPress={() => navigation.navigate('SignUp')}
-                  >
-                    <Text style={styles.linkText}>{t.links.signUp}</Text>
-                  </TouchableOpacity>
-                  <View style={{ height: 16 }} />
-                </>
-              )}
-
-              {/* ── Contraseña: ocultar solo si último usuario tiene skipPassword ── */}
-              {!(showLastUserCard && lastLoggedUser?.skipPassword) && (
-                <>
-                  {showLastUserCard && <View style={{ height: 16 }} />}
-                  <Input
-                    label={t.form.passwordLabel}
-                    type="password"
-                    value={formData.password}
-                    onChangeText={(text) => setFormData(prev => ({ ...prev, password: text }))}
-                    placeholder={t.form.passwordPlaceholder}
-                    icon="lock-outline"
-                  />
-                  {lockSeconds > 0 && (
-                    <Text style={{ color: '#D32F2F', fontSize: 13, fontWeight: '600', marginTop: 8, textAlign: 'center' }}>
-                      {t.errors.tooManyAttempts.replace('{seconds}', String(lockSeconds))}
-                    </Text>
-                  )}
-                  {/* Link ¿Olvidaste tu contraseña? */}
-                  <TouchableOpacity
-                    style={styles.forgotPasswordRow}
-                    onPress={() => navigation.navigate('ForgotPassword')}
-                  >
-                    <Text style={styles.forgotPasswordText}>{t.links.forgotPassword}</Text>
-                  </TouchableOpacity>
-                </>
-              )}
-            </Card>
-          </ScrollView>
-
-          {/* ── Footer fijo ─────────────────────────────────── */}
-          <View style={styles.footer}>
-
-            {/* Biométrico (si disponible): fila propia */}
-            {showBiometricButton && Platform.OS !== 'web' && (
-              <TouchableOpacity
-                style={[styles.biometricButton, loading && { opacity: 0.5 }]}
-                accessibilityLabel={t.form.biometricButton}
-                onPress={async () => {
-                  const success = await loginWithBiometric(lastLoggedUser?.id);
-                  if (!success) {
-                    showAlert({ type: 'error', title: t.errors.general, message: t.errors.biometricFailed, buttons: [{ text: 'OK' }] });
-                  }
-                }}
-                disabled={loading}
-                activeOpacity={0.7}
+          {isModern ? (
+            <ModernLoginView
+              labels={t}
+              user={showLastUserCard ? lastLoggedUser : null}
+              credential={formData.credential}
+              password={formData.password}
+              onCredential={text => setFormData(prev => ({ ...prev, credential: text }))}
+              onPassword={text => setFormData(prev => ({ ...prev, password: text }))}
+              credentialError={hasFieldError('credential') ? t.errors.credentialRequired : undefined}
+              lockSeconds={lockSeconds}
+              loading={loading}
+              googleLoading={googleLoading}
+              onLogin={handleLogin}
+              onGoogle={handleGoogleLogin}
+              onBiometric={showBiometricButton && Platform.OS !== 'web' ? handleBiometric : undefined}
+              onChangeUser={openSwitchModal}
+              onSignUp={() => navigation.navigate('SignUp')}
+              onForgot={() => navigation.navigate('ForgotPassword')}
+              onDemo={() => setShowDemoModal(true)}
+            />
+          ) : (
+            <>
+              <ScrollView
+                style={styles.scrollView}
+                contentContainerStyle={styles.scrollContent}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
               >
-                <MaterialCommunityIcons name="fingerprint" size={24} color={theme.colors.primary} />
-                <Text style={styles.biometricButtonText}>{t.form.biometricButton}</Text>
-              </TouchableOpacity>
-            )}
-
-            {/* Login (55%) + Google (40%) en la misma línea */}
-            <View style={styles.authRow}>
-              <View style={styles.loginButtonWrap}>
-                <Button
-                  title={loading ? t.form.loginButtonLoading : lockSeconds > 0 ? `${t.form.loginButton} (${lockSeconds}s)` : t.form.loginButton}
-                  variant="filled"
-                  onPress={handleLogin}
-                  loading={loading}
-                  disabled={loading || lockSeconds > 0}
-                  fullWidth
-                />
-              </View>
-
-              {/* Botón Google */}
-              <TouchableOpacity
-                style={[styles.googleButton, (loading || googleLoading) && { opacity: 0.6 }]}
-                onPress={handleGoogleLogin}
-                disabled={loading || googleLoading}
-                activeOpacity={0.8}
-              >
-                {googleLoading ? (
-                  <ActivityIndicator size={18} color={theme.colors.onSurface} />
-                ) : (
+                {/* Logo */}
+                <View style={styles.logoSection}>
                   <Image
-                    source={require('../../../assets/images/google-icon.png')}
-                    style={{ width: 20, height: 20 }}
+                    source={require('../../../assets/splitsmart/adaptive-icon.png')}
+                    style={styles.appIcon}
                     resizeMode="contain"
                   />
-                )}
-                <Text style={styles.googleButtonText} numberOfLines={2}>
-                  {googleLoading ? t.form.googleLoginLoading : t.form.googleLogin}
-                </Text>
-              </TouchableOpacity>
-            </View>
+                </View>
 
-          </View>
+                {/* ── Card: Credencial ─────────────────────────── */}
+                <Card style={styles.cardCredential}>
+                  {/* Header de card */}
+                  <View style={styles.cardHeaderRow}>
+                    <MaterialCommunityIcons name="account-outline" size={20} color="#2196F3" />
+                    <Text style={styles.cardHeaderTitle}>
+                      {showLastUserCard && lastLoggedUser ? t.form.welcomeBack : t.form.credentialLabel}
+                    </Text>
+                    {/* Chip de datos demo — solo en formulario normal */}
+                    {!showLastUserCard && (
+                      <TouchableOpacity style={styles.demoChip} onPress={() => setShowDemoModal(true)} activeOpacity={0.7}>
+                        <MaterialCommunityIcons name="flask-outline" size={13} color={theme.colors.onSurfaceVariant} />
+                        <Text style={styles.demoChipText}>{t.demo.title}</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+
+                  {/* ── Modo: último usuario recordado ─────────── */}
+                  {showLastUserCard && lastLoggedUser ? (
+                    <View style={styles.lastUserRow}>
+                      {/* Avatar (foto o inicial) */}
+                      {lastLoggedUser.avatar ? (
+                        <Image
+                          source={{ uri: lastLoggedUser.avatar }}
+                          style={styles.lastUserAvatar as any}
+                        />
+                      ) : (
+                        <View style={styles.lastUserAvatar}>
+                          <Text style={styles.lastUserAvatarText}>
+                            {lastLoggedUser.name.charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                      {/* Info */}
+                      <View style={styles.lastUserInfo}>
+                        <Text style={styles.lastUserName}>{lastLoggedUser.name}</Text>
+                        <Text style={styles.lastUserUsername}>@{lastLoggedUser.username}</Text>
+                      </View>
+                      {/* Cambiar cuenta */}
+                      <TouchableOpacity
+                        onPress={openSwitchModal}
+                        activeOpacity={0.7}
+                      >
+                        <Text style={styles.changeUserLink}>{t.links.changeUser}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ) : (
+                    /* ── Modo: formulario normal ──────────────── */
+                    <>
+                      <Input
+                        label={t.form.credentialLabel}
+                        required
+                        value={formData.credential}
+                        onChangeText={(text) => setFormData(prev => ({ ...prev, credential: text }))}
+                        placeholder={t.form.credentialPlaceholder}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        error={hasFieldError('credential') ? t.errors.credentialRequired : undefined}
+                        icon="account-circle-outline"
+                      />
+                      {/* Link ¿No tienes cuenta? */}
+                      <TouchableOpacity
+                        style={{ alignItems: 'flex-end', marginTop: 6 }}
+                        onPress={() => navigation.navigate('SignUp')}
+                      >
+                        <Text style={styles.linkText}>{t.links.signUp}</Text>
+                      </TouchableOpacity>
+                      <View style={{ height: 16 }} />
+                    </>
+                  )}
+
+                  {/* ── Contraseña: ocultar solo si último usuario tiene skipPassword ── */}
+                  {!(showLastUserCard && lastLoggedUser?.skipPassword) && (
+                    <>
+                      {showLastUserCard && <View style={{ height: 16 }} />}
+                      <Input
+                        label={t.form.passwordLabel}
+                        type="password"
+                        value={formData.password}
+                        onChangeText={(text) => setFormData(prev => ({ ...prev, password: text }))}
+                        placeholder={t.form.passwordPlaceholder}
+                        icon="lock-outline"
+                      />
+                      {lockSeconds > 0 && (
+                        <Text style={{ color: '#D32F2F', fontSize: 13, fontWeight: '600', marginTop: 8, textAlign: 'center' }}>
+                          {t.errors.tooManyAttempts.replace('{seconds}', String(lockSeconds))}
+                        </Text>
+                      )}
+                      {/* Link ¿Olvidaste tu contraseña? */}
+                      <TouchableOpacity
+                        style={styles.forgotPasswordRow}
+                        onPress={() => navigation.navigate('ForgotPassword')}
+                      >
+                        <Text style={styles.forgotPasswordText}>{t.links.forgotPassword}</Text>
+                      </TouchableOpacity>
+                    </>
+                  )}
+                </Card>
+              </ScrollView>
+
+              {/* ── Footer fijo ─────────────────────────────────── */}
+              <View style={styles.footer}>
+
+                {/* Biométrico (si disponible): fila propia */}
+                {showBiometricButton && Platform.OS !== 'web' && (
+                  <TouchableOpacity
+                    style={[styles.biometricButton, loading && { opacity: 0.5 }]}
+                    accessibilityLabel={t.form.biometricButton}
+                    onPress={handleBiometric}
+                    disabled={loading}
+                    activeOpacity={0.7}
+                  >
+                    <MaterialCommunityIcons name="fingerprint" size={24} color={theme.colors.primary} />
+                    <Text style={styles.biometricButtonText}>{t.form.biometricButton}</Text>
+                  </TouchableOpacity>
+                )}
+
+                {/* Login (55%) + Google (40%) en la misma línea */}
+                <View style={styles.authRow}>
+                  <View style={styles.loginButtonWrap}>
+                    <Button
+                      title={loading ? t.form.loginButtonLoading : lockSeconds > 0 ? `${t.form.loginButton} (${lockSeconds}s)` : t.form.loginButton}
+                      variant="filled"
+                      onPress={handleLogin}
+                      loading={loading}
+                      disabled={loading || lockSeconds > 0}
+                      fullWidth
+                    />
+                  </View>
+
+                  {/* Botón Google */}
+                  <TouchableOpacity
+                    style={[styles.googleButton, (loading || googleLoading) && { opacity: 0.6 }]}
+                    onPress={handleGoogleLogin}
+                    disabled={loading || googleLoading}
+                    activeOpacity={0.8}
+                  >
+                    {googleLoading ? (
+                      <ActivityIndicator size={18} color={theme.colors.onSurface} />
+                    ) : (
+                      <Image
+                        source={require('../../../assets/images/google-icon.png')}
+                        style={{ width: 20, height: 20 }}
+                        resizeMode="contain"
+                      />
+                    )}
+                    <Text style={styles.googleButtonText} numberOfLines={2}>
+                      {googleLoading ? t.form.googleLoginLoading : t.form.googleLogin}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+              </View>
+            </>
+          )}
         </SafeAreaView>
       </KeyboardAvoidingView>
     </View>

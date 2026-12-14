@@ -12,7 +12,7 @@
 
 ### 🚀 Nuevas Funcionalidades
 
-- **Diseño nuevo (en prueba, solo desarrollo)**: flag en `src/design/designFlag.ts`; incluye Inicio, Perfil, Amigos (aprobado) y alta/edición de evento con sus tours, barra superior y carteles. En Play Store sigue el clásico hasta marcar cada área como aprobada.
+- **Diseño nuevo (en prueba, solo desarrollo)**: flag en `src/design/designFlag.ts`; incluye Inicio, Perfil, Amigos (aprobado) y alta/edición de evento y acceso (login, registro, recuperar contraseña) con sus tours, barra superior y carteles. En Play Store sigue el clásico hasta marcar cada área como aprobada.
 
 ### 🔧 Correcciones de Bugs
 
