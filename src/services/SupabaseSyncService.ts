@@ -64,7 +64,7 @@ export class SupabaseSyncService implements ISyncService {
   async markAllPending(_userId: string): Promise<void> {
     const db = this.getDb();
     if (!db) return;
-    const tables = ['events', 'participants', 'expenses', 'splits', 'settlements', 'activities', 'activity_participants'];
+    const tables = ['events', 'participants', 'expenses', 'splits', 'settlements', 'activities', 'activity_participants', 'event_participants'];
     for (const table of tables) {
       try {
         await db.runAsync(`UPDATE ${table} SET sync_status = 'pending'`);
@@ -331,7 +331,7 @@ export class SupabaseSyncService implements ISyncService {
       // ── 4. Event_participants (relaciones evento ↔ participante) ──────────
       const allLocalEPs: any[] = await db.getAllAsync(
         `SELECT ep.* FROM event_participants ep
-         WHERE ep.event_id IN (${eventPlaceholders})`,
+         WHERE ep.event_id IN (${eventPlaceholders}) AND ep.sync_status = 'pending'`,
         userEventIds
       );
 
@@ -366,6 +366,12 @@ export class SupabaseSyncService implements ISyncService {
           if (epError) {
             console.warn('⚠️ SyncPush event_participants error:', epError.message);
             pushErrors.push(`event_participants: ${epError.message}`);
+          } else {
+            // Si el padre todavía no está en la nube, la fila queda pendiente.
+            await this._markSynced(db, 'event_participants', allLocalEPs
+              .filter((ep: any) => existingPids.has(ep.participant_id) &&
+                (!ep.parent_participant_id || existingPids.has(ep.parent_participant_id)))
+              .map((ep: any) => ep.id));
           }
         }
       }
@@ -615,6 +621,13 @@ export class SupabaseSyncService implements ISyncService {
 
       let pulled = 0;
 
+      // La reconciliación borra lo local que no venga de la nube: un resultado vacío
+      // por error de consulta haría borrar datos, así que se aborta el pull.
+      const must = <T,>(res: { data: T | null; error: any }, label: string): T | null => {
+        if (res.error) throw new Error(`Pull ${label}: ${res.error.message}`);
+        return res.data;
+      };
+
       // ── 0. Reintentar registro de colaborador (editor Y viewer) ───────────
       // Si el alta en event_collaborators falló al importar por QR (p.ej. sin
       // conexión en ese momento), el pull nunca traería actualizaciones del
@@ -637,12 +650,13 @@ export class SupabaseSyncService implements ISyncService {
         .eq('user_id', userId);
 
       let participatedEventIds: string[] = [];
-      if (!upError && userParticipants && userParticipants.length > 0) {
+      if (upError) throw new Error(`Pull participants(user): ${upError.message}`);
+      if (userParticipants && userParticipants.length > 0) {
         const pIds = userParticipants.map(p => p.id);
-        const { data: epData } = await supabase
+        const epData = must(await supabase
           .from('event_participants')
           .select('event_id')
-          .in('participant_id', pIds);
+          .in('participant_id', pIds), 'event_participants(event_id)');
 
         if (epData) {
           const ownedIds = new Set((ownedEvents || []).map(e => e.id));
@@ -652,10 +666,10 @@ export class SupabaseSyncService implements ISyncService {
 
       let participatedEvents: any[] = [];
       if (participatedEventIds.length > 0) {
-        const { data: pEvents } = await supabase
+        const pEvents = must(await supabase
           .from('events')
           .select('*')
-          .in('id', participatedEventIds);
+          .in('id', participatedEventIds), 'events(participated)');
         participatedEvents = pEvents ?? [];
       }
 
@@ -663,20 +677,20 @@ export class SupabaseSyncService implements ISyncService {
       // Permite que el colaborador reciba las actualizaciones del dueño y de
       // otros colaboradores del evento compartido.
       let collaboratorEvents: any[] = [];
-      const { data: collabRows } = await supabase
+      const collabRows = must(await supabase
         .from('event_collaborators')
         .select('event_id')
-        .eq('user_id', userId);
+        .eq('user_id', userId), 'event_collaborators');
       if (collabRows && collabRows.length > 0) {
         const ownedIds = new Set((ownedEvents || []).map(e => e.id));
         const participatedIds = new Set(participatedEventIds);
         const collabEventIds = [...new Set(collabRows.map((c: any) => c.event_id))]
           .filter(id => !ownedIds.has(id) && !participatedIds.has(id));
         if (collabEventIds.length > 0) {
-          const { data: cEvents } = await supabase
+          const cEvents = must(await supabase
             .from('events')
             .select('*')
-            .in('id', collabEventIds);
+            .in('id', collabEventIds), 'events(collab)');
           collaboratorEvents = cEvents ?? [];
         }
       }
@@ -725,10 +739,10 @@ export class SupabaseSyncService implements ISyncService {
       // "FOREIGN KEY constraint failed". Por eso primero se traen los IDs,
       // luego se insertan los participants (paso 5) y AL FINAL los
       // event_participants (paso 4b).
-      const { data: cloudEPs } = await supabase
+      const cloudEPs = must(await supabase
         .from('event_participants')
         .select('*')
-        .in('event_id', allEventIds);
+        .in('event_id', allEventIds), 'event_participants');
 
       const allParticipantIds: string[] = (cloudEPs ?? []).map((ep: any) => ep.participant_id);
 
@@ -736,19 +750,19 @@ export class SupabaseSyncService implements ISyncService {
       const uniqueParticipantIds = [...new Set(allParticipantIds)];
 
       // Amigos creados por el usuario (pueden no estar en sus eventos)
-      const { data: userFriends } = await supabase
+      const userFriends = must(await supabase
         .from('participants')
         .select('*')
-        .eq('created_by_user_id', userId);
+        .eq('created_by_user_id', userId), 'participants(friends)');
 
       const friendIds = (userFriends ?? []).map(p => p.id);
       const allParticipantIdsToFetch = [...new Set([...uniqueParticipantIds, ...friendIds])];
 
       if (allParticipantIdsToFetch.length > 0) {
-        const { data: cloudParticipants } = await supabase
+        const cloudParticipants = must(await supabase
           .from('participants')
           .select('*')
-          .in('id', allParticipantIdsToFetch);
+          .in('id', allParticipantIdsToFetch), 'participants');
 
         if (cloudParticipants) {
           for (const p of cloudParticipants) {
@@ -789,10 +803,17 @@ export class SupabaseSyncService implements ISyncService {
           const parentId = ep.parent_participant_id && localPIds.has(ep.parent_participant_id)
             ? ep.parent_participant_id
             : null;
+          // Una membresía local pendiente se respeta hasta que el push la confirme.
+          const localEP: any = await db.getFirstAsync(
+            `SELECT sync_status FROM event_participants WHERE event_id = ? AND participant_id = ?`,
+            [ep.event_id, ep.participant_id]
+          );
+          if (localEP?.sync_status === 'pending') continue;
+
           await db.runAsync(
             `INSERT OR REPLACE INTO event_participants (
-              id, event_id, participant_id, role, balance, joined_at, parent_participant_id
-            ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              id, event_id, participant_id, role, balance, joined_at, parent_participant_id, sync_status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, 'synced')`,
             [ep.id, ep.event_id, ep.participant_id, ep.role,
              ep.balance ?? 0, ep.joined_at ?? new Date().toISOString(),
              parentId]
@@ -806,10 +827,10 @@ export class SupabaseSyncService implements ISyncService {
       const localPRowsForFk: any[] = await db.getAllAsync(`SELECT id FROM participants`);
       const localParticipantIds = new Set(localPRowsForFk.map((r: any) => r.id));
 
-      const { data: cloudExpenses } = await supabase
+      const cloudExpenses = must(await supabase
         .from('expenses')
         .select('*')
-        .in('event_id', allEventIds);
+        .in('event_id', allEventIds), 'expenses');
 
       const cloudExpenseIds: string[] = [];
       if (cloudExpenses && cloudExpenses.length > 0) {
@@ -849,10 +870,10 @@ export class SupabaseSyncService implements ISyncService {
       // ── 7. Splits ─────────────────────────────────────────────────────────
       const cloudSplitIds = new Set<string>();
       if (cloudExpenseIds.length > 0) {
-        const { data: cloudSplits } = await supabase
+        const cloudSplits = must(await supabase
           .from('splits')
           .select('*')
-          .in('expense_id', cloudExpenseIds);
+          .in('expense_id', cloudExpenseIds), 'splits');
 
         if (cloudSplits) {
           for (const sp of cloudSplits) {
@@ -884,10 +905,10 @@ export class SupabaseSyncService implements ISyncService {
       }
 
       // ── 8. Liquidaciones (settlements) ────────────────────────────────────
-      const { data: cloudSettlements } = await supabase
+      const cloudSettlements = must(await supabase
         .from('settlements')
         .select('*')
-        .in('event_id', allEventIds);
+        .in('event_id', allEventIds), 'settlements');
 
       if (cloudSettlements) {
         for (const s of cloudSettlements) {
@@ -922,10 +943,10 @@ export class SupabaseSyncService implements ISyncService {
 
       // ── 9. Actividades (organización) ─────────────────────────────────────
       const cloudActivityIds: string[] = [];
-      const { data: cloudActivities } = await supabase
+      const cloudActivities = must(await supabase
         .from('activities')
         .select('*')
-        .in('event_id', allEventIds);
+        .in('event_id', allEventIds), 'activities');
 
       if (cloudActivities) {
         for (const a of cloudActivities) {
@@ -952,10 +973,10 @@ export class SupabaseSyncService implements ISyncService {
       // ── 10. Asignaciones de actividades (activity_participants) ────────────
       const cloudActivityParticipantIds = new Set<string>();
       if (cloudActivityIds.length > 0) {
-        const { data: cloudActivityParticipants } = await supabase
+        const cloudActivityParticipants = must(await supabase
           .from('activity_participants')
           .select('*')
-          .in('activity_id', cloudActivityIds);
+          .in('activity_id', cloudActivityIds), 'activity_participants');
 
         if (cloudActivityParticipants) {
           for (const ap of cloudActivityParticipants) {
@@ -1050,9 +1071,9 @@ export class SupabaseSyncService implements ISyncService {
         }
 
         // 6) Membresías (event_participants) eliminadas en la nube.
-        // event_participants no tiene sync_status; se reconcilia por evento.
+        // Solo las 'synced': las 'pending' son altas locales que todavía no subieron.
         const localEPs: any[] = await db.getAllAsync(
-          `SELECT id, participant_id FROM event_participants WHERE event_id IN (${inClause})`, allEventIds
+          `SELECT id, participant_id FROM event_participants WHERE event_id IN (${inClause}) AND sync_status = 'synced'`, allEventIds
         );
         const removedParticipantIds: string[] = [];
         for (const lep of localEPs) {

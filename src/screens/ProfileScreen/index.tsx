@@ -1871,20 +1871,11 @@ const ProfileScreen: React.FC = () => {
           onLayout={(e) => { const y = e.nativeEvent.layout.y; setPfSectionY(p => ({ ...p, comingSoon: y })); }}>
         <ProfileSection title={t('profile.comingSoon')} icon="rocket-launch" onPress={closeAutoLogoutDropdown} collapsible isOpen={openSection === 'comingSoon'} onToggle={() => toggleSection('comingSoon')}>
           {/* Notificaciones de Pago */}
-          <View style={[styles.statCardWide, { borderLeftColor: '#4CAF50', marginBottom: 10 }]}>
+          <View style={[styles.statCardWide, { borderLeftColor: '#4CAF50' }]}>
             <MaterialCommunityIcons name="cash-check" size={24} color="#4CAF50" />
             <View style={{ flex: 1 }}>
               <Text style={[styles.statCardNumber, { color: theme.colors.onSurface, fontSize: 14 }]}>{t('notifications.paymentReceived')}</Text>
               <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant, textAlign: 'left' }]}>{t('notifications.paymentReceivedDesc')}</Text>
-            </View>
-            <MaterialCommunityIcons name="rocket-launch" size={18} color={theme.colors.onSurfaceVariant} />
-          </View>
-          {/* Compartir Evento */}
-          <View style={[styles.statCardWide, { borderLeftColor: '#2196F3' }]}>
-            <MaterialCommunityIcons name="share" size={24} color="#2196F3" />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.statCardNumber, { color: theme.colors.onSurface, fontSize: 14 }]}>{t('profile.shareEvent')}</Text>
-              <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant, textAlign: 'left' }]}>{t('profile.shareEventDesc')}</Text>
             </View>
             <MaterialCommunityIcons name="rocket-launch" size={18} color={theme.colors.onSurfaceVariant} />
           </View>
@@ -2160,6 +2151,8 @@ const ProfileScreen: React.FC = () => {
                   t('profile.about.feature4'),
                   t('profile.about.feature5'),
                   t('profile.about.feature6'),
+                  t('profile.about.feature7'),
+                  t('profile.about.feature8'),
                 ].map((feat, i, arr) => (
                   <View key={i}>
                     <Text style={styles.aboutItem}>{feat}</Text>
@@ -2698,6 +2691,7 @@ const ProfileScreen: React.FC = () => {
           { ref: pfStatsRef,        titleKey: 'tour.profile.stats.title',        descKey: 'tour.profile.stats.desc',        popupPosition: 'below', onBeforeShow: scrollToSection('stats') },
           { ref: pfPersonalInfoRef, titleKey: 'tour.profile.personalInfo.title', descKey: 'tour.profile.personalInfo.desc', popupPosition: 'below', onBeforeShow: scrollToSection('personalInfo') },
           { ref: pfSettingsRef,     titleKey: 'tour.profile.settings.title',     descKey: 'tour.profile.settings.desc',     popupPosition: 'below', onBeforeShow: scrollToSection('settings') },
+          { ref: pfPreferencesRef,  titleKey: 'tour.profile.preferences.title',  descKey: 'tour.profile.preferences.desc',  popupPosition: 'above', onBeforeShow: scrollToSection('preferences') },
           { ref: pfDataBackupRef,   titleKey: 'tour.profile.dataBackup.title',   descKey: 'tour.profile.dataBackup.desc',   popupPosition: 'above', onBeforeShow: scrollToSection('dataBackup') },
           { ref: pfInfoRef,         titleKey: 'tour.profile.info.title',         descKey: 'tour.profile.info.desc',         popupPosition: 'above', onBeforeShow: scrollToSection('info') },
           { ref: pfErrorGuideRef,   titleKey: 'tour.profile.errorGuide.title',   descKey: 'tour.profile.errorGuide.desc',   popupPosition: 'above', onBeforeShow: scrollToSection('errorGuide') },

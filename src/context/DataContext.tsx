@@ -719,12 +719,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
       
       await refreshData();
+      backgroundPush();
       console.log('âœ… Participant added to event successfully:', participant.name);
     } catch (error) {
       console.error('âŒ Error adding participant to event:', error);
       throw error;
     }
-  }, [refreshData]);
+  }, [refreshData, backgroundPush]);
 
   // Function to add existing participant to event (without creating participant)
   const addExistingParticipantToEvent = useCallback(async (eventId: string, participant: Participant) => {
@@ -769,12 +770,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
       
       await refreshData();
+      backgroundPush();
       console.log('âœ… Existing participant added to event successfully:', participant.name);
     } catch (error) {
       console.error('âŒ Error adding existing participant to event:', error);
       throw error;
     }
-  }, [refreshData]);
+  }, [refreshData, backgroundPush]);
 
   const getEventParticipants = useCallback(async (eventId: string) => {
     try {
@@ -1697,12 +1699,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
       
       await refreshData();
+      backgroundPush();
       console.log('âœ… Participant removed successfully');
     } catch (error) {
       console.error('âŒ Error removing participant:', error);
       throw error;
     }
-  }, [refreshData]);
+  }, [refreshData, backgroundPush]);
 
   const addSecondaryParticipant = useCallback(async (eventId: string, primaryParticipantId: string, name: string): Promise<string> => {
     try {

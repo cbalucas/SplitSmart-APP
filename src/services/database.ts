@@ -622,6 +622,25 @@ class DatabaseService implements IDatabaseService {
         }
       }
 
+      // Migration: sync_status en event_participants. Sin esta marca, el pull no puede
+      // distinguir una membresía recién creada (aún sin subir) de una borrada en la nube.
+      try {
+        await this.db.execAsync(
+          `ALTER TABLE event_participants ADD COLUMN sync_status TEXT NOT NULL DEFAULT 'pending'`
+        );
+        // En eventos compartidos de solo lectura no se crean membresías locales: todas
+        // vinieron de la nube (si quedaran 'pending' nunca se reflejaría su borrado).
+        await this.db.execAsync(
+          `UPDATE event_participants SET sync_status = 'synced'
+           WHERE event_id IN (SELECT id FROM events WHERE is_shared = 1 AND shared_role = 'viewer')`
+        );
+        console.log('✅ Migration: Added sync_status column to event_participants');
+      } catch (error: any) {
+        if (!error.message?.includes('duplicate column name')) {
+          console.error('❌ Error adding sync_status to event_participants:', error);
+        }
+      }
+
       // Migration: Add description column to activities table (Organización)
       try {
         await this.db.execAsync('ALTER TABLE activities ADD COLUMN description TEXT');
@@ -925,6 +944,7 @@ class DatabaseService implements IDatabaseService {
           balance REAL DEFAULT 0,
           joined_at TEXT,
           parent_participant_id TEXT,
+          sync_status TEXT NOT NULL DEFAULT 'pending',
           FOREIGN KEY (event_id) REFERENCES events (id) ON DELETE CASCADE,
           FOREIGN KEY (participant_id) REFERENCES participants (id) ON DELETE CASCADE,
           UNIQUE(event_id, participant_id)
@@ -1515,8 +1535,8 @@ class DatabaseService implements IDatabaseService {
       for (const p of (payload.p || [])) {
         const parentId = p.pp ? (idMap[p.pp] || null) : null;
         await db.runAsync(
-          `INSERT OR IGNORE INTO event_participants (id, event_id, participant_id, role, joined_at, parent_participant_id) VALUES (?, ?, ?, 'member', ?, ?)`,
-          [generateId(), newEventId, idMap[p.id], now, parentId]
+          `INSERT OR IGNORE INTO event_participants (id, event_id, participant_id, role, joined_at, parent_participant_id, sync_status) VALUES (?, ?, ?, 'member', ?, ?, ?)`,
+          [generateId(), newEventId, idMap[p.id], now, parentId, importSyncStatus]
         );
       }
       });
@@ -1718,6 +1738,7 @@ class DatabaseService implements IDatabaseService {
       `SELECT COUNT(*) AS c FROM activities WHERE event_id = ? AND sync_status = 'pending'`,
       `SELECT COUNT(*) AS c FROM activity_participants WHERE sync_status = 'pending' AND activity_id IN (SELECT id FROM activities WHERE event_id = ?)`,
       `SELECT COUNT(*) AS c FROM participants WHERE sync_status = 'pending' AND id IN (SELECT participant_id FROM event_participants WHERE event_id = ?)`,
+      `SELECT COUNT(*) AS c FROM event_participants WHERE event_id = ? AND sync_status = 'pending'`,
     ];
     let total = 0;
     for (const sql of queries) {
@@ -3909,7 +3930,7 @@ class DatabaseService implements IDatabaseService {
             
             for (const split of remainingSplits) {
               await this.db.runAsync(
-                'UPDATE splits SET amount = ?, percentage = ?, updated_at = ? WHERE id = ?',
+                "UPDATE splits SET amount = ?, percentage = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?",
                 [amountPerPerson, (100 / remainingSplits.length), new Date().toISOString(), split.id]
               );
             }
@@ -4012,7 +4033,7 @@ class DatabaseService implements IDatabaseService {
         // Update existing splits with new amounts
         for (const split of currentSplits) {
           await this.db.runAsync(
-            'UPDATE splits SET amount = ?, percentage = ?, updated_at = ? WHERE id = ?',
+            "UPDATE splits SET amount = ?, percentage = ?, updated_at = ?, sync_status = 'pending' WHERE id = ?",
             [amountPerPerson, percentagePerPerson, new Date().toISOString(), split.id]
           );
         }
