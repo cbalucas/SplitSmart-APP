@@ -23,11 +23,16 @@ import { useAuth } from '../../context/AuthContext';
 import { HeaderBar } from '../../components';
 import TutorialOverlay, { TourStep } from '../../components/TutorialOverlay';
 import { createStyles } from './styles';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useDesign } from '../../design/designFlag';
+import { DateChips } from '../../components/modern/DateChips';
+import { createModernStyles } from './modern/styles';
 import { expressLanguage, ExpressLanguage } from './language';
 import { getSplittyImage } from '../../constants/splitty';
 import { ChatMessage, WizardStep, ExpressEventState, ExpenseEntry } from './types';
 import { Participant } from '../../types';
 import { generateId } from '../../utils/uuid';
+import { amountProps, formatMoney } from '../../utils/amount';
 
 const formatDateDisplay = (dateStr: string, lang: string) => {
   try {
@@ -43,6 +48,15 @@ const todayStr = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+const toDateStr = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+const dateLabels = {
+  es: { today: 'Hoy', yesterday: 'Ayer', other: 'Otra fecha' },
+  en: { today: 'Today', yesterday: 'Yesterday', other: 'Other date' },
+  pt: { today: 'Hoje', yesterday: 'Ontem', other: 'Outra data' },
+};
+
 const ExpressEventScreen: React.FC = () => {
   const navigation = useNavigation();
   const { theme } = useTheme();
@@ -50,7 +64,15 @@ const ExpressEventScreen: React.FC = () => {
   const { user } = useAuth();
   const { addEvent, addExistingParticipantToEvent, addParticipantToEvent, addExpense, getFriends, getUserProfile } = useData();
   const insets = useSafeAreaInsets();
-  const styles = createStyles(theme);
+  const isModern = useDesign('create');
+  const styles = isModern ? createModernStyles(theme) : createStyles(theme);
+  // El diseño nuevo no usa emojis en los botones
+  const em = (emoji: string) => (isModern ? '' : `${emoji} `);
+  const exitColor = isModern ? theme.colors.onSurfaceVariant : '#F97316';
+  // Color de excluidos y sumas que no cierran; forma de las casillas
+  const alertColor = isModern ? theme.colors.error : '#F97316';
+  const checkOn = isModern ? 'checkbox-marked' : 'checkbox-marked-circle';
+  const checkOff = isModern ? 'checkbox-blank-outline' : 'checkbox-blank-circle-outline';
   const t = expressLanguage[(language as ExpressLanguage)] || expressLanguage.es;
 
   const scrollRef = useRef<ScrollView>(null);
@@ -63,6 +85,19 @@ const ExpressEventScreen: React.FC = () => {
   const handleTourNext = () => setTourStep(prev => prev + 1);
   const handleTourPrev = () => setTourStep(prev => prev - 1);
   const handleTourClose = () => { setTourVisible(false); setTourStep(0); };
+
+  // Diseño nuevo: el tour aparece solo la primera vez
+  useEffect(() => {
+    if (!isModern) return;
+    AsyncStorage.getItem('splitsmart_express_tour_modern_seen')
+      .then(seen => {
+        if (seen) return;
+        setTourStep(0);
+        setTourVisible(true);
+        return AsyncStorage.setItem('splitsmart_express_tour_modern_seen', 'true');
+      })
+      .catch(() => {});
+  }, [isModern]);
 
   // ── Estado del wizard ──────────────────────────────────────
   const [step, setStep] = useState<WizardStep>('menu');
@@ -490,7 +525,7 @@ const ExpressEventScreen: React.FC = () => {
 
   const goToExpenseDate = (amount: number) => {
     setState(prev => ({ ...prev, currentExpense: { ...prev.currentExpense, amount } }));
-    pushUser(`$${amount.toFixed(2)}`);
+    pushUser(`$${formatMoney(amount)}`);
     setTimeout(() => pushBot(t.askExpenseDate), 300);
     setStep('expense_date');
   };
@@ -536,7 +571,7 @@ const ExpressEventScreen: React.FC = () => {
     }));
     const sum = payerAmounts.reduce((s, p) => s + p.amount, 0);
     if (Math.abs(sum - totalAmount) > 0.02) {
-      pushWarning(t.multiPayerSumError.replace('${amount}', totalAmount.toFixed(2)));
+      pushWarning(t.multiPayerSumError.replace('${amount}', formatMoney(totalAmount)));
       return;
     }
 
@@ -544,7 +579,7 @@ const ExpressEventScreen: React.FC = () => {
     const primary = payerAmounts.reduce((a, b) => a.amount >= b.amount ? a : b);
     const namesStr = selected.length === 1
       ? selected[0].name
-      : payerAmounts.map(p => `${p.participantName} $${p.amount.toFixed(2)}`).join(', ');
+      : payerAmounts.map(p => `${p.participantName} $${formatMoney(p.amount)}`).join(', ');
 
     setState(prev => ({
       ...prev,
@@ -661,7 +696,7 @@ const ExpressEventScreen: React.FC = () => {
     } else {
       const expenseAmt = state.currentExpense.amount!;
       if (Math.abs(total - expenseAmt) > 0.01) {
-        pushWarning(t.splitAmountError.replace('{amount}', expenseAmt.toFixed(2)));
+        pushWarning(t.splitAmountError.replace('{amount}', formatMoney(expenseAmt)));
         return;
       }
       const customSplits = values.map(v => ({
@@ -671,7 +706,7 @@ const ExpressEventScreen: React.FC = () => {
         percentage: Math.round((v.raw / expenseAmt * 100) * 100) / 100,
       }));
       setState(prev => ({ ...prev, currentExpense: { ...prev.currentExpense, customSplits, splitType: 'custom' } }));
-      const summary = values.map(v => `${v.participantName}: $${v.raw.toFixed(2)}`).join(', ');
+      const summary = values.map(v => `${v.participantName}: $${formatMoney(v.raw)}`).join(', ');
       pushUser(summary);
     }
     setSplitInputValues({});
@@ -711,14 +746,14 @@ const ExpressEventScreen: React.FC = () => {
     const expensesLines = s.expenses.length > 0
       ? s.expenses.flatMap(e => {
           const payerInfo = e.multiPayers && e.multiPayers.length > 1
-            ? t.summaryMultiPaidBy.replace('{names}', e.multiPayers.map(p => `${p.participantName} $${p.amount.toFixed(2)}`).join(', '))
+            ? t.summaryMultiPaidBy.replace('{names}', e.multiPayers.map(p => `${p.participantName} $${formatMoney(p.amount)}`).join(', '))
             : t.summaryPaidBy.replace('{name}', e.payerName);
-          const mainLine = `${t.summaryExpenseItem.replace('{title}', e.title).replace('{amount}', e.amount.toFixed(2))} (${payerInfo})`;
+          const mainLine = `${t.summaryExpenseItem.replace('{title}', e.title).replace('{amount}', formatMoney(e.amount))} (${payerInfo})`;
           if (e.splitType && e.splitType !== 'equal' && e.customSplits && e.customSplits.length > 0) {
             const splitLines = e.customSplits.map(cs =>
               e.splitType === 'percentage'
-                ? `    • ${cs.participantName}: ${cs.percentage.toFixed(1)}% ($${cs.amount.toFixed(2)})`
-                : `    • ${cs.participantName}: $${cs.amount.toFixed(2)}`
+                ? `    • ${cs.participantName}: ${cs.percentage.toFixed(1)}% ($${formatMoney(cs.amount)})`
+                : `    • ${cs.participantName}: $${formatMoney(cs.amount)}`
             );
             return [mainLine, `  ${t.summaryCustomSplitLabel}:`, ...splitLines];
           }
@@ -746,6 +781,7 @@ const ExpressEventScreen: React.FC = () => {
   const handleCreate = async () => {
     setIsLoading(true);
     setStep('done');
+    pushBot(t.creatingRedirect);
     try {
       const eventId = generateId();
       // Moneda preferida del perfil (por defecto ARS)
@@ -894,7 +930,7 @@ const ExpressEventScreen: React.FC = () => {
   const onDateChange = (_: any, selected?: Date) => {
     if (Platform.OS === 'android') setShowDatePicker(false);
     if (!selected) return;
-    const ds = `${selected.getFullYear()}-${String(selected.getMonth() + 1).padStart(2, '0')}-${String(selected.getDate()).padStart(2, '0')}`;
+    const ds = toDateStr(selected);
     if (datePickerTarget === 'event') {
       goToParticipants(ds);
     } else {
@@ -909,7 +945,7 @@ const ExpressEventScreen: React.FC = () => {
       return (
         <View key={msg.id} style={[styles.messageRow, styles.messageRowBot]}>
           <View style={styles.botAvatar}>
-            <Image source={getSplittyImage(language)} style={{ width: 56, height: 56, resizeMode: 'contain' }} />
+            <Image source={getSplittyImage(language)} style={styles.botImage} />
           </View>
           <View style={styles.bubbleBot}>
             <Text style={styles.textBot}>{msg.text}</Text>
@@ -939,7 +975,7 @@ const ExpressEventScreen: React.FC = () => {
       return (
         <View key={msg.id} style={[styles.messageRow, styles.messageRowBot]}>
           <View style={styles.botAvatar}>
-            <Image source={getSplittyImage(language)} style={{ width: 56, height: 56, resizeMode: 'contain' }} />
+            <Image source={getSplittyImage(language)} style={styles.botImage} />
           </View>
           <View style={styles.bubbleSummary}>
             {msg.text.split('\n').map((line, i) => (
@@ -960,7 +996,7 @@ const ExpressEventScreen: React.FC = () => {
       return (
         <View key={msg.id} style={[styles.messageRow, styles.messageRowBot]}>
           <View style={styles.botAvatar}>
-            <Image source={getSplittyImage(language)} style={{ width: 56, height: 56, resizeMode: 'contain' }} />
+            <Image source={getSplittyImage(language)} style={styles.botImage} />
           </View>
           <View style={styles.bubbleLangChange}>
             <Text style={styles.textBot}>{msg.text}</Text>
@@ -980,7 +1016,7 @@ const ExpressEventScreen: React.FC = () => {
       return (
         <View key={msg.id} style={[styles.messageRow, styles.messageRowBot]}>
           <View style={styles.botAvatar}>
-            <Image source={getSplittyImage(language)} style={{ width: 56, height: 56, resizeMode: 'contain' }} />
+            <Image source={getSplittyImage(language)} style={styles.botImage} />
           </View>
           <View style={[styles.bubbleWarning, { borderRadius: 14, maxWidth: '80%' }]}>
             <Text style={styles.textWarning}>{t.timeoutMessage}</Text>
@@ -1026,36 +1062,36 @@ const ExpressEventScreen: React.FC = () => {
         <View style={styles.actionsRow}>
           {!user?.chatModeAdvanced && (
             <TouchableOpacity
-              style={[styles.actionChip, { flex: 1, justifyContent: 'center', paddingVertical: 14 }]}
+              style={[styles.actionChip, { flex: 1, justifyContent: 'center', paddingVertical: 14 }, styles.menuChip]}
               onPress={goToExpressMode}
               activeOpacity={0.8}
             >
               <Image
                 source={getSplittyImage(language)}
-                style={{ width: 36, height: 36, resizeMode: 'contain', marginRight: 8 }}
+                style={{ width: 36, height: 36, resizeMode: 'contain', marginRight: isModern ? 0 : 8 }}
               />
               <Text style={styles.actionChipText}>Evento express</Text>
             </TouchableOpacity>
           )}
           {user?.chatModeAdvanced && (
             <TouchableOpacity
-              style={[styles.actionChip, { flex: 1, justifyContent: 'center', paddingVertical: 14 }]}
+              style={[styles.actionChip, { flex: 1, justifyContent: 'center', paddingVertical: 14 }, styles.menuChip]}
               onPress={goToAdvancedExpressMode}
               activeOpacity={0.8}
             >
               <Image
                 source={getSplittyImage(language)}
-                style={{ width: 36, height: 36, resizeMode: 'contain', marginRight: 8 }}
+                style={{ width: 36, height: 36, resizeMode: 'contain', marginRight: isModern ? 0 : 8 }}
               />
               <Text style={styles.actionChipText}>{t.modeAdvanced || 'Evento Avanzado'}</Text>
             </TouchableOpacity>
           )}
           <TouchableOpacity
-            style={[styles.actionChip, { flex: 1, justifyContent: 'center', paddingVertical: 14 }]}
+            style={[styles.actionChip, { flex: 1, justifyContent: 'center', paddingVertical: 14 }, styles.menuChip]}
             onPress={goToHelpMode}
             activeOpacity={0.8}
           >
-            <MaterialCommunityIcons name="help-circle-outline" size={36} color={styles.actionChipText.color} style={{ marginRight: 8 }} />
+            <MaterialCommunityIcons name="help-circle-outline" size={36} color={styles.actionChipText.color} style={{ marginRight: isModern ? 0 : 8 }} />
             <Text style={styles.actionChipText}>Consulta</Text>
           </TouchableOpacity>
         </View>
@@ -1147,6 +1183,7 @@ const ExpressEventScreen: React.FC = () => {
               value={textInput}
               onChangeText={setTextInput}
               keyboardType={keyboardType}
+              {...(step === 'expense_amount' ? amountProps(textInput, setTextInput) : null)}
               returnKeyType="send"
               onSubmitEditing={handleTextSubmit}
               autoFocus
@@ -1166,10 +1203,21 @@ const ExpressEventScreen: React.FC = () => {
               onPress={() => { setTextInput(''); handleBulkParticipantsSubmit(''); }}
               activeOpacity={0.8}
             >
-              <Text style={styles.actionChipText}>⏭️ {t.bulkParticipantsSkip}</Text>
+              <Text style={styles.actionChipText}>{em('⏭️')}{t.bulkParticipantsSkip}</Text>
             </TouchableOpacity>
           )}
         </>
+      );
+    }
+
+    if (step === 'event_date' && isModern) {
+      return (
+        <DateChips
+          value={new Date(state.eventDate + 'T12:00:00')}
+          labels={dateLabels[language as ExpressLanguage] ?? dateLabels.es}
+          onChange={date => goToParticipants(toDateStr(date))}
+          onPickOther={() => openDatePicker('event')}
+        />
       );
     }
 
@@ -1238,8 +1286,8 @@ const ExpressEventScreen: React.FC = () => {
             >
               <Text style={styles.actionChipText}>
                 {state.selectedParticipants.length > 0
-                  ? `✅ Confirmar (${state.selectedParticipants.length})`
-                  : `⏭️ Saltar`}
+                  ? `${em('✅')}Confirmar (${state.selectedParticipants.length})`
+                  : `${em('⏭️')}Saltar`}
               </Text>
             </TouchableOpacity>
           </View>
@@ -1255,16 +1303,27 @@ const ExpressEventScreen: React.FC = () => {
             onPress={goToExpenseTitle}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>✅ {t.yes}, cargar gastos</Text>
+            <Text style={styles.actionChipText}>{em('✅')}{t.yes}, cargar gastos</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.actionChip, { flex: 1, justifyContent: 'center' }]}
             onPress={goToSummaryWithoutExpenses}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>⏭️ {t.no}, sin gastos</Text>
+            <Text style={styles.actionChipText}>{em('⏭️')}{t.no}, sin gastos</Text>
           </TouchableOpacity>
         </View>
+      );
+    }
+
+    if (step === 'expense_date' && isModern) {
+      return (
+        <DateChips
+          value={new Date((state.currentExpense.date || todayStr()) + 'T12:00:00')}
+          labels={dateLabels[language as ExpressLanguage] ?? dateLabels.es}
+          onChange={date => goToExpensePayer(toDateStr(date))}
+          onPickOther={() => openDatePicker('expense')}
+        />
       );
     }
 
@@ -1302,21 +1361,21 @@ const ExpressEventScreen: React.FC = () => {
             }}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>⚖️ {t.splitTypeEqual}</Text>
+            <Text style={styles.actionChipText}>{em('⚖️')}{t.splitTypeEqual}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.actionChip, { flex: 1, justifyContent: 'center' }]}
             onPress={() => { pushUser(t.splitTypePercentage); goToExpenseSplitValues('percentage'); }}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>📊 {t.splitTypePercentage}</Text>
+            <Text style={styles.actionChipText}>{em('📊')}{t.splitTypePercentage}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.actionChip, { flex: 1, justifyContent: 'center' }]}
             onPress={() => { pushUser(t.splitTypeCustom); goToExpenseSplitValues('custom'); }}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>💲 {t.splitTypeCustom}</Text>
+            <Text style={styles.actionChipText}>{em('💲')}{t.splitTypeCustom}</Text>
           </TouchableOpacity>
         </View>
       );
@@ -1336,15 +1395,13 @@ const ExpressEventScreen: React.FC = () => {
         <View>
           <ScrollView style={{ maxHeight: 190 }} keyboardShouldPersistTaps="handled">
             {activeParticipants.map(p => (
-              <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingHorizontal: 4, gap: 8 }}>
-                <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.onSurface }} numberOfLines={1}>{p.name}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 8, paddingHorizontal: 8, minWidth: 100 }}>
+              <View key={p.id} style={styles.listRow}>
+                <Text style={styles.listName} numberOfLines={1}>{p.name}</Text>
+                <View style={styles.amountBox}>
                   {!isPercentage && <Text style={{ color: theme.colors.onSurfaceVariant, marginRight: 2 }}>$</Text>}
                   <TextInput
-                    style={{ flex: 1, fontSize: 15, color: theme.colors.onSurface, textAlign: 'right', paddingVertical: 6 }}
-                    value={splitInputValues[p.id] || ''}
-                    onChangeText={v => setSplitInputValues(prev => ({ ...prev, [p.id]: v }))}
-                    keyboardType="decimal-pad"
+                    style={styles.amountInput}
+                    {...amountProps(splitInputValues[p.id] || '', v => setSplitInputValues(prev => ({ ...prev, [p.id]: v })))}
                     placeholder={isPercentage ? '0.0' : '0.00'}
                     placeholderTextColor={theme.colors.onSurfaceVariant}
                   />
@@ -1354,10 +1411,10 @@ const ExpressEventScreen: React.FC = () => {
             ))}
           </ScrollView>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 8, paddingHorizontal: 4, gap: 8 }}>
-            <Text style={{ flex: 1, fontSize: 13, color: isValid ? theme.colors.primary : '#F97316', fontWeight: '600' }}>
+            <Text style={[styles.listStatus, { color: isValid ? theme.colors.primary : alertColor }]}>
               {isPercentage
                 ? `Total ${currentSum.toFixed(1)}% / 100%`
-                : `Total $${currentSum.toFixed(2)} / $${totalTarget.toFixed(2)}`
+                : `Total $${formatMoney(currentSum)} / $${formatMoney(totalTarget)}`
               }
             </Text>
             <TouchableOpacity
@@ -1381,14 +1438,14 @@ const ExpressEventScreen: React.FC = () => {
             onPress={() => handleSelectPayerCount('single')}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>👤 {t.payerSingle}</Text>
+            <Text style={styles.actionChipText}>{em('👤')}{t.payerSingle}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.actionChip, { flex: 1, justifyContent: 'center' }]}
             onPress={() => handleSelectPayerCount('multi')}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>👥 {t.payerMultiple}</Text>
+            <Text style={styles.actionChipText}>{em('👥')}{t.payerMultiple}</Text>
           </TouchableOpacity>
         </View>
       );
@@ -1402,14 +1459,14 @@ const ExpressEventScreen: React.FC = () => {
             onPress={handleExcludeYes}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>✅ {t.yes}</Text>
+            <Text style={styles.actionChipText}>{em('✅')}{t.yes}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             style={[styles.actionChip, { flex: 1, justifyContent: 'center' }]}
             onPress={handleExcludeNo}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>⏭️ {t.noExclusions}</Text>
+            <Text style={styles.actionChipText}>{em('⏭️')}{t.noExclusions}</Text>
           </TouchableOpacity>
         </View>
       );
@@ -1425,7 +1482,7 @@ const ExpressEventScreen: React.FC = () => {
               return (
                 <TouchableOpacity
                   key={p.id}
-                  style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 8, paddingHorizontal: 4, gap: 10 }}
+                  style={styles.listRow}
                   onPress={() => {
                     setExcludedSelected(prev => {
                       const next = new Set(prev);
@@ -1436,11 +1493,11 @@ const ExpressEventScreen: React.FC = () => {
                   activeOpacity={0.7}
                 >
                   <MaterialCommunityIcons
-                    name={isExcluded ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'}
+                    name={isExcluded ? checkOn : checkOff}
                     size={22}
-                    color={isExcluded ? '#F97316' : theme.colors.onSurfaceVariant}
+                    color={isExcluded ? alertColor : theme.colors.onSurfaceVariant}
                   />
-                  <Text style={[styles.participantName, isExcluded && { color: '#F97316', fontWeight: '600' }]}>
+                  <Text style={[styles.participantName, isExcluded && { color: alertColor, fontWeight: '600' as const }]}>
                     {p.name}
                   </Text>
                 </TouchableOpacity>
@@ -1454,7 +1511,7 @@ const ExpressEventScreen: React.FC = () => {
             activeOpacity={0.8}
           >
             <Text style={styles.actionChipText}>
-              {excludedSelected.size > 0 ? `✅ Confirmar (${excludedSelected.size})` : t.confirmExclusions}
+              {excludedSelected.size > 0 ? `${em('✅')}Confirmar (${excludedSelected.size})` : t.confirmExclusions}
             </Text>
           </TouchableOpacity>
         </View>
@@ -1501,9 +1558,9 @@ const ExpressEventScreen: React.FC = () => {
             {payerOptions.map(p => {
               const isSelected = multiPayerSelected.has(p.id);
               return (
-                <View key={p.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingHorizontal: 4, gap: 8 }}>
+                <View key={p.id} style={styles.listRow}>
                   <TouchableOpacity
-                    style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8 }}
+                    style={styles.listCheck}
                     onPress={() => {
                       setMultiPayerSelected(prev => {
                         const next = new Set(prev);
@@ -1514,7 +1571,7 @@ const ExpressEventScreen: React.FC = () => {
                     activeOpacity={0.7}
                   >
                     <MaterialCommunityIcons
-                      name={isSelected ? 'checkbox-marked-circle' : 'checkbox-blank-circle-outline'}
+                      name={isSelected ? checkOn : checkOff}
                       size={22}
                       color={isSelected ? theme.colors.primary : theme.colors.onSurfaceVariant}
                     />
@@ -1523,13 +1580,11 @@ const ExpressEventScreen: React.FC = () => {
                     </Text>
                   </TouchableOpacity>
                   {isSelected && (
-                    <View style={{ flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 8, paddingHorizontal: 8, minWidth: 100 }}>
+                    <View style={styles.amountBox}>
                       <Text style={{ color: theme.colors.onSurfaceVariant, marginRight: 2 }}>$</Text>
                       <TextInput
-                        style={{ flex: 1, fontSize: 15, color: theme.colors.onSurface, textAlign: 'right', paddingVertical: 6 }}
-                        value={multiPayerInputs[p.id] || ''}
-                        onChangeText={v => setMultiPayerInputs(prev => ({ ...prev, [p.id]: v }))}
-                        keyboardType="decimal-pad"
+                        style={styles.amountInput}
+                        {...amountProps(multiPayerInputs[p.id] || '', v => setMultiPayerInputs(prev => ({ ...prev, [p.id]: v })))}
                         placeholder="0.00"
                         placeholderTextColor={theme.colors.onSurfaceVariant}
                       />
@@ -1540,11 +1595,11 @@ const ExpressEventScreen: React.FC = () => {
             })}
           </ScrollView>
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingTop: 8, paddingHorizontal: 4, gap: 8 }}>
-            <Text style={{ flex: 1, fontSize: 13, color: isValid ? theme.colors.primary : '#F97316', fontWeight: '600' }}>
+            <Text style={[styles.listStatus, { color: isValid ? theme.colors.primary : alertColor }]}>
               {multiPayerSelected.size > 0 && !isValid
                 ? remaining > 0
-                  ? `Falta: $${remaining.toFixed(2)}`
-                  : `Excede: $${Math.abs(remaining).toFixed(2)}`
+                  ? `Falta: $${formatMoney(remaining)}`
+                  : `Excede: $${formatMoney(Math.abs(remaining))}`
                 : ''}
             </Text>
             <TouchableOpacity
@@ -1564,18 +1619,18 @@ const ExpressEventScreen: React.FC = () => {
       return (
         <View style={styles.actionsRow}>
           <TouchableOpacity
-            style={styles.actionChip}
+            style={[styles.actionChip, isModern && { flex: 1, justifyContent: 'center' as const }]}
             onPress={commitExpenseAndLoop}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>✅ {t.yes}</Text>
+            <Text style={styles.actionChipText}>{em('✅')}{t.yes}</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            style={styles.actionChip}
+            style={[styles.actionChip, isModern && { flex: 1, justifyContent: 'center' as const }]}
             onPress={commitExpenseAndSummary}
             activeOpacity={0.8}
           >
-            <Text style={styles.actionChipText}>🚀 {t.no}, ver resumen</Text>
+            <Text style={styles.actionChipText}>{em('🚀')}{t.no}, ver resumen</Text>
           </TouchableOpacity>
         </View>
       );
@@ -1584,8 +1639,8 @@ const ExpressEventScreen: React.FC = () => {
     if (step === 'summary') {
       return (
         <TouchableOpacity style={styles.confirmBtn} onPress={handleCreate} activeOpacity={0.8}>
-          <MaterialCommunityIcons name="check-circle-outline" size={22} color="#FFFFFF" />
-          <Text style={styles.confirmBtnText}>✨ Crear evento</Text>
+          <MaterialCommunityIcons name="check-circle-outline" size={22} color={isModern ? theme.colors.onPrimary : '#FFFFFF'} />
+          <Text style={styles.confirmBtnText}>{em('✨')}Crear evento</Text>
         </TouchableOpacity>
       );
     }
@@ -1595,7 +1650,16 @@ const ExpressEventScreen: React.FC = () => {
 
   // ── Input area: wrapper con section header (patrón EventDetail) ──
   const renderInputArea = () => {
-    if (step === 'done') return null;
+    if (step === 'done') {
+      return (
+        <View style={[styles.inputArea, safeBottom]}>
+          <View style={styles.redirectRow}>
+            <ActivityIndicator size="small" color={theme.colors.primary} />
+            <Text style={styles.loadingText}>{t.redirecting}</Text>
+          </View>
+        </View>
+      );
+    }
 
     // Timeout: no mostrar input, solo botón para volver al inicio
     if (step === 'timeout') {
@@ -1614,7 +1678,7 @@ const ExpressEventScreen: React.FC = () => {
     return (
       <View style={[styles.inputArea, safeBottom]}>
         <View style={styles.inputSectionHeader}>
-          <MaterialCommunityIcons name={icon as any} size={13} color="#4CAF50" />
+          <MaterialCommunityIcons name={icon as any} size={13} color={isModern ? theme.colors.primary : '#4CAF50'} />
           <Text style={styles.inputSectionTitle}>{label}</Text>
         </View>
         {renderInputContent()}
@@ -1629,12 +1693,12 @@ const ExpressEventScreen: React.FC = () => {
               <Text style={styles.actionChipText}>{t.goBackStep}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.actionChip, { flex: 1, justifyContent: 'center', borderColor: '#F97316' }]}
+              style={[styles.actionChip, { flex: 1, justifyContent: 'center' }, !isModern && { borderColor: '#F97316' }]}
               onPress={handleExit}
               activeOpacity={0.8}
             >
-              <MaterialCommunityIcons name="home-outline" size={18} color="#F97316" style={{ marginRight: 4 }} />
-              <Text style={[styles.actionChipText, { color: '#F97316' }]}>{t.cancelRestart}</Text>
+              <MaterialCommunityIcons name="home-outline" size={18} color={exitColor} style={{ marginRight: 4 }} />
+              <Text style={[styles.actionChipText, { color: exitColor }]}>{t.cancelRestart}</Text>
             </TouchableOpacity>
           </View>
         )}
@@ -1652,8 +1716,8 @@ const ExpressEventScreen: React.FC = () => {
         showLanguageSelector={true}
         elevation={true}
         showHelp={true}
-        showBackButton={Platform.OS === 'web'}
-        onLeftPress={Platform.OS === 'web' ? () => navigation.goBack() : undefined}
+        showBackButton={!isModern && Platform.OS === 'web'}
+        onLeftPress={!isModern && Platform.OS === 'web' ? () => navigation.goBack() : undefined}
         onHelpPress={() => { setTourStep(0); setTourVisible(true); }}
       />
 

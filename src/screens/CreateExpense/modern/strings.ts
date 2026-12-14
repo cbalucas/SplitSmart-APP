@@ -1,0 +1,6 @@
+// Textos propios del diseño nuevo; el resto sale de ../language
+export const modernStrings = {
+  es: { today: 'Hoy', yesterday: 'Ayer', otherDate: 'Otra fecha', date: 'Fecha', calculator: 'Calculadora', whoPaid: '¿Quién pagó?', split: 'División', category: 'Categoría', receipt: 'Comprobante (opcional)', rate: 'Cotización', missing: 'Para continuar falta', mAmount: 'el monto', mDescription: 'la descripción', mPayer: 'quién pagó', mPayers: 'completar los pagadores', and: 'y' },
+  en: { today: 'Today', yesterday: 'Yesterday', otherDate: 'Other date', date: 'Date', calculator: 'Calculator', whoPaid: 'Who paid?', split: 'Split', category: 'Category', receipt: 'Receipt (optional)', rate: 'Exchange rate', missing: 'To continue, add', mAmount: 'the amount', mDescription: 'the description', mPayer: 'who paid', mPayers: 'the payers', and: 'and' },
+  pt: { today: 'Hoje', yesterday: 'Ontem', otherDate: 'Outra data', date: 'Data', calculator: 'Calculadora', whoPaid: 'Quem pagou?', split: 'Divisão', category: 'Categoria', receipt: 'Comprovante (opcional)', rate: 'Cotação', missing: 'Para continuar falta', mAmount: 'o valor', mDescription: 'a descrição', mPayer: 'quem pagou', mPayers: 'completar os pagadores', and: 'e' },
+};

@@ -37,6 +37,8 @@ interface ExpressTranslations {
   summaryPaidBy: string;
   confirmCreate: string;
   creating: string;
+  creatingRedirect: string;
+  redirecting: string;
   successMessage: string;
   goToDetail: string;
   detailHint: string;
@@ -160,6 +162,8 @@ const es: ExpressTranslations = {
   summaryPaidBy: 'Pagó: {name}',
   confirmCreate: '¿Creamos el evento?',
   creating: 'Creando evento...',
+  creatingRedirect: 'Estoy creando tu evento. Cuando termine, te redirijo a él.',
+  redirecting: 'Redirigiendo al evento...',
   successMessage: '✅ ¡Evento creado exitosamente!',
   goToDetail: 'Ver detalle',
   detailHint: '💡 Las demás modificaciones (editar participantes, dividir gastos, etc.) las podés hacer desde el detalle del evento.',
@@ -279,6 +283,8 @@ const en: ExpressTranslations = {
   summaryPaidBy: 'Paid by: {name}',
   confirmCreate: 'Shall we create the event?',
   creating: 'Creating event...',
+  creatingRedirect: 'I am creating your event. When it is ready, I will take you to it.',
+  redirecting: 'Taking you to the event...',
   successMessage: '✅ Event created successfully!',
   goToDetail: 'View detail',
   detailHint: '💡 Further changes (editing participants, splitting expenses, etc.) can be done from the event detail.',
@@ -400,6 +406,8 @@ const pt: ExpressTranslations = {
   summaryPaidBy: 'Pago por: {name}',
   confirmCreate: 'Vamos criar o evento?',
   creating: 'Criando evento...',
+  creatingRedirect: 'Estou criando seu evento. Quando terminar, vou te levar até ele.',
+  redirecting: 'Redirecionando para o evento...',
   successMessage: '✅ Evento criado com sucesso!',
   goToDetail: 'Ver detalhes',
   detailHint: '💡 Outras modificações (editar participantes, dividir despesas, etc.) podem ser feitas nos detalhes do evento.',

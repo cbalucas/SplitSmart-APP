@@ -5,6 +5,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { Input } from '../../../components';
 import { Group, Row } from '../../../components/modern/parts';
+import { DateChips } from '../../../components/modern/DateChips';
 import TutorialOverlay, { TourStep } from '../../../components/TutorialOverlay';
 import { type } from '../../../design/typography';
 import type { createEventLanguage } from '../language';
@@ -75,15 +76,6 @@ export const ModernEventFormView: React.FC<Props> = (props) => {
     { key: 'private', label: noEmoji(labels.form.privateEvent), hint: labels.form.privateEventDescription, icon: 'lock-outline', color: tone.amber },
   ];
 
-  const today = new Date();
-  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1, 12);
-  const selected = form.startDate?.toDateString();
-  const isToday = selected === today.toDateString();
-  const isYesterday = selected === yesterday.toDateString();
-  // La opción elegida muestra la fecha; las otras, su nombre
-  const dateText = form.startDate?.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit', year: '2-digit' });
-  const isOther = !!form.startDate && !isToday && !isYesterday;
-
   const missing = [!form.name.trim() && s.name, !form.startDate && s.date].filter(Boolean).join(` ${s.and} `);
 
   /** Estilo común de todo lo que se elige tocando */
@@ -91,13 +83,6 @@ export const ModernEventFormView: React.FC<Props> = (props) => {
     borderColor: active ? theme.colors.primary : theme.colors.outlineVariant,
     backgroundColor: active ? theme.colors.primary + '1A' : theme.colors.surface,
   });
-
-  const dateChip = (label: string, active: boolean, onPress: () => void, icon?: IconName) => (
-    <TouchableOpacity style={[styles.chip, choice(active)]} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: active }}>
-      {icon ? <MaterialCommunityIcons name={icon} size={17} color={tone.blue} /> : null}
-      <Text numberOfLines={1} style={[styles.chipText, { color: theme.colors.onSurface }]}>{label}</Text>
-    </TouchableOpacity>
-  );
 
   const tourSteps: TourStep[] = [
     { ref: basicRef, titleKey: 'tour.createModern.basic.title', descKey: 'tour.createModern.basic.desc', popupPosition: 'below', onBeforeShow: () => scrollRef.current?.scrollTo({ y: 0, animated: true }), delay: 400 },
@@ -122,11 +107,12 @@ export const ModernEventFormView: React.FC<Props> = (props) => {
 
           <View>
             <Text style={[styles.label, { color: props.errors.startDate ? theme.colors.error : theme.colors.onSurfaceVariant }]}>{labels.form.startDate} *</Text>
-            <View style={styles.line}>
-              {dateChip(isToday ? dateText! : s.today, isToday, () => props.onChange('startDate', new Date()))}
-              {dateChip(isYesterday ? dateText! : s.yesterday, isYesterday, () => props.onChange('startDate', yesterday))}
-              {dateChip(isOther ? dateText! : s.otherDate, isOther, props.onPickDate, 'calendar-month-outline')}
-            </View>
+            <DateChips
+              value={form.startDate}
+              labels={{ today: s.today, yesterday: s.yesterday, other: s.otherDate }}
+              onChange={date => props.onChange('startDate', date)}
+              onPickOther={props.onPickDate}
+            />
           </View>
 
           <Input

@@ -49,6 +49,10 @@ import {
 } from './types';
 import { createStyles } from './styles';
 import { createExpenseLanguage } from './language';
+import { amountProps, formatAmount, formatMoney } from '../../utils/amount';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useDesign } from '../../design/designFlag';
+import { ModernExpenseView } from './modern/ModernExpenseView';
 
 const CreateExpenseScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -57,6 +61,7 @@ const CreateExpenseScreen: React.FC = () => {
   const { language } = useLanguage();
   const { addExpense, updateExpense, getEventParticipants, getExpensesByEvent, getSplitsByEvent, events, expenses } = useData();
   const styles = createStyles(theme);
+  const isModern = useDesign('create');
   const t = createExpenseLanguage[language] || createExpenseLanguage.es;
 
   // Helper para mostrar alerts (mantenido por compatibilidad con usos existentes)
@@ -127,6 +132,19 @@ const CreateExpenseScreen: React.FC = () => {
       );
     }
   };
+
+  // Tour propio del diseño nuevo: se muestra solo la primera vez
+  useEffect(() => {
+    if (!isModern) return;
+    AsyncStorage.getItem('splitsmart_expense_tour_modern_seen')
+      .then(seen => {
+        if (seen) return;
+        setCeTourStep(0);
+        setCeTourVisible(true);
+        return AsyncStorage.setItem('splitsmart_expense_tour_modern_seen', 'true');
+      })
+      .catch(() => {});
+  }, [isModern]);
 
   // ── Calculadora ───────────────────────────────────────────────
   const [showCalculator, setShowCalculator] = useState(false);
@@ -651,17 +669,14 @@ const CreateExpenseScreen: React.FC = () => {
     const integerPart = parts[0];
     const decimalPart = parts[1];
     
-    // Agregar separadores de miles a la parte entera
-    const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-    
     // Construir el resultado final
     if (decimalPart !== undefined) {
       // Limitar decimales a 2 dígitos
       const limitedDecimal = decimalPart.substring(0, 2);
-      return formattedInteger + '.' + limitedDecimal;
+      return integerPart + '.' + limitedDecimal;
     }
     
-    return formattedInteger;
+    return integerPart;
   };
 
   // Función para obtener el valor numérico sin formato
@@ -885,6 +900,30 @@ const CreateExpenseScreen: React.FC = () => {
 
     // Recalcular montos siempre (división igual automática)
     recalculateSplits(formData.amount);
+  };
+
+  const handleCurrencyChange = (code: string) => {
+    setSelectedCurrency(code);
+    setOriginalAmountInput('');
+    setConversionRate('1');
+    handleInputChange('amount', '');
+  };
+
+  // Gasto en otra moneda: el monto en la del evento sale de importe × cotización
+  const applyConversion = (original: string, rate: string) => {
+    const oa = parseFloat(original);
+    const r = parseFloat(rate);
+    handleInputChange('amount', !isNaN(oa) && !isNaN(r) && r > 0 ? (oa * r).toFixed(2) : '');
+  };
+  const handleOriginalAmount = (text: string) => {
+    const clean = text.replace(',', '.');
+    setOriginalAmountInput(clean);
+    applyConversion(clean, conversionRate);
+  };
+  const handleConversionRate = (text: string) => {
+    const clean = text.replace(',', '.');
+    setConversionRate(clean);
+    applyConversion(originalAmountInput, clean);
   };
 
   const getAmount = (): number => {
@@ -1185,8 +1224,8 @@ const CreateExpenseScreen: React.FC = () => {
         showLanguageSelector={true}
         showHelp={true}
         showLogout={true}
-        showBackButton={Platform.OS === 'web'}
-        onLeftPress={Platform.OS === 'web' ? () => navigation.goBack() : undefined}
+        showBackButton={!isModern && Platform.OS === 'web'}
+        onLeftPress={!isModern && Platform.OS === 'web' ? () => navigation.goBack() : undefined}
         elevation={true}
         onHelpPress={() => { ceScrollRef.current?.scrollTo({ y: 0, animated: false }); setCeTourStep(0); setCeTourVisible(true); }}
       />
@@ -1194,590 +1233,608 @@ const CreateExpenseScreen: React.FC = () => {
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <SafeAreaView style={styles.safeContent} edges={['bottom', 'left', 'right']}>
 
-      <ScrollView 
-        ref={ceScrollRef}
-        style={styles.scrollView} 
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollViewContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Información del Gasto */}
-        <View ref={ceInfoRef} collapsable={false}>
-        <Card style={[styles.card, styles.cardInfo]}>
-          <View style={styles.cardHeaderRow}>
-            <MaterialCommunityIcons name="information-outline" size={20} color="#FF9800" />
-            <Text style={styles.cardHeaderTitle}>{t.expenseInfoCard.title}</Text>
-          </View>
-          
-          <Input
-            label={t.expenseInfoCard.descriptionLabel}
-            placeholder={t.expenseInfoCard.descriptionPlaceholder}
-            value={formData.description}
-            onChangeText={(text) => handleInputChange('description', text)}
-            icon="file-document-outline"
-            maxLength={100}
-            required={true}
-            error={errors.description}
-            containerStyle={styles.input}
-          />
+      {isModern ? (
+        <ModernExpenseView
+          labels={t}
+          form={formData}
+          errors={errors}
+          isEditing={isEditing}
+          onDescription={value => handleInputChange('description', value)}
+          onAmount={value => handleInputChange('amount', value)}
+          onDate={date => handleInputChange('date', date)}
+          onPickDate={() => setShowDatePicker(true)}
+          onCategory={category => handleInputChange('category', category)}
+          currency={selectedCurrency}
+          eventCurrency={event?.currency || 'ARS'}
+          onCurrency={handleCurrencyChange}
+          originalAmount={originalAmountInput}
+          onOriginalAmount={handleOriginalAmount}
+          rate={conversionRate}
+          onRate={handleConversionRate}
+          onCalculator={() => setShowCalculator(true)}
+          participants={eventParticipants}
+          payerOptions={sortedParticipantsForPayer}
+          payerQuery={payerSearchQuery}
+          onPayerQuery={setPayerSearchQuery}
+          onPayer={id => handleInputChange('payerId', id)}
+          multiple={isMultiplePayers}
+          onToggleMultiple={handleToggleMultiplePayers}
+          multiPayers={multiPayers}
+          onMultiToggle={handleMultiPayerToggle}
+          onMultiAmount={handleMultiPayerAmountChange}
+          multiSum={getMultiPayersSum()}
+          multiSumValid={isMultiPayerSumValid()}
+          splitParticipants={sortedParticipantsForSplit}
+          onSplitType={handleSplitTypeChange}
+          onToggleParticipant={handleParticipantToggle}
+          percentageInputs={splitPercentageInputs}
+          onPercentage={handleSplitPercentageInput}
+          amountInputs={splitAmountInputs}
+          onFixedAmount={handleSplitAmountInput}
+          totalAmount={getAmount()}
+          receipt={receiptImage}
+          onAttachReceipt={selectImageSource}
+          onRemoveReceipt={removeImage}
+          canSubmit={isFormValid()}
+          onSubmit={handleCreateExpense}
+          onCancel={handleBack}
+          tour={{
+            visible: ceTourVisible,
+            step: ceTourStep,
+            onNext: () => setCeTourStep(p => p + 1),
+            onPrev: () => setCeTourStep(p => p - 1),
+            onClose: () => { setCeTourVisible(false); setCeTourStep(0); },
+          }}
+        />
+      ) : (
+        <ScrollView 
+          ref={ceScrollRef}
+          style={styles.scrollView} 
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.scrollViewContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Información del Gasto */}
+          <View ref={ceInfoRef} collapsable={false}>
+          <Card style={[styles.card, styles.cardInfo]}>
+            <View style={styles.cardHeaderRow}>
+              <MaterialCommunityIcons name="information-outline" size={20} color="#FF9800" />
+              <Text style={styles.cardHeaderTitle}>{t.expenseInfoCard.title}</Text>
+            </View>
+            
+            <Input
+              label={t.expenseInfoCard.descriptionLabel}
+              placeholder={t.expenseInfoCard.descriptionPlaceholder}
+              value={formData.description}
+              onChangeText={(text) => handleInputChange('description', text)}
+              icon="file-document-outline"
+              maxLength={100}
+              required={true}
+              error={errors.description}
+              containerStyle={styles.input}
+            />
 
-          <TouchableOpacity
-            style={styles.dateInput}
-            onPress={() => setShowDatePicker(true)}
-          >
-            <View style={styles.inputWrapper}>
-              <MaterialCommunityIcons
-                name="calendar-outline"
-                size={20}
-                color={theme.colors.onSurfaceVariant}
-                style={styles.inputIcon}
-              />
-              <View style={styles.inputContent}>
-                <Text style={styles.inputLabel}>{t.expenseInfoCard.dateLabel}<Text style={{ color: '#FF5252', fontWeight: '700' }}> *</Text></Text>
-                <Text style={styles.inputValue}>
-                  {formatDate(formData.date)}
-                </Text>
+            <TouchableOpacity
+              style={styles.dateInput}
+              onPress={() => setShowDatePicker(true)}
+            >
+              <View style={styles.inputWrapper}>
+                <MaterialCommunityIcons
+                  name="calendar-outline"
+                  size={20}
+                  color={theme.colors.onSurfaceVariant}
+                  style={styles.inputIcon}
+                />
+                <View style={styles.inputContent}>
+                  <Text style={styles.inputLabel}>{t.expenseInfoCard.dateLabel}<Text style={{ color: '#FF5252', fontWeight: '700' }}> *</Text></Text>
+                  <Text style={styles.inputValue}>
+                    {formatDate(formData.date)}
+                  </Text>
+                </View>
+              </View>
+            </TouchableOpacity>
+
+            {/* ── Monto Total + chip de moneda + calculadora en la misma fila ── */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 12, paddingHorizontal: 4 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: theme.colors.onSurface }}>
+                {t.expenseInfoCard.amountLabel}
+                <Text style={{ color: '#FF5252', fontWeight: '700' }}> *</Text>
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <CurrencySelector
+                  selectedCurrency={selectedCurrency}
+                  onCurrencyChange={handleCurrencyChange}
+                  renderTrigger={(onPress) => (
+                    <TouchableOpacity style={styles.currencyChip} onPress={onPress} activeOpacity={0.7}>
+                      <Text style={styles.currencyChipText}>{selectedCurrency}</Text>
+                      <MaterialCommunityIcons name="chevron-down" size={14} color={theme.colors.onPrimaryContainer} />
+                    </TouchableOpacity>
+                  )}
+                />
+                <TouchableOpacity
+                  style={{ padding: 6, borderRadius: 8, backgroundColor: theme.colors.primaryContainer }}
+                  onPress={() => setShowCalculator(true)}
+                  activeOpacity={0.7}
+                >
+                  <MaterialCommunityIcons name="calculator" size={20} color={theme.colors.primary} />
+                </TouchableOpacity>
               </View>
             </View>
-          </TouchableOpacity>
 
-          {/* ── Monto Total + chip de moneda + calculadora en la misma fila ── */}
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 12, paddingHorizontal: 4 }}>
-            <Text style={{ fontSize: 14, fontWeight: '600', color: theme.colors.onSurface }}>
-              {t.expenseInfoCard.amountLabel}
-              <Text style={{ color: '#FF5252', fontWeight: '700' }}> *</Text>
-            </Text>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <CurrencySelector
-                selectedCurrency={selectedCurrency}
-                onCurrencyChange={(code) => {
-                  setSelectedCurrency(code);
-                  setOriginalAmountInput('');
-                  setConversionRate('1');
-                  handleInputChange('amount', '');
-                }}
-                renderTrigger={(onPress) => (
-                  <TouchableOpacity style={styles.currencyChip} onPress={onPress} activeOpacity={0.7}>
-                    <Text style={styles.currencyChipText}>{selectedCurrency}</Text>
-                    <MaterialCommunityIcons name="chevron-down" size={14} color={theme.colors.onPrimaryContainer} />
-                  </TouchableOpacity>
-                )}
-              />
-              <TouchableOpacity
-                style={{ padding: 6, borderRadius: 8, backgroundColor: theme.colors.primaryContainer }}
-                onPress={() => setShowCalculator(true)}
-                activeOpacity={0.7}
-              >
-                <MaterialCommunityIcons name="calculator" size={20} color={theme.colors.primary} />
-              </TouchableOpacity>
-            </View>
-          </View>
+            {selectedCurrency !== (event?.currency || 'ARS') ? (
+              /* ── Moneda diferente: par de inputs lado a lado + campo calculado ── */
+              <>
+                <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Input
+                    label={selectedCurrency}
+                    placeholder={t.expenseInfoCard.amountPlaceholder}
+                    {...amountProps(originalAmountInput, handleOriginalAmount)}
+                    icon="currency-usd"
+                    required={true}
+                    error={errors.amount}
+                    containerStyle={{ flex: 1, marginBottom: 0 }}
+                  />
 
-          {selectedCurrency !== (event?.currency || 'ARS') ? (
-            /* ── Moneda diferente: par de inputs lado a lado + campo calculado ── */
-            <>
-              <View style={{ flexDirection: 'row', gap: 8 }}>
+                  <Input
+                    label={t.expenseInfoCard.conversionRateShortLabel}
+                    placeholder={t.expenseInfoCard.conversionRatePlaceholder}
+                    {...amountProps(conversionRate, handleConversionRate, 6)}
+                    icon="swap-horizontal"
+                    containerStyle={{ flex: 1, marginBottom: 0 }}
+                  />
+                </View>
+
+                <View style={[styles.amountInputContainer, { marginTop: 12 }]}>
+                  <Input
+                    label={t.expenseInfoCard.amountCalculatedLabel.replace('{eventCurrency}', event?.currency || 'ARS')}
+                    value={formatAmount(formData.amount)}
+                    onChangeText={() => {}}
+                    keyboardType="numeric"
+                    icon="lock-outline"
+                    disabled={true}
+                    containerStyle={styles.input}
+                  />
+                  <Text style={styles.currencySuffix}>{event?.currency || 'ARS'}</Text>
+                </View>
+              </>
+            ) : (
+              /* ── Misma moneda: campo normal ── */
+              <View style={styles.amountInputContainer}>
                 <Input
-                  label={selectedCurrency}
                   placeholder={t.expenseInfoCard.amountPlaceholder}
-                  value={originalAmountInput}
-                  onChangeText={(text) => {
-                    const clean = text.replace(',', '.');
-                    setOriginalAmountInput(clean);
-                    const oa = parseFloat(clean);
-                    const rate = parseFloat(conversionRate);
-                    if (!isNaN(oa) && !isNaN(rate) && rate > 0) {
-                      handleInputChange('amount', (oa * rate).toFixed(2));
-                    } else {
-                      handleInputChange('amount', '');
-                    }
-                  }}
-                  keyboardType="numeric"
+                  {...amountProps(formData.amount, value => handleInputChange('amount', value))}
                   icon="currency-usd"
                   required={true}
                   error={errors.amount}
-                  containerStyle={{ flex: 1, marginBottom: 0 }}
-                />
-
-                <Input
-                  label={t.expenseInfoCard.conversionRateShortLabel}
-                  placeholder={t.expenseInfoCard.conversionRatePlaceholder}
-                  value={conversionRate}
-                  onChangeText={(text) => {
-                    const clean = text.replace(',', '.');
-                    setConversionRate(clean);
-                    const oa = parseFloat(originalAmountInput);
-                    const rate = parseFloat(clean);
-                    if (!isNaN(oa) && !isNaN(rate) && rate > 0) {
-                      handleInputChange('amount', (oa * rate).toFixed(2));
-                    } else {
-                      handleInputChange('amount', '');
-                    }
-                  }}
-                  keyboardType="numeric"
-                  icon="swap-horizontal"
-                  containerStyle={{ flex: 1, marginBottom: 0 }}
-                />
-              </View>
-
-              <View style={[styles.amountInputContainer, { marginTop: 12 }]}>
-                <Input
-                  label={t.expenseInfoCard.amountCalculatedLabel.replace('{eventCurrency}', event?.currency || 'ARS')}
-                  value={formData.amount}
-                  onChangeText={() => {}}
-                  keyboardType="numeric"
-                  icon="lock-outline"
-                  disabled={true}
                   containerStyle={styles.input}
                 />
-                <Text style={styles.currencySuffix}>{event?.currency || 'ARS'}</Text>
+                <Text style={styles.currencySuffixNoLabel}>{selectedCurrency}</Text>
               </View>
-            </>
-          ) : (
-            /* ── Misma moneda: campo normal ── */
-            <View style={styles.amountInputContainer}>
-              <Input
-                placeholder={t.expenseInfoCard.amountPlaceholder}
-                value={formData.amount}
-                onChangeText={(text) => handleInputChange('amount', text)}
-                keyboardType="numeric"
-                icon="currency-usd"
-                required={true}
-                error={errors.amount}
-                containerStyle={styles.input}
-              />
-              <Text style={styles.currencySuffixNoLabel}>{selectedCurrency}</Text>
-            </View>
-          )}
-        </Card>
-        </View>
-
-        {/* Pagador */}
-        <View ref={cePayerRef} collapsable={false}>
-        <Card style={[styles.card, styles.cardPayer]}>
-          <View style={styles.cardHeaderRow}>
-            <MaterialCommunityIcons name="account-cash-outline" size={20} color="#FF9800" />
-            <Text style={styles.cardHeaderTitle}>{t.payerCard.title}</Text>
+            )}
+          </Card>
           </View>
 
-          {/* Toggle múltiples pagadores */}
-          <View style={styles.multiPayerToggleRow}>
-            <View style={{ flex: 1, marginRight: 12 }}>
-              <Text style={styles.multiPayerToggleLabel}>
-                {t.multiplePayersCard.toggleLabel}
-              </Text>
-              <Text style={styles.multiPayerToggleSubtitle}>
-                {t.multiplePayersCard.toggleSubtitle}
-              </Text>
+          {/* Pagador */}
+          <View ref={cePayerRef} collapsable={false}>
+          <Card style={[styles.card, styles.cardPayer]}>
+            <View style={styles.cardHeaderRow}>
+              <MaterialCommunityIcons name="account-cash-outline" size={20} color="#FF9800" />
+              <Text style={styles.cardHeaderTitle}>{t.payerCard.title}</Text>
             </View>
-            <Switch
-              value={isMultiplePayers}
-              onValueChange={handleToggleMultiplePayers}
-              trackColor={{ false: theme.colors.surfaceVariant, true: theme.colors.primary + '66' }}
-              thumbColor={isMultiplePayers ? theme.colors.primary : theme.colors.onSurfaceVariant}
-            />
-          </View>
 
-          {!isMultiplePayers ? (
-            <>
-              <SearchBar
-                value={payerSearchQuery}
-                onChangeText={setPayerSearchQuery}
-                placeholder={t.payerCard.searchPlaceholder}
+            {/* Toggle múltiples pagadores */}
+            <View style={styles.multiPayerToggleRow}>
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <Text style={styles.multiPayerToggleLabel}>
+                  {t.multiplePayersCard.toggleLabel}
+                </Text>
+                <Text style={styles.multiPayerToggleSubtitle}>
+                  {t.multiplePayersCard.toggleSubtitle}
+                </Text>
+              </View>
+              <Switch
+                value={isMultiplePayers}
+                onValueChange={handleToggleMultiplePayers}
+                trackColor={{ false: theme.colors.surfaceVariant, true: theme.colors.primary + '66' }}
+                thumbColor={isMultiplePayers ? theme.colors.primary : theme.colors.onSurfaceVariant}
               />
-              
-              {sortedParticipantsForPayer.map((participant) => (
-                <TouchableOpacity
-                  key={participant.id}
-                  style={[
-                    styles.participantOption,
-                    formData.payerId === participant.id && styles.participantOptionActive
-                  ]}
-                  onPress={() => handleInputChange('payerId', participant.id)}
-                >
-                  <MaterialCommunityIcons
-                    name={formData.payerId === participant.id ? 'radiobox-marked' : 'radiobox-blank'}
-                    size={20}
-                    color={theme.colors.primary}
-                  />
-                  <Text style={styles.payerParticipantName}>{participant.name}</Text>
-                </TouchableOpacity>
-              ))}
-            </>
-          ) : (
-            <>
-              {/* Indicador de suma */}
-              {multiPayers.some(mp => mp.isSelected) && (() => {
-                const isOk = isMultiPayerSumValid();
-                const remaining = Math.abs(getAmount() - getMultiPayersSum());
-                return (
-                  <View style={[styles.multiPayerSumBanner, { backgroundColor: isOk ? theme.colors.primary + '18' : theme.colors.error + '18', flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+            </View>
+
+            {!isMultiplePayers ? (
+              <>
+                <SearchBar
+                  value={payerSearchQuery}
+                  onChangeText={setPayerSearchQuery}
+                  placeholder={t.payerCard.searchPlaceholder}
+                />
+                
+                {sortedParticipantsForPayer.map((participant) => (
+                  <TouchableOpacity
+                    key={participant.id}
+                    style={[
+                      styles.participantOption,
+                      formData.payerId === participant.id && styles.participantOptionActive
+                    ]}
+                    onPress={() => handleInputChange('payerId', participant.id)}
+                  >
                     <MaterialCommunityIcons
-                      name={isOk ? 'check-circle-outline' : 'alert-outline'}
-                      size={16}
-                      color={isOk ? theme.colors.primary : theme.colors.error}
+                      name={formData.payerId === participant.id ? 'radiobox-marked' : 'radiobox-blank'}
+                      size={20}
+                      color={theme.colors.primary}
                     />
-                    <Text style={[styles.multiPayerSumText, { color: isOk ? theme.colors.primary : theme.colors.error, flex: 1 }]}>
-                      {isOk
-                        ? t.multiplePayersCard.sumOk
-                        : t.multiplePayersCard.sumMismatch
-                            .replace('{sum}', getMultiPayersSum().toFixed(2))
-                            .replace('{remaining}', remaining.toFixed(2))
-                      }
-                    </Text>
-                  </View>
-                );
-              })()}
+                    <Text style={styles.payerParticipantName}>{participant.name}</Text>
+                  </TouchableOpacity>
+                ))}
+              </>
+            ) : (
+              <>
+                {/* Indicador de suma */}
+                {multiPayers.some(mp => mp.isSelected) && (() => {
+                  const isOk = isMultiPayerSumValid();
+                  const remaining = Math.abs(getAmount() - getMultiPayersSum());
+                  return (
+                    <View style={[styles.multiPayerSumBanner, { backgroundColor: isOk ? theme.colors.primary + '18' : theme.colors.error + '18', flexDirection: 'row', alignItems: 'center', gap: 8 }]}>
+                      <MaterialCommunityIcons
+                        name={isOk ? 'check-circle-outline' : 'alert-outline'}
+                        size={16}
+                        color={isOk ? theme.colors.primary : theme.colors.error}
+                      />
+                      <Text style={[styles.multiPayerSumText, { color: isOk ? theme.colors.primary : theme.colors.error, flex: 1 }]}>
+                        {isOk
+                          ? t.multiplePayersCard.sumOk
+                          : t.multiplePayersCard.sumMismatch
+                              .replace('{sum}', formatMoney(getMultiPayersSum()))
+                              .replace('{remaining}', formatMoney(remaining))
+                        }
+                      </Text>
+                    </View>
+                  );
+                })()}
 
-              {/* Lista de participantes con checkbox + monto */}
-              {eventParticipants.map((participant) => {
-                const mp = multiPayers.find(x => x.participantId === participant.id);
-                if (!mp) return null;
-                return (
-                  <View key={participant.id} style={styles.multiPayerRow}>
+                {/* Lista de participantes con checkbox + monto */}
+                {eventParticipants.map((participant) => {
+                  const mp = multiPayers.find(x => x.participantId === participant.id);
+                  if (!mp) return null;
+                  return (
+                    <View key={participant.id} style={styles.multiPayerRow}>
+                      <TouchableOpacity
+                        style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
+                        onPress={() => handleMultiPayerToggle(participant.id)}
+                      >
+                        <MaterialCommunityIcons
+                          name={mp.isSelected ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                          size={22}
+                          color={mp.isSelected ? theme.colors.primary : theme.colors.onSurfaceVariant}
+                        />
+                        <Text style={{ marginLeft: 10, ...theme.typography.bodyMedium, color: mp.isSelected ? theme.colors.onSurface : theme.colors.onSurfaceVariant, fontWeight: mp.isSelected ? '600' : '400' }}>
+                          {participant.name}
+                        </Text>
+                      </TouchableOpacity>
+                      {mp.isSelected && (
+                        <View style={styles.multiPayerAmountBox}>
+                          <Text style={styles.multiPayerAmountPrefix}>$</Text>
+                          <TextInput
+                            {...amountProps(mp.amount, val => handleMultiPayerAmountChange(participant.id, val))}
+                            style={styles.multiPayerAmountInput}
+                            placeholder="0.00"
+                            placeholderTextColor={theme.colors.onSurfaceVariant}
+                          />
+                        </View>
+                      )}
+                    </View>
+                  );
+                })}
+              </>
+            )}
+
+            {errors.payerId && (
+              <Text style={styles.errorText}>{errors.payerId}</Text>
+            )}
+          </Card>
+          </View>
+
+          {/* División de Participantes Unificada */}
+          <View ref={ceSplitRef} collapsable={false}>
+          <Card style={[styles.card, styles.cardSplit]}>
+            <View style={styles.cardHeaderRow}>
+              <MaterialCommunityIcons name="account-group-outline" size={20} color="#FF9800" />
+              <Text style={styles.cardHeaderTitle}>{t.participantsCard.title}</Text>
+            </View>
+            <Text style={styles.cardSubtitle}>
+              {formData.splitType === 'equal'
+                ? t.participantsCard.subtitle
+                : formData.splitType === 'percentage'
+                ? t.participantsCard.subtitlePercentage
+                : t.participantsCard.subtitleFixed}
+            </Text>
+
+            {/* Selector de tipo de división (tabs) */}
+            <View style={styles.splitTypeSelector}>
+              <View style={styles.splitTypeChipsRow}>
+                {(['equal', 'percentage', 'fixed'] as const).map((type) => {
+                  const isActive = formData.splitType === type;
+                  const label = type === 'equal'
+                    ? t.participantsCard.splitTypeEqual
+                    : type === 'percentage'
+                    ? t.participantsCard.splitTypePercentage
+                    : t.participantsCard.splitTypeFixed;
+                  const icon = type === 'equal' ? 'equal' : type === 'percentage' ? 'percent' : 'cash';
+                  return (
                     <TouchableOpacity
-                      style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
-                      onPress={() => handleMultiPayerToggle(participant.id)}
+                      key={type}
+                      style={[styles.splitTypeChip, isActive && styles.splitTypeChipActive]}
+                      onPress={() => handleSplitTypeChange(type)}
                     >
                       <MaterialCommunityIcons
-                        name={mp.isSelected ? 'checkbox-marked' : 'checkbox-blank-outline'}
-                        size={22}
-                        color={mp.isSelected ? theme.colors.primary : theme.colors.onSurfaceVariant}
+                        name={icon}
+                        size={13}
+                        color={isActive ? theme.colors.primary : theme.colors.onSurfaceVariant}
                       />
-                      <Text style={{ marginLeft: 10, ...theme.typography.bodyMedium, color: mp.isSelected ? theme.colors.onSurface : theme.colors.onSurfaceVariant, fontWeight: mp.isSelected ? '600' : '400' }}>
+                      <Text style={[styles.splitTypeChipText, isActive && styles.splitTypeChipTextActive]}>
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+
+            {/* Banner de validación para modo porcentaje */}
+            {formData.splits.length > 0 && formData.splitType === 'percentage' && (() => {
+              const totalPct = formData.splits.reduce((sum, s) => sum + (s.percentage || 0), 0);
+              const isOk = Math.abs(totalPct - 100) <= 0.1;
+              return (
+                <View style={[styles.splitBanner, { backgroundColor: isOk ? theme.colors.primary + '18' : theme.colors.error + '18' }]}>
+                  <MaterialCommunityIcons
+                    name={isOk ? 'check-circle-outline' : 'alert-outline'}
+                    size={16}
+                    color={isOk ? theme.colors.primary : theme.colors.error}
+                  />
+                  <Text style={[styles.splitBannerText, { color: isOk ? theme.colors.primary : theme.colors.error }]}>
+                    {isOk
+                      ? t.participantsCard.splitSumOk
+                      : `${t.participantsCard.percentageSum.replace('{sum}', totalPct.toFixed(1))} — ${t.participantsCard.splitSumError}`}
+                  </Text>
+                </View>
+              );
+            })()}
+
+            {/* Banner de validación para modo monto fijo */}
+            {formData.splits.length > 0 && formData.splitType === 'fixed' && (() => {
+              const totalFixed = formData.splits.reduce((sum, s) => sum + (s.amount || 0), 0);
+              const expenseTotal = getAmount();
+              const isOk = Math.abs(totalFixed - expenseTotal) <= 0.02;
+              const remaining = expenseTotal - totalFixed;
+              return (
+                <View style={[styles.splitBanner, { backgroundColor: isOk ? theme.colors.primary + '18' : theme.colors.error + '18' }]}>
+                  <MaterialCommunityIcons
+                    name={isOk ? 'check-circle-outline' : 'alert-outline'}
+                    size={16}
+                    color={isOk ? theme.colors.primary : theme.colors.error}
+                  />
+                  <Text style={[styles.splitBannerText, { color: isOk ? theme.colors.primary : theme.colors.error }]}>
+                    {isOk
+                      ? t.participantsCard.splitSumOk
+                      : `${t.participantsCard.fixedSum.replace('{sum}', formatMoney(totalFixed))} — ${t.participantsCard.remainingAmount.replace('{remaining}', formatMoney(Math.abs(remaining)))}`}
+                  </Text>
+                </View>
+              );
+            })()}
+
+            {/* Lista Unificada de Participantes */}
+            <View style={styles.participantsList}>
+              {sortedParticipantsForSplit.map((participant) => {
+                const split = formData.splits.find(s => s.participantId === participant.id);
+                const isIncluded = !!split;
+                const amount = split?.amount || 0;
+                const percentage = split?.percentage || 0;
+                const isSecondary = !!(participant as any).parentParticipantId;
+                
+                return (
+                  <View key={participant.id} style={[
+                    styles.unifiedParticipantRow,
+                    !isIncluded && styles.unifiedParticipantRowExcluded,
+                    isSecondary && { paddingLeft: 28 }
+                  ]}>
+                    <TouchableOpacity
+                      style={styles.participantToggle}
+                      onPress={() => handleParticipantToggle(participant.id)}
+                    >
+                      <MaterialCommunityIcons
+                        name={isIncluded ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                        size={20}
+                        color={isIncluded ? (isSecondary ? theme.colors.secondary : theme.colors.primary) : theme.colors.onSurfaceVariant}
+                      />
+                      <Text style={[
+                        styles.participantName,
+                        isIncluded && styles.participantNameActive,
+                        !isIncluded && styles.participantNameExcluded,
+                        isSecondary && isIncluded && { color: theme.colors.secondary, fontSize: 13 },
+                        isSecondary && !isIncluded && { fontSize: 13 },
+                      ]}>
                         {participant.name}
                       </Text>
                     </TouchableOpacity>
-                    {mp.isSelected && (
-                      <View style={styles.multiPayerAmountBox}>
-                        <Text style={styles.multiPayerAmountPrefix}>$</Text>
-                        <TextInput
-                          value={mp.amount}
-                          onChangeText={(val) => handleMultiPayerAmountChange(participant.id, val)}
-                          keyboardType="numeric"
-                          style={styles.multiPayerAmountInput}
-                          placeholder="0.00"
-                          placeholderTextColor={theme.colors.onSurfaceVariant}
-                        />
+
+                    {/* Modo partes iguales: mostrar monto calculado */}
+                    {isIncluded && formData.splitType === 'equal' && (
+                      <View style={styles.participantAmount}>
+                        <Text style={[styles.amountText, isSecondary && { color: theme.colors.secondary }]}>
+                          ${formatMoney(amount)}
+                        </Text>
                       </View>
+                    )}
+
+                    {/* Modo porcentaje: input de % + monto calculado */}
+                    {isIncluded && formData.splitType === 'percentage' && (
+                      <View style={styles.splitInputRow}>
+                        <View style={styles.splitInputBox}>
+                          <TextInput
+                            {...amountProps(splitPercentageInputs[participant.id] ?? percentage.toFixed(2), val => handleSplitPercentageInput(participant.id, val))}
+                            style={styles.splitInputText}
+                            placeholder="0.00"
+                            placeholderTextColor={theme.colors.onSurfaceVariant}
+                          />
+                          <Text style={styles.splitInputSuffix}>%</Text>
+                        </View>
+                        <Text style={styles.splitCalcAmount}>= ${formatMoney(amount)}</Text>
+                      </View>
+                    )}
+
+                    {/* Modo monto fijo: input de monto directo */}
+                    {isIncluded && formData.splitType === 'fixed' && (
+                      <View style={styles.splitInputRow}>
+                        <Text style={styles.splitInputPrefix}>$</Text>
+                        <View style={styles.splitInputBox}>
+                          <TextInput
+                            {...amountProps(splitAmountInputs[participant.id] ?? amount.toFixed(2), val => handleSplitAmountInput(participant.id, val))}
+                            style={styles.splitInputText}
+                            placeholder="0.00"
+                            placeholderTextColor={theme.colors.onSurfaceVariant}
+                          />
+                        </View>
+                      </View>
+                    )}
+
+                    {!isIncluded && (
+                      <Text style={styles.excludedLabel}>{t.participantsCard.excludedLabel}</Text>
                     )}
                   </View>
                 );
               })}
-            </>
-          )}
-
-          {errors.payerId && (
-            <Text style={styles.errorText}>{errors.payerId}</Text>
-          )}
-        </Card>
-        </View>
-
-        {/* División de Participantes Unificada */}
-        <View ref={ceSplitRef} collapsable={false}>
-        <Card style={[styles.card, styles.cardSplit]}>
-          <View style={styles.cardHeaderRow}>
-            <MaterialCommunityIcons name="account-group-outline" size={20} color="#FF9800" />
-            <Text style={styles.cardHeaderTitle}>{t.participantsCard.title}</Text>
-          </View>
-          <Text style={styles.cardSubtitle}>
-            {formData.splitType === 'equal'
-              ? t.participantsCard.subtitle
-              : formData.splitType === 'percentage'
-              ? t.participantsCard.subtitlePercentage
-              : t.participantsCard.subtitleFixed}
-          </Text>
-
-          {/* Selector de tipo de división (tabs) */}
-          <View style={styles.splitTypeSelector}>
-            <View style={styles.splitTypeChipsRow}>
-              {(['equal', 'percentage', 'fixed'] as const).map((type) => {
-                const isActive = formData.splitType === type;
-                const label = type === 'equal'
-                  ? t.participantsCard.splitTypeEqual
-                  : type === 'percentage'
-                  ? t.participantsCard.splitTypePercentage
-                  : t.participantsCard.splitTypeFixed;
-                const icon = type === 'equal' ? 'equal' : type === 'percentage' ? 'percent' : 'cash';
-                return (
-                  <TouchableOpacity
-                    key={type}
-                    style={[styles.splitTypeChip, isActive && styles.splitTypeChipActive]}
-                    onPress={() => handleSplitTypeChange(type)}
-                  >
-                    <MaterialCommunityIcons
-                      name={icon}
-                      size={13}
-                      color={isActive ? theme.colors.primary : theme.colors.onSurfaceVariant}
-                    />
-                    <Text style={[styles.splitTypeChipText, isActive && styles.splitTypeChipTextActive]}>
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
             </View>
+
+            {formData.splits.length === 0 && (
+              <Text style={styles.warningText}>
+                {t.participantsCard.warningText}
+              </Text>
+            )}
+
+            {errors.splits && (
+              <Text style={styles.errorText}>{errors.splits}</Text>
+            )}
+            
+            {/* Resumen de totales */}
+            {formData.splits.length > 0 && (
+              <View style={styles.totalSummary}>
+                <Text style={styles.totalSummaryText}>
+                  {t.summary.total}: ${formatMoney(formData.splits.reduce((sum, split) => sum + split.amount, 0))}
+                  {formData.splits.length > 1 && ` • ${formData.splits.length} ${formData.splits.length === 1 ? t.summary.participant : t.summary.participants}`}
+                </Text>
+              </View>
+            )}
+
+          </Card>
           </View>
 
-          {/* Banner de validación para modo porcentaje */}
-          {formData.splits.length > 0 && formData.splitType === 'percentage' && (() => {
-            const totalPct = formData.splits.reduce((sum, s) => sum + (s.percentage || 0), 0);
-            const isOk = Math.abs(totalPct - 100) <= 0.1;
-            return (
-              <View style={[styles.splitBanner, { backgroundColor: isOk ? theme.colors.primary + '18' : theme.colors.error + '18' }]}>
-                <MaterialCommunityIcons
-                  name={isOk ? 'check-circle-outline' : 'alert-outline'}
-                  size={16}
-                  color={isOk ? theme.colors.primary : theme.colors.error}
+          {/* Comprobante / Imagen */}
+          <View ref={ceReceiptRef} collapsable={false}>
+          <Card style={[styles.card, styles.cardReceipt]}>
+            <View style={styles.cardHeaderRow}>
+              <MaterialCommunityIcons name="receipt-outline" size={20} color="#FF9800" />
+              <Text style={styles.cardHeaderTitle}>{t.receiptCard.title}</Text>
+            </View>
+            
+            {receiptImage ? (
+              <View>
+                <ReceiptImage
+                  uri={receiptImage}
+                  style={{ width: '100%', height: 200, borderRadius: 8, marginBottom: 12 }}
+                  resizeMode="cover"
                 />
-                <Text style={[styles.splitBannerText, { color: isOk ? theme.colors.primary : theme.colors.error }]}>
-                  {isOk
-                    ? t.participantsCard.splitSumOk
-                    : `${t.participantsCard.percentageSum.replace('{sum}', totalPct.toFixed(1))} — ${t.participantsCard.splitSumError}`}
-                </Text>
-              </View>
-            );
-          })()}
-
-          {/* Banner de validación para modo monto fijo */}
-          {formData.splits.length > 0 && formData.splitType === 'fixed' && (() => {
-            const totalFixed = formData.splits.reduce((sum, s) => sum + (s.amount || 0), 0);
-            const expenseTotal = getAmount();
-            const isOk = Math.abs(totalFixed - expenseTotal) <= 0.02;
-            const remaining = expenseTotal - totalFixed;
-            return (
-              <View style={[styles.splitBanner, { backgroundColor: isOk ? theme.colors.primary + '18' : theme.colors.error + '18' }]}>
-                <MaterialCommunityIcons
-                  name={isOk ? 'check-circle-outline' : 'alert-outline'}
-                  size={16}
-                  color={isOk ? theme.colors.primary : theme.colors.error}
-                />
-                <Text style={[styles.splitBannerText, { color: isOk ? theme.colors.primary : theme.colors.error }]}>
-                  {isOk
-                    ? t.participantsCard.splitSumOk
-                    : `${t.participantsCard.fixedSum.replace('{sum}', totalFixed.toFixed(2))} — ${t.participantsCard.remainingAmount.replace('{remaining}', Math.abs(remaining).toFixed(2))}`}
-                </Text>
-              </View>
-            );
-          })()}
-
-          {/* Lista Unificada de Participantes */}
-          <View style={styles.participantsList}>
-            {sortedParticipantsForSplit.map((participant) => {
-              const split = formData.splits.find(s => s.participantId === participant.id);
-              const isIncluded = !!split;
-              const amount = split?.amount || 0;
-              const percentage = split?.percentage || 0;
-              const isSecondary = !!(participant as any).parentParticipantId;
-              
-              return (
-                <View key={participant.id} style={[
-                  styles.unifiedParticipantRow,
-                  !isIncluded && styles.unifiedParticipantRowExcluded,
-                  isSecondary && { paddingLeft: 28 }
-                ]}>
+                <View style={styles.receiptActionRow}>
                   <TouchableOpacity
-                    style={styles.participantToggle}
-                    onPress={() => handleParticipantToggle(participant.id)}
+                    style={styles.receiptActionBtn}
+                    onPress={selectImageSource}
                   >
-                    <MaterialCommunityIcons
-                      name={isIncluded ? 'checkbox-marked' : 'checkbox-blank-outline'}
-                      size={20}
-                      color={isIncluded ? (isSecondary ? theme.colors.secondary : theme.colors.primary) : theme.colors.onSurfaceVariant}
-                    />
-                    <Text style={[
-                      styles.participantName,
-                      isIncluded && styles.participantNameActive,
-                      !isIncluded && styles.participantNameExcluded,
-                      isSecondary && isIncluded && { color: theme.colors.secondary, fontSize: 13 },
-                      isSecondary && !isIncluded && { fontSize: 13 },
-                    ]}>
-                      {participant.name}
+                    <MaterialCommunityIcons name="image-edit" size={20} color={theme.colors.primary} />
+                    <Text style={[styles.receiptBtnText, { color: theme.colors.primary }]}>
+                      {t.receiptCard.changeButton}
                     </Text>
                   </TouchableOpacity>
-
-                  {/* Modo partes iguales: mostrar monto calculado */}
-                  {isIncluded && formData.splitType === 'equal' && (
-                    <View style={styles.participantAmount}>
-                      <Text style={[styles.amountText, isSecondary && { color: theme.colors.secondary }]}>
-                        ${amount.toFixed(2)}
-                      </Text>
-                    </View>
-                  )}
-
-                  {/* Modo porcentaje: input de % + monto calculado */}
-                  {isIncluded && formData.splitType === 'percentage' && (
-                    <View style={styles.splitInputRow}>
-                      <View style={styles.splitInputBox}>
-                        <TextInput
-                          value={splitPercentageInputs[participant.id] ?? percentage.toFixed(2)}
-                          onChangeText={(val) => handleSplitPercentageInput(participant.id, val)}
-                          keyboardType="numeric"
-                          style={styles.splitInputText}
-                          placeholder="0.00"
-                          placeholderTextColor={theme.colors.onSurfaceVariant}
-                        />
-                        <Text style={styles.splitInputSuffix}>%</Text>
-                      </View>
-                      <Text style={styles.splitCalcAmount}>= ${amount.toFixed(2)}</Text>
-                    </View>
-                  )}
-
-                  {/* Modo monto fijo: input de monto directo */}
-                  {isIncluded && formData.splitType === 'fixed' && (
-                    <View style={styles.splitInputRow}>
-                      <Text style={styles.splitInputPrefix}>$</Text>
-                      <View style={styles.splitInputBox}>
-                        <TextInput
-                          value={splitAmountInputs[participant.id] ?? amount.toFixed(2)}
-                          onChangeText={(val) => handleSplitAmountInput(participant.id, val)}
-                          keyboardType="numeric"
-                          style={styles.splitInputText}
-                          placeholder="0.00"
-                          placeholderTextColor={theme.colors.onSurfaceVariant}
-                        />
-                      </View>
-                    </View>
-                  )}
-
-                  {!isIncluded && (
-                    <Text style={styles.excludedLabel}>{t.participantsCard.excludedLabel}</Text>
-                  )}
+                  <TouchableOpacity
+                    style={styles.receiptActionBtn}
+                    onPress={removeImage}
+                  >
+                    <MaterialCommunityIcons name="delete" size={20} color={theme.colors.error} />
+                    <Text style={[styles.receiptBtnText, { color: theme.colors.error }]}>
+                      {t.receiptCard.deleteButton}
+                    </Text>
+                  </TouchableOpacity>
                 </View>
-              );
-            })}
-          </View>
-
-          {formData.splits.length === 0 && (
-            <Text style={styles.warningText}>
-              {t.participantsCard.warningText}
-            </Text>
-          )}
-
-          {errors.splits && (
-            <Text style={styles.errorText}>{errors.splits}</Text>
-          )}
-          
-          {/* Resumen de totales */}
-          {formData.splits.length > 0 && (
-            <View style={styles.totalSummary}>
-              <Text style={styles.totalSummaryText}>
-                {t.summary.total}: ${formData.splits.reduce((sum, split) => sum + split.amount, 0).toFixed(2)}
-                {formData.splits.length > 1 && ` • ${formData.splits.length} ${formData.splits.length === 1 ? t.summary.participant : t.summary.participants}`}
-              </Text>
-            </View>
-          )}
-
-        </Card>
-        </View>
-
-        {/* Comprobante / Imagen */}
-        <View ref={ceReceiptRef} collapsable={false}>
-        <Card style={[styles.card, styles.cardReceipt]}>
-          <View style={styles.cardHeaderRow}>
-            <MaterialCommunityIcons name="receipt-outline" size={20} color="#FF9800" />
-            <Text style={styles.cardHeaderTitle}>{t.receiptCard.title}</Text>
-          </View>
-          
-          {receiptImage ? (
-            <View>
-              <ReceiptImage
-                uri={receiptImage}
-                style={{ width: '100%', height: 200, borderRadius: 8, marginBottom: 12 }}
-                resizeMode="cover"
-              />
-              <View style={styles.receiptActionRow}>
-                <TouchableOpacity
-                  style={styles.receiptActionBtn}
-                  onPress={selectImageSource}
-                >
-                  <MaterialCommunityIcons name="image-edit" size={20} color={theme.colors.primary} />
-                  <Text style={[styles.receiptBtnText, { color: theme.colors.primary }]}>
-                    {t.receiptCard.changeButton}
-                  </Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.receiptActionBtn}
-                  onPress={removeImage}
-                >
-                  <MaterialCommunityIcons name="delete" size={20} color={theme.colors.error} />
-                  <Text style={[styles.receiptBtnText, { color: theme.colors.error }]}>
-                    {t.receiptCard.deleteButton}
-                  </Text>
-                </TouchableOpacity>
               </View>
-            </View>
-          ) : (
+            ) : (
+              <TouchableOpacity
+                style={styles.receiptAttachBtn}
+                onPress={selectImageSource}
+              >
+                <MaterialCommunityIcons name="camera-plus" size={24} color={theme.colors.onSurfaceVariant} />
+                <Text style={[styles.receiptBtnText, { color: theme.colors.onSurfaceVariant }]}>
+                  {t.receiptCard.attachButton}
+                </Text>
+              </TouchableOpacity>
+            )}
+          </Card>
+          </View>
+
+          {/* Categorización */}
+          <View ref={ceCategoryRef} collapsable={false}>
+          <Card style={[styles.card, styles.cardCategory]}>
             <TouchableOpacity
-              style={styles.receiptAttachBtn}
-              onPress={selectImageSource}
+              style={[styles.cardHeaderRow, !isCategoryExpanded && { marginBottom: 0 }]}
+              onPress={() => setIsCategoryExpanded(v => !v)}
+              activeOpacity={0.7}
             >
-              <MaterialCommunityIcons name="camera-plus" size={24} color={theme.colors.onSurfaceVariant} />
-              <Text style={[styles.receiptBtnText, { color: theme.colors.onSurfaceVariant }]}>
-                {t.receiptCard.attachButton}
-              </Text>
+              <MaterialCommunityIcons name="tag-outline" size={20} color="#FF9800" />
+              <Text style={styles.cardHeaderTitle}>{t.categoryCard.title}</Text>
+              {formData.category ? (
+                <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginRight: 4 }}>
+                  {t.categories[formData.category]}
+                </Text>
+              ) : null}
+              <MaterialCommunityIcons
+                name={isCategoryExpanded ? 'chevron-up' : 'chevron-down'}
+                size={20}
+                color={theme.colors.onSurfaceVariant}
+              />
             </TouchableOpacity>
-          )}
-        </Card>
-        </View>
 
-        {/* Categorización */}
-        <View ref={ceCategoryRef} collapsable={false}>
-        <Card style={[styles.card, styles.cardCategory]}>
-          <TouchableOpacity
-            style={[styles.cardHeaderRow, !isCategoryExpanded && { marginBottom: 0 }]}
-            onPress={() => setIsCategoryExpanded(v => !v)}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="tag-outline" size={20} color="#FF9800" />
-            <Text style={styles.cardHeaderTitle}>{t.categoryCard.title}</Text>
-            {formData.category ? (
-              <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginRight: 4 }}>
-                {t.categories[formData.category]}
-              </Text>
-            ) : null}
-            <MaterialCommunityIcons
-              name={isCategoryExpanded ? 'chevron-up' : 'chevron-down'}
-              size={20}
-              color={theme.colors.onSurfaceVariant}
-            />
-          </TouchableOpacity>
+            {isCategoryExpanded && (
+              <>
+                <Text style={styles.sectionLabel}>{t.categoryCard.sectionLabel}</Text>
+                <View style={styles.categoryGrid}>
+                  {CATEGORY_CONFIGS.map((cat) => (
+                    <TouchableOpacity
+                      key={cat.key}
+                      style={[
+                        styles.categoryButton,
+                        formData.category === cat.key && styles.categoryButtonActive
+                      ]}
+                      onPress={() => handleInputChange('category', cat.key)}
+                    >
+                      <MaterialCommunityIcons
+                        name={cat.icon as any}
+                        size={20}
+                        color={formData.category === cat.key ? theme.colors.onPrimaryContainer : getCategoryColor(cat.key)}
+                      />
+                      <Text style={[
+                        styles.categoryButtonText,
+                        formData.category === cat.key && styles.categoryButtonTextActive
+                      ]}>
+                        {t.categories[cat.key]}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </>
+            )}
+          </Card>
+          </View>
 
-          {isCategoryExpanded && (
-            <>
-              <Text style={styles.sectionLabel}>{t.categoryCard.sectionLabel}</Text>
-              <View style={styles.categoryGrid}>
-                {CATEGORY_CONFIGS.map((cat) => (
-                  <TouchableOpacity
-                    key={cat.key}
-                    style={[
-                      styles.categoryButton,
-                      formData.category === cat.key && styles.categoryButtonActive
-                    ]}
-                    onPress={() => handleInputChange('category', cat.key)}
-                  >
-                    <MaterialCommunityIcons
-                      name={cat.icon as any}
-                      size={20}
-                      color={formData.category === cat.key ? theme.colors.onPrimaryContainer : getCategoryColor(cat.key)}
-                    />
-                    <Text style={[
-                      styles.categoryButtonText,
-                      formData.category === cat.key && styles.categoryButtonTextActive
-                    ]}>
-                      {t.categories[cat.key]}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </>
-          )}
-        </Card>
-        </View>
-
-        {/* Espacio para los botones footer */}
-        <View style={styles.footerSpace} />
-      </ScrollView>
+          {/* Espacio para los botones footer */}
+          <View style={styles.footerSpace} />
+        </ScrollView>
+      )}
 
       {/* DateTimePicker */}
       {showDatePicker && (
@@ -1799,21 +1856,23 @@ const CreateExpenseScreen: React.FC = () => {
       )}
 
       {/* Botones Footer Sticky */}
-      <View style={styles.footer}>
-        <Button
-          title={t.buttons.cancel}
-          variant="outlined"
-          onPress={handleBack}
-          style={styles.cancelButton}
-        />
-        <Button
-          title={isEditing ? t.buttons.update : t.buttons.create}
-          variant="filled"
-          onPress={handleCreateExpense}
-          disabled={!isFormValid()}
-          style={styles.createButton}
-        />
-      </View>
+      {!isModern && (
+        <View style={styles.footer}>
+          <Button
+            title={t.buttons.cancel}
+            variant="outlined"
+            onPress={handleBack}
+            style={styles.cancelButton}
+          />
+          <Button
+            title={isEditing ? t.buttons.update : t.buttons.create}
+            variant="filled"
+            onPress={handleCreateExpense}
+            disabled={!isFormValid()}
+            style={styles.createButton}
+          />
+        </View>
+      )}
       
       {/* Modal Calculadora */}
       <Modal
@@ -1907,7 +1966,7 @@ const CreateExpenseScreen: React.FC = () => {
 
       {/* Tour guiado */}
       <TutorialOverlay
-        visible={ceTourVisible}
+        visible={ceTourVisible && !isModern}
         steps={[
           { ref: ceInfoRef,     titleKey: 'tour.createExpense.info.title',     descKey: 'tour.createExpense.info.desc',     popupPosition: 'below' },
           { ref: cePayerRef,    titleKey: 'tour.createExpense.payer.title',    descKey: 'tour.createExpense.payer.desc',    popupPosition: 'below',  onBeforeShow: () => scrollToCard(cePayerRef),    delay: 500 },

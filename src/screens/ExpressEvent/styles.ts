@@ -1,4 +1,4 @@
-import { ViewStyle, TextStyle } from 'react-native';
+import { ViewStyle, TextStyle, ImageStyle } from 'react-native';
 import { Theme } from '../../constants/theme';
 
 export const createStyles = (theme: Theme) => ({
@@ -45,6 +45,26 @@ export const createStyles = (theme: Theme) => ({
     justifyContent: 'center',
     marginBottom: 2,
   } as ViewStyle,
+
+  botImage: {
+    width: 56,
+    height: 56,
+    resizeMode: 'contain',
+  } as ImageStyle,
+
+  // ── Listas del modo avanzado ──────────────────────────────
+  listRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, paddingHorizontal: 4, gap: 8 } as ViewStyle,
+  listCheck: { flexDirection: 'row', alignItems: 'center', flex: 1, gap: 8 } as ViewStyle,
+  listName: { flex: 1, fontSize: 14, fontWeight: '500', color: theme.colors.onSurface } as TextStyle,
+  amountBox: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: theme.colors.outline, borderRadius: 8, paddingHorizontal: 8, minWidth: 100 } as ViewStyle,
+  amountInput: { flex: 1, fontSize: 15, color: theme.colors.onSurface, textAlign: 'right', paddingVertical: 6 } as TextStyle,
+  listStatus: { flex: 1, fontSize: 13, fontWeight: '600' } as TextStyle,
+
+  // Redirección al terminar de crear
+  redirectRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, paddingVertical: 8 } as ViewStyle,
+
+  // Botones del menú inicial: en el diseño nuevo van con el ícono arriba
+  menuChip: {} as ViewStyle,
 
   bubbleBot: {
     maxWidth: '78%',
