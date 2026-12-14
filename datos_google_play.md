@@ -211,7 +211,7 @@ Respuestas para el cuestionario de Google Play:
 
 - **Usar Prueba Interna primero:** Subir el AAB a "Prueba interna" en Play Console y enviárselo a amigos para validar que todo funcione antes del lanzamiento público.
 - **Derechos de autor:** La app usa solo íconos y recursos propios. No usa imágenes de terceros ni marcas registradas externas.
-- **Versión a subir:** ver `app.json` (`expo.version` / `android.versionCode`). Hoy: 2.0.3 (versionCode 35), lista para generar el AAB. Generar con `build-aab.ps1`.
+- **Versión a subir:** ver `app.json` (`expo.version` / `android.versionCode`). Hoy: 2.0.4 (versionCode 36), lista para generar el AAB. Generar con `build-aab.ps1`.
 - **Keystore:** Guardar backup del archivo `android/app/splitsmart-release-key.keystore` en un lugar seguro (nube/email). Sin él no se pueden publicar actualizaciones.
 
 ---
@@ -296,4 +296,23 @@ Version 2.0.3: splash screen without the blue background (adapts to light or dar
 **Português (pt-BR):**
 ```
 Versão 2.0.3: tela de abertura sem fundo azul (adapta-se ao modo claro ou escuro) e um violeta mais vivo e com melhor contraste em todo o app.
+```
+
+---
+
+## Novedades de la versión 2.0.4 (máx. 250 caracteres por idioma)
+
+**Español (es-419):**
+```
+Versión 2.0.4: corregimos participantes que desaparecían al sincronizar, actualizamos el tour, la privacidad y los términos, y completamos las traducciones.
+```
+
+**English (en-US):**
+```
+Version 2.0.4: fixed participants disappearing on sync, updated the guided tour, privacy policy and terms, and completed the translations.
+```
+
+**Português (pt-BR):**
+```
+Versão 2.0.4: corrigimos participantes que sumiam ao sincronizar, atualizamos o tour, a privacidade e os termos, e completamos as traduções.
 ```

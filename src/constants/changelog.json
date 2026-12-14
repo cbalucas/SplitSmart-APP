@@ -1,5 +1,30 @@
 [
   {
+    "version": "2.0.4",
+    "date": "14 de diciembre de 2026",
+    "sections": [
+      {
+        "title": "🔧 Correcciones",
+        "items": [
+          "Participantes que desaparecían: los participantes agregados a un evento ya no se borran al sincronizar antes de haberse subido, ni cuando falla la subida.",
+          "Participantes quitados que reaparecían: agregar o quitar participantes ahora se sincroniza enseguida.",
+          "Montos repartidos: al agregar o quitar participantes, los gastos recalculados ahora se suben a la nube.",
+          "Descargas con error: si falla una consulta a la nube, la sincronización se cancela sin borrar datos del dispositivo."
+        ]
+      },
+      {
+        "title": "✨ Mejoras",
+        "items": [
+          "Tour guiado: textos actualizados con las funciones actuales y nuevo paso de Preferencias en el perfil.",
+          "Acerca de: características y especificaciones al día, ahora también en portugués.",
+          "Privacidad y términos: ahora explican qué datos quedan en el dispositivo y cuáles se sincronizan al usar Google.",
+          "Idiomas: se completaron los textos que aparecían en español en inglés y portugués.",
+          "Próximamente: se quitó \"Compartir Evento\", que ya está disponible."
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.0.3",
     "date": "3 de diciembre de 2026",
     "sections": [

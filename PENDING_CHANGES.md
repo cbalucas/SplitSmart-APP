@@ -6,9 +6,9 @@
 
 ---
 
-## 🗂️ Versión en desarrollo: v2.0.4
+## 🗂️ Versión en desarrollo: v2.0.5
 
-> Cambios realizados después del build de v2.0.3
+> Cambios realizados después del build de v2.0.4
 
 ### 🚀 Nuevas Funcionalidades
 
