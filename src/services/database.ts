@@ -2,6 +2,7 @@ import type { ImportProgressFn, ImportStepId } from './importProgress';
 import * as SQLite from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Event, Participant, Expense, EventParticipant, Split, Payment, Activity, ActivityTemplate } from '../types';
+import { asLocalOwner } from '../utils/ownership';
 import { IDatabaseService } from './IDatabaseService';
 import { generateId, deterministicId } from '../utils/uuid';
 import { hashPassword, isHashed, checkStoredPassword } from '../utils/passwordHash';
@@ -1959,7 +1960,10 @@ class DatabaseService implements IDatabaseService {
         ]
       );
     } catch (error) {
-      console.error('❌ Error creating participant:', error);
+      // Sumar a un evento a alguien que ya existe pasa por acá y quien llama lo ignora: no es un error
+      if (!(error as Error).message?.includes('UNIQUE constraint failed: participants.id')) {
+        console.error('❌ Error creating participant:', error);
+      }
       throw error;
     }
   }
@@ -2068,24 +2072,34 @@ class DatabaseService implements IDatabaseService {
     }
   }
 
+  /** Id de Supabase enlazado a una cuenta local, si tiene */
+  private async _cloudIdOf(userId: string): Promise<string | null> {
+    const row = await this.db!.getFirstAsync<{ supabase_user_id: string | null }>(
+      'SELECT supabase_user_id FROM users WHERE id = ?',
+      [userId]
+    );
+    return row?.supabase_user_id || null;
+  }
+
   // Get friends visible to a specific user: own friends + public friends of others
   async getFriendsByUser(userId: string): Promise<Participant[]> {
     if (!this.db) throw new Error('Database not initialized');
 
     try {
+      const cloudId = (await this._cloudIdOf(userId)) || userId;
       const result = await this.db.getAllAsync(
         `SELECT * FROM participants
          WHERE is_active = 1 AND participant_type = 'friend'
-           AND (created_by_user_id = ? OR is_public = 1 OR created_by_user_id IS NULL)
+           AND (created_by_user_id IN (?, ?) OR is_public = 1 OR created_by_user_id IS NULL)
          ORDER BY
-           CASE WHEN created_by_user_id = ? THEN 0
+           CASE WHEN created_by_user_id IN (?, ?) THEN 0
                 WHEN created_by_user_id IS NULL THEN 1
                 ELSE 2 END,
            times_used DESC,
            name ASC`,
-        [userId, userId]
+        [userId, cloudId, userId, cloudId]
       );
-      return result.map((row: any) => this._mapParticipantRow(row));
+      return result.map((row: any) => asLocalOwner(this._mapParticipantRow(row), userId, cloudId));
     } catch (error) {
       console.error('❌ Error getting friends by user:', error);
       throw error;
@@ -2097,11 +2111,12 @@ class DatabaseService implements IDatabaseService {
     if (!this.db) throw new Error('Database not initialized');
 
     try {
+      const cloudId = (await this._cloudIdOf(userId)) || userId;
       const row = await this.db.getFirstAsync(
-        `SELECT * FROM participants WHERE user_id = ? AND participant_type = 'friend' AND is_active = 1 LIMIT 1`,
-        [userId]
+        `SELECT * FROM participants WHERE user_id IN (?, ?) AND participant_type = 'friend' AND is_active = 1 LIMIT 1`,
+        [userId, cloudId]
       ) as any;
-      return row ? this._mapParticipantRow(row) : null;
+      return row ? asLocalOwner(this._mapParticipantRow(row), userId, cloudId) : null;
     } catch (error) {
       console.error('❌ Error getting participant by userId:', error);
       return null;

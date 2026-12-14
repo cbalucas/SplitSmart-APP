@@ -13,6 +13,9 @@ import {
   Linking
 } from 'react-native';
 import TutorialOverlay from '../../components/TutorialOverlay';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useDesign } from '../../design/designFlag';
+import { ModernEventFormView } from './modern/ModernEventFormView';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
@@ -43,6 +46,7 @@ const CreateEventScreen: React.FC = () => {
   const { addEvent, updateEvent, events, getUserProfile, addParticipantToEvent, getParticipantByUserId, getUserPreference } = useData();
   const insets = useSafeAreaInsets();
   const styles = createStyles(theme, insets);
+  const isModern = useDesign('create');
   
   // Get translations
   const t = createEventLanguage[language] || createEventLanguage.es;
@@ -91,6 +95,18 @@ const CreateEventScreen: React.FC = () => {
       );
     }
   };
+
+  useEffect(() => {
+    if (!isModern) return;
+    AsyncStorage.getItem('splitsmart_createevent_tour_modern_seen')
+      .then(seen => {
+        if (seen) return;
+        setCevTourStep(0);
+        setCevTourVisible(true);
+        return AsyncStorage.setItem('splitsmart_createevent_tour_modern_seen', 'true');
+      })
+      .catch(() => {});
+  }, [isModern]);
 
   // Cargar datos del evento si estamos editando - cada vez que la pantalla se enfoca
   // Cargar moneda preferida del usuario para eventos nuevos
@@ -198,23 +214,12 @@ const CreateEventScreen: React.FC = () => {
     setLoading(false);
   };
 
+  const backRef = useRef<() => void>(() => {});
+
   // Manejar botÃ³n back de Android
   useEffect(() => {
     const backAction = () => {
-      // Acceder a formData directamente en el momento del evento
-      const hasChanges = formData.name.trim().length > 0 || 
-                        formData.description.trim().length > 0 || 
-                        formData.location.trim().length > 0 ||
-                        formData.startDate !== null;
-
-      if (hasChanges) {
-        showAlert({ type: 'destructive', title: t.actions.discardChanges, message: t.actions.discardMessage, buttons: [
-          { text: t.actions.cancel, style: 'cancel' },
-          { text: t.actions.exit, style: 'destructive', onPress: () => (navigation as any).goBack() }
-        ] });
-      } else {
-        (navigation as any).goBack();
-      }
+      backRef.current();
       return true; // Prevent default behavior
     };
 
@@ -279,6 +284,8 @@ const CreateEventScreen: React.FC = () => {
       (navigation as any).goBack();
     }
   };
+
+  backRef.current = handleBack;
 
   const handleCreateEvent = async () => {
     setSubmittedOnce(true);
@@ -460,270 +467,312 @@ const CreateEventScreen: React.FC = () => {
         showLogout={true}
         useDynamicColors={true}
         titleAlignment="left"
-        showBackButton={Platform.OS === 'web'}
-        onLeftPress={Platform.OS === 'web' ? () => navigation.goBack() : undefined}
+        showBackButton={!isModern && Platform.OS === 'web'}
+        onLeftPress={!isModern && Platform.OS === 'web' ? () => navigation.goBack() : undefined}
         onHelpPress={() => { cevScrollRef.current?.scrollTo({ y: 0, animated: false }); setCevTourStep(0); setCevTourVisible(true); }}
       />
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <SafeAreaView style={styles.safeContent} edges={['bottom', 'left', 'right']}>
-        <ScrollView 
-          ref={cevScrollRef}
-          style={styles.scrollView} 
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.scrollViewContent}
-          keyboardShouldPersistTaps="handled"
-        >
-        {/* Card 1 — Información del Evento */}
-        <View ref={cevBasicRef} collapsable={false}>
-        <Card style={styles.cardInfo}>
-          <View style={styles.cardHeaderRow}>
-            <MaterialCommunityIcons name="calendar-edit" size={20} color="#2196F3" />
-            <Text style={styles.cardHeaderTitle}>{t.form.basicInformation}</Text>
+        {isModern ? (
+          <ModernEventFormView
+            labels={t}
+            form={formData}
+            errors={errors}
+            isEditing={isEditing}
+            onChange={handleInputChange}
+            onPickDate={handleDatePress}
+            onOpenMaps={handleOpenMaps}
+            addSelf={addSelfAsParticipant}
+            onToggleSelf={() => setAddSelfAsParticipant(prev => !prev)}
+            canSubmit={isFormValid()}
+            onSubmit={handleCreateEvent}
+            onCancel={handleBack}
+            tour={{
+              visible: cevTourVisible,
+              step: cevTourStep,
+              onNext: () => setCevTourStep(p => p + 1),
+              onPrev: () => setCevTourStep(p => p - 1),
+              onClose: () => { setCevTourVisible(false); setCevTourStep(0); },
+            }}
+          />
+        ) : (
+          <>
+          <ScrollView 
+            ref={cevScrollRef}
+            style={styles.scrollView} 
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.scrollViewContent}
+            keyboardShouldPersistTaps="handled"
+          >
+          {/* Card 1 — Información del Evento */}
+          <View ref={cevBasicRef} collapsable={false}>
+          <Card style={styles.cardInfo}>
+            <View style={styles.cardHeaderRow}>
+              <MaterialCommunityIcons name="calendar-edit" size={20} color="#2196F3" />
+              <Text style={styles.cardHeaderTitle}>{t.form.basicInformation}</Text>
+            </View>
+
+            <Input
+              label={t.form.eventName}
+              placeholder={t.form.eventNamePlaceholder}
+              value={formData.name}
+              onChangeText={(text) => handleInputChange('name', text)}
+              icon="pencil"
+              maxLength={50}
+              required={true}
+              error={errors.name}
+              containerStyle={styles.input}
+            />
+
+            <TouchableOpacity
+              style={styles.dateInput}
+              onPress={handleDatePress}
+            >
+              <View style={styles.inputWrapper}>
+                <MaterialCommunityIcons
+                  name="calendar-outline"
+                  size={20}
+                  color={theme.colors.onSurfaceVariant}
+                  style={styles.inputIcon}
+                />
+                <View style={styles.inputContent}>
+                  <Text style={[styles.inputLabel, submittedOnce && !formData.startDate && styles.inputLabelError]}>
+                    {t.form.startDate}<Text style={styles.requiredStar}> *</Text>
+                  </Text>
+                  <Text style={[
+                    styles.inputValue,
+                    !formData.startDate && styles.placeholder
+                  ]}>
+                    {formData.startDate ? formatDate(formData.startDate) : t.form.selectDate}
+                  </Text>
+                </View>
+              </View>
+              {errors.startDate && (
+                <Text style={styles.errorText}>{errors.startDate}</Text>
+              )}
+            </TouchableOpacity>
+
+            <Input
+              label={t.form.location}
+              placeholder={t.form.locationPlaceholder}
+              value={formData.location}
+              onChangeText={(text) => handleInputChange('location', text)}
+              icon="map-marker-outline"
+              rightIcon={formData.location.trim() ? 'map-search-outline' : undefined}
+              onRightIconPress={() => handleOpenMaps(formData.location)}
+              containerStyle={styles.input}
+            />
+
+            <Input
+              label={t.form.description}
+              placeholder={t.form.descriptionPlaceholder}
+              value={formData.description}
+              onChangeText={(text) => handleInputChange('description', text)}
+              multiline
+              numberOfLines={3}
+              maxLength={200}
+              error={errors.description}
+              containerStyle={styles.input}
+            />
+          </Card>
           </View>
 
-          <Input
-            label={t.form.eventName}
-            placeholder={t.form.eventNamePlaceholder}
-            value={formData.name}
-            onChangeText={(text) => handleInputChange('name', text)}
-            icon="pencil"
-            maxLength={50}
-            required={true}
-            error={errors.name}
-            containerStyle={styles.input}
-          />
-
-          <TouchableOpacity
-            style={styles.dateInput}
-            onPress={handleDatePress}
-          >
-            <View style={styles.inputWrapper}>
+          {/* Card 2 — Configuración */}
+          <View ref={cevDatesRef} collapsable={false}>
+          <Card style={styles.cardConfig}>
+            {/* Header colapsable */}
+            <TouchableOpacity
+              style={[styles.cardHeaderRow, { marginBottom: isConfigExpanded ? 0 : 4 }]}
+              onPress={() => setIsConfigExpanded(p => !p)}
+              activeOpacity={0.7}
+            >
+              <MaterialCommunityIcons name="cog-outline" size={20} color="#2196F3" />
+              <Text style={styles.cardHeaderTitle}>{t.form.financialConfiguration}</Text>
               <MaterialCommunityIcons
-                name="calendar-outline"
+                name={isConfigExpanded ? 'chevron-up' : 'chevron-down'}
                 size={20}
                 color={theme.colors.onSurfaceVariant}
-                style={styles.inputIcon}
               />
-              <View style={styles.inputContent}>
-                <Text style={[styles.inputLabel, submittedOnce && !formData.startDate && styles.inputLabelError]}>
-                  {t.form.startDate}<Text style={styles.requiredStar}> *</Text>
-                </Text>
-                <Text style={[
-                  styles.inputValue,
-                  !formData.startDate && styles.placeholder
-                ]}>
-                  {formData.startDate ? formatDate(formData.startDate) : t.form.selectDate}
-                </Text>
-              </View>
-            </View>
-            {errors.startDate && (
-              <Text style={styles.errorText}>{errors.startDate}</Text>
-            )}
-          </TouchableOpacity>
+            </TouchableOpacity>
 
-          <Input
-            label={t.form.location}
-            placeholder={t.form.locationPlaceholder}
-            value={formData.location}
-            onChangeText={(text) => handleInputChange('location', text)}
-            icon="map-marker-outline"
-            rightIcon={formData.location.trim() ? 'map-search-outline' : undefined}
-            onRightIconPress={() => handleOpenMaps(formData.location)}
-            containerStyle={styles.input}
-          />
-
-          <Input
-            label={t.form.description}
-            placeholder={t.form.descriptionPlaceholder}
-            value={formData.description}
-            onChangeText={(text) => handleInputChange('description', text)}
-            multiline
-            numberOfLines={3}
-            maxLength={200}
-            error={errors.description}
-            containerStyle={styles.input}
-          />
-        </Card>
-        </View>
-
-        {/* Card 2 — Configuración */}
-        <View ref={cevDatesRef} collapsable={false}>
-        <Card style={styles.cardConfig}>
-          {/* Header colapsable */}
-          <TouchableOpacity
-            style={[styles.cardHeaderRow, { marginBottom: isConfigExpanded ? 0 : 4 }]}
-            onPress={() => setIsConfigExpanded(p => !p)}
-            activeOpacity={0.7}
-          >
-            <MaterialCommunityIcons name="cog-outline" size={20} color="#2196F3" />
-            <Text style={styles.cardHeaderTitle}>{t.form.financialConfiguration}</Text>
-            <MaterialCommunityIcons
-              name={isConfigExpanded ? 'chevron-up' : 'chevron-down'}
-              size={20}
-              color={theme.colors.onSurfaceVariant}
-            />
-          </TouchableOpacity>
-
-          {/* Resumen contraído */}
-          {!isConfigExpanded && (
-            <View style={styles.configSummaryRow}>
-              <View style={styles.configSummaryChip}>
-                <Text style={styles.configSummaryFlag}>{getCurrencyFlag(formData.currency)}</Text>
-                <Text style={styles.configSummaryText}>{formData.currency}</Text>
-              </View>
-              <View style={styles.configSummaryChip}>
-                <MaterialCommunityIcons
-                  name={formData.eventType === 'public' ? 'earth' : 'lock'}
-                  size={16}
-                  color={formData.eventType === 'public' ? '#2196F3' : '#FFC107'}
-                />
-                <Text style={[styles.configSummaryText, { color: formData.eventType === 'public' ? '#2196F3' : '#F44336' }]}>
-                  {formData.eventType === 'public' ? t.form.publicEvent.replace(/^\S+\s/, '') : t.form.privateEvent.replace(/^\S+\s/, '')}
-                </Text>
-              </View>
-              {SHOW_SHARE_CARD && (
+            {/* Resumen contraído */}
+            {!isConfigExpanded && (
+              <View style={styles.configSummaryRow}>
                 <View style={styles.configSummaryChip}>
-                  <MaterialCommunityIcons name="share-variant" size={16} color={theme.colors.slate} />
-                  <Text style={[styles.configSummaryText, { color: theme.colors.slate }]}>Compartir</Text>
+                  <Text style={styles.configSummaryFlag}>{getCurrencyFlag(formData.currency)}</Text>
+                  <Text style={styles.configSummaryText}>{formData.currency}</Text>
                 </View>
-              )}
-              <View style={styles.configSummaryChip}>
-                <MaterialCommunityIcons
-                  name={getCategoryIcon(formData.category) as any}
-                  size={16}
-                  color={getCategoryColor(formData.category)}
-                />
-                <Text style={[styles.configSummaryText, { color: getCategoryColor(formData.category) }]}>
-                  {getCategoryLabel(formData.category)}
-                </Text>
-              </View>
-            </View>
-          )}
-
-          {/* Contenido expandido */}
-          {isConfigExpanded && (
-            <>
-              {/* Moneda + Tipo (+ Compartir oculto) — cards cíclicas */}
-              <View style={styles.prefGrid}>
-                {/* Card Moneda — cicla al presionar */}
-                <View style={{ flex: 1, height: 82 }}>
-                  <TouchableOpacity
-                    style={[styles.prefCard, { borderTopColor: '#2196F3' }]}
-                    onPress={() => {
-                      const currencies = ['ARS', 'USD', 'EUR', 'BRL'] as const;
-                      const nextIdx = (currencies.indexOf(formData.currency) + 1) % currencies.length;
-                      handleInputChange('currency', currencies[nextIdx]);
-                    }}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                      <Text style={{ fontSize: 18 }}>{getCurrencyFlag(formData.currency)}</Text>
-                      <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: '#2196F3' }}>
-                        {formData.currency}
-                      </Text>
-                    </View>
-                    <Text numberOfLines={1} style={styles.prefCardTitle}>{t.form.currency.replace(' *', '')}</Text>
-                  </TouchableOpacity>
+                <View style={styles.configSummaryChip}>
+                  <MaterialCommunityIcons
+                    name={formData.eventType === 'public' ? 'earth' : 'lock'}
+                    size={16}
+                    color={formData.eventType === 'public' ? '#2196F3' : '#FFC107'}
+                  />
+                  <Text style={[styles.configSummaryText, { color: formData.eventType === 'public' ? '#2196F3' : '#F44336' }]}>
+                    {formData.eventType === 'public' ? t.form.publicEvent.replace(/^\S+\s/, '') : t.form.privateEvent.replace(/^\S+\s/, '')}
+                  </Text>
                 </View>
-
-                {/* Card Tipo — alterna al presionar */}
-                <View style={{ flex: 1, height: 82 }}>
-                  <TouchableOpacity
-                    style={[styles.prefCard, { borderTopColor: formData.eventType === 'public' ? '#2196F3' : '#F44336' }]}
-                    onPress={() => handleInputChange('eventType', formData.eventType === 'public' ? 'private' : 'public')}
-                  >
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                      <MaterialCommunityIcons
-                        name={formData.eventType === 'public' ? 'earth' : 'lock'}
-                        size={18}
-                        color={formData.eventType === 'public' ? '#2196F3' : '#FFC107'}
-                      />
-                      <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: formData.eventType === 'public' ? '#2196F3' : '#F44336' }}>
-                        {formData.eventType === 'public' ? t.form.publicEvent.replace(/^\S+\s/, '') : t.form.privateEvent.replace(/^\S+\s/, '')}
-                      </Text>
-                    </View>
-                    <Text numberOfLines={1} style={styles.prefCardTitle}>{t.form.eventType}</Text>
-                  </TouchableOpacity>
-                </View>
-
-                {/* Card Compartir — OCULTA hasta que la funcionalidad esté lista */}
                 {SHOW_SHARE_CARD && (
-                  <View style={{ flex: 1, height: 82 }}>
-                    <TouchableOpacity
-                      style={[styles.prefCard, { borderTopColor: theme.colors.slate }]}
-                      onPress={() => {}}
-                    >
-                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <MaterialCommunityIcons name="share-variant-outline" size={18} color={theme.colors.slate} />
-                      </View>
-                      <Text numberOfLines={1} style={styles.prefCardTitle}>Compartir</Text>
-                    </TouchableOpacity>
+                  <View style={styles.configSummaryChip}>
+                    <MaterialCommunityIcons name="share-variant" size={16} color={theme.colors.slate} />
+                    <Text style={[styles.configSummaryText, { color: theme.colors.slate }]}>Compartir</Text>
                   </View>
                 )}
-              </View>
-
-              {/* Categoría — debajo */}
-              <View style={styles.categoryRow}>
-                <Text style={styles.inputLabel}>{t.form.category}</Text>
-                <View style={styles.categoryButtons}>
-                  {([
-                    { key: 'viaje', label: t.form.categories.travel, icon: 'airplane' },
-                    { key: 'casa', label: t.form.categories.home, icon: 'home' },
-                    { key: 'cena', label: t.form.categories.dinner, icon: 'food' },
-                    { key: 'trabajo', label: t.form.categories.work, icon: 'briefcase' },
-                    { key: 'evento', label: t.form.categories.event, icon: 'calendar' },
-                    { key: 'otro', label: t.form.categories.other, icon: 'dots-horizontal' }
-                  ] as const).map((cat) => (
-                    <TouchableOpacity
-                      key={cat.key}
-                      style={[
-                        styles.categoryButton,
-                        formData.category === cat.key && styles.categoryButtonActive
-                      ]}
-                      onPress={() => handleInputChange('category', cat.key)}
-                    >
-                      <MaterialCommunityIcons
-                        name={cat.icon as any}
-                        size={16}
-                        color={getCategoryColor(cat.key, formData.category === cat.key)}
-                      />
-                      <Text style={[
-                        styles.categoryButtonText,
-                        formData.category === cat.key && styles.categoryButtonTextActive
-                      ]}>
-                        {cat.label}
-                      </Text>
-                    </TouchableOpacity>
-                  ))}
+                <View style={styles.configSummaryChip}>
+                  <MaterialCommunityIcons
+                    name={getCategoryIcon(formData.category) as any}
+                    size={16}
+                    color={getCategoryColor(formData.category)}
+                  />
+                  <Text style={[styles.configSummaryText, { color: getCategoryColor(formData.category) }]}>
+                    {getCategoryLabel(formData.category)}
+                  </Text>
                 </View>
               </View>
+            )}
 
-              {/* Auto-agregarme como participante (solo al crear) */}
-              {!isEditing && (
-                <TouchableOpacity
-                  style={styles.selfParticipantRow}
-                  onPress={() => setAddSelfAsParticipant(prev => !prev)}
-                  activeOpacity={0.7}
-                >
-                  <MaterialCommunityIcons
-                    name={addSelfAsParticipant ? 'checkbox-marked' : 'checkbox-blank-outline'}
-                    size={24}
-                    color={addSelfAsParticipant ? theme.colors.primary : theme.colors.onSurfaceVariant}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.selfParticipantTitle}>{t.form.addSelfParticipant}</Text>
-                    <Text style={styles.selfParticipantDesc}>{t.form.addSelfParticipantDesc}</Text>
+            {/* Contenido expandido */}
+            {isConfigExpanded && (
+              <>
+                {/* Moneda + Tipo (+ Compartir oculto) — cards cíclicas */}
+                <View style={styles.prefGrid}>
+                  {/* Card Moneda — cicla al presionar */}
+                  <View style={{ flex: 1, height: 82 }}>
+                    <TouchableOpacity
+                      style={[styles.prefCard, { borderTopColor: '#2196F3' }]}
+                      onPress={() => {
+                        const currencies = ['ARS', 'USD', 'EUR', 'BRL'] as const;
+                        const nextIdx = (currencies.indexOf(formData.currency) + 1) % currencies.length;
+                        handleInputChange('currency', currencies[nextIdx]);
+                      }}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <Text style={{ fontSize: 18 }}>{getCurrencyFlag(formData.currency)}</Text>
+                        <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: '#2196F3' }}>
+                          {formData.currency}
+                        </Text>
+                      </View>
+                      <Text numberOfLines={1} style={styles.prefCardTitle}>{t.form.currency.replace(' *', '')}</Text>
+                    </TouchableOpacity>
                   </View>
-                </TouchableOpacity>
-              )}
-            </>
-          )}
-        </Card>
-        </View>
 
-        {/* Espacio para los botones footer */}
-        <View style={styles.footerSpace} />
-        </ScrollView>
+                  {/* Card Tipo — alterna al presionar */}
+                  <View style={{ flex: 1, height: 82 }}>
+                    <TouchableOpacity
+                      style={[styles.prefCard, { borderTopColor: formData.eventType === 'public' ? '#2196F3' : '#F44336' }]}
+                      onPress={() => handleInputChange('eventType', formData.eventType === 'public' ? 'private' : 'public')}
+                    >
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                        <MaterialCommunityIcons
+                          name={formData.eventType === 'public' ? 'earth' : 'lock'}
+                          size={18}
+                          color={formData.eventType === 'public' ? '#2196F3' : '#FFC107'}
+                        />
+                        <Text numberOfLines={1} style={{ fontSize: 13, fontWeight: '700', color: formData.eventType === 'public' ? '#2196F3' : '#F44336' }}>
+                          {formData.eventType === 'public' ? t.form.publicEvent.replace(/^\S+\s/, '') : t.form.privateEvent.replace(/^\S+\s/, '')}
+                        </Text>
+                      </View>
+                      <Text numberOfLines={1} style={styles.prefCardTitle}>{t.form.eventType}</Text>
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Card Compartir — OCULTA hasta que la funcionalidad esté lista */}
+                  {SHOW_SHARE_CARD && (
+                    <View style={{ flex: 1, height: 82 }}>
+                      <TouchableOpacity
+                        style={[styles.prefCard, { borderTopColor: theme.colors.slate }]}
+                        onPress={() => {}}
+                      >
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                          <MaterialCommunityIcons name="share-variant-outline" size={18} color={theme.colors.slate} />
+                        </View>
+                        <Text numberOfLines={1} style={styles.prefCardTitle}>Compartir</Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+                </View>
+
+                {/* Categoría — debajo */}
+                <View style={styles.categoryRow}>
+                  <Text style={styles.inputLabel}>{t.form.category}</Text>
+                  <View style={styles.categoryButtons}>
+                    {([
+                      { key: 'viaje', label: t.form.categories.travel, icon: 'airplane' },
+                      { key: 'casa', label: t.form.categories.home, icon: 'home' },
+                      { key: 'cena', label: t.form.categories.dinner, icon: 'food' },
+                      { key: 'trabajo', label: t.form.categories.work, icon: 'briefcase' },
+                      { key: 'evento', label: t.form.categories.event, icon: 'calendar' },
+                      { key: 'otro', label: t.form.categories.other, icon: 'dots-horizontal' }
+                    ] as const).map((cat) => (
+                      <TouchableOpacity
+                        key={cat.key}
+                        style={[
+                          styles.categoryButton,
+                          formData.category === cat.key && styles.categoryButtonActive
+                        ]}
+                        onPress={() => handleInputChange('category', cat.key)}
+                      >
+                        <MaterialCommunityIcons
+                          name={cat.icon as any}
+                          size={16}
+                          color={getCategoryColor(cat.key, formData.category === cat.key)}
+                        />
+                        <Text style={[
+                          styles.categoryButtonText,
+                          formData.category === cat.key && styles.categoryButtonTextActive
+                        ]}>
+                          {cat.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                </View>
+
+                {/* Auto-agregarme como participante (solo al crear) */}
+                {!isEditing && (
+                  <TouchableOpacity
+                    style={styles.selfParticipantRow}
+                    onPress={() => setAddSelfAsParticipant(prev => !prev)}
+                    activeOpacity={0.7}
+                  >
+                    <MaterialCommunityIcons
+                      name={addSelfAsParticipant ? 'checkbox-marked' : 'checkbox-blank-outline'}
+                      size={24}
+                      color={addSelfAsParticipant ? theme.colors.primary : theme.colors.onSurfaceVariant}
+                    />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.selfParticipantTitle}>{t.form.addSelfParticipant}</Text>
+                      <Text style={styles.selfParticipantDesc}>{t.form.addSelfParticipantDesc}</Text>
+                    </View>
+                  </TouchableOpacity>
+                )}
+              </>
+            )}
+          </Card>
+          </View>
+
+          {/* Espacio para los botones footer */}
+          <View style={styles.footerSpace} />
+          </ScrollView>
+          {/* Botones Footer Sticky */}
+        <View style={styles.footer}>
+          <Button
+            title={t.actions.cancel}
+            variant="outlined"
+            onPress={handleBack}
+            style={StyleSheet.flatten([styles.cancelButton])}
+          />
+          <Button
+            title={isEditing ? t.actions.updateEvent : t.actions.createEvent}
+            variant="filled"
+            onPress={handleCreateEvent}
+            disabled={!isFormValid()}
+            style={StyleSheet.flatten([styles.createButton])}
+          />
+          </View>
+          </>
+        )}
 
         {/* DateTimePicker */}
         {showDatePicker && (
@@ -737,28 +786,11 @@ const CreateEventScreen: React.FC = () => {
           />
         )}
 
-        {/* Botones Footer Sticky */}
-      <View style={styles.footer}>
-        <Button
-          title={t.actions.cancel}
-          variant="outlined"
-          onPress={handleBack}
-          style={StyleSheet.flatten([styles.cancelButton])}
-        />
-        <Button
-          title={isEditing ? t.actions.updateEvent : t.actions.createEvent}
-          variant="filled"
-          onPress={handleCreateEvent}
-          disabled={!isFormValid()}
-          style={StyleSheet.flatten([styles.createButton])}
-        />
-        </View>
-
       </SafeAreaView>
       </KeyboardAvoidingView>
 
       <TutorialOverlay
-        visible={cevTourVisible}
+        visible={cevTourVisible && !isModern}
         steps={[
           { ref: cevBasicRef,  titleKey: 'tour.createEvent.basic.title',   descKey: 'tour.createEvent.basic.desc',   popupPosition: 'below' },
           { ref: cevDatesRef,  titleKey: 'tour.createEvent.finance.title', descKey: 'tour.createEvent.finance.desc', popupPosition: 'above', onBeforeShow: () => cevScrollTo(cevDatesRef), delay: 500 },

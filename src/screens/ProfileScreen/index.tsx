@@ -485,7 +485,11 @@ const ProfileScreen: React.FC = () => {
     const activeEvents = events.filter(e => e.status === 'active' && !e.isLocked).length;
     const lockedEvents = events.filter(e => e.status === 'active' && e.isLocked).length;
     const closedEvents = events.filter(e => e.status === 'archived' || e.status === 'closed').length;
-    const friends = participants.filter(p => p.participantType === 'friend');
+    // Mismo criterio que la pantalla de Amigos: propios (con id local o de la nube) y públicos
+    const friends = participants.filter(p =>
+      p.participantType === 'friend' &&
+      (!p.createdByUserId || p.isPublic || p.createdByUserId === user?.id || p.createdByUserId === user?.supabaseUserId)
+    );
     const friendsCount = friends.length;
     const publicFriends = friends.filter(p => p.isPublic).length;
 

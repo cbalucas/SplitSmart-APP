@@ -3,7 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, Image, Platform, BackHandler,
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { useLanguage } from '../../../context/LanguageContext';
-import { SyncStatusIndicator } from '../../../components';
+import { Button, SyncStatusIndicator } from '../../../components';
 import { getLanguageDisplayName, getUserInitials } from '../language';
 import { UserProfileData, ProfileStats } from '../types';
 import { Group, Row, OptionSheet } from '../../../components/modern/parts';
@@ -150,10 +150,11 @@ export const ModernProfileView: React.FC<Props> = (props) => {
   ];
 
   const subpageHeader = (title: string) => (
-    <TouchableOpacity style={styles.backRow} onPress={() => setPage('main')} accessibilityRole="button">
-      <MaterialCommunityIcons name="arrow-left" size={24} color={theme.colors.onSurface} />
-      <Text style={[styles.backTitle, { color: theme.colors.onSurface }]}>{title}</Text>
-    </TouchableOpacity>
+    <Text style={[styles.pageTitle, { color: theme.colors.onSurface }]}>{title}</Text>
+  );
+  // Además del botón "atrás" de Android (y para web, que no lo tiene)
+  const backButton = (
+    <Button title={s.back} variant="outlined" onPress={() => setPage('main')} style={styles.back} />
   );
 
   if (page === 'data') {
@@ -170,6 +171,7 @@ export const ModernProfileView: React.FC<Props> = (props) => {
           <Row icon="delete-alert" label={t('profile.deleteAllData')} danger onPress={props.onClearData} />
           <Row icon="account-remove" label={t('profile.deleteAccount')} danger onPress={props.onDeleteAccount} />
         </Group>
+        {backButton}
       </ScrollView>
     );
   }
@@ -196,6 +198,7 @@ export const ModernProfileView: React.FC<Props> = (props) => {
             />
           ))}
         </Group>
+        {backButton}
       </ScrollView>
     );
   }
@@ -215,6 +218,7 @@ export const ModernProfileView: React.FC<Props> = (props) => {
             </View>
           ))}
         </Group>
+        {backButton}
       </ScrollView>
     );
   }
@@ -446,8 +450,8 @@ export const ModernProfileView: React.FC<Props> = (props) => {
 
 const styles = StyleSheet.create({
   content: { paddingTop: 12, paddingBottom: 32 },
-  backRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 8, marginBottom: 8 },
-  backTitle: { ...type.title },
+  pageTitle: { ...type.title, paddingHorizontal: 16, paddingVertical: 8, marginBottom: 8 },
+  back: { marginHorizontal: 16 },
   statusCard: { flexDirection: 'row', alignItems: 'stretch', borderWidth: 1, borderRadius: 16, marginHorizontal: 16, marginBottom: 18, overflow: 'hidden' },
   versionCell: { flex: 1, justifyContent: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 10 },
   syncCell: { flex: 1.15, borderWidth: 0, borderLeftWidth: 1, borderRadius: 0, backgroundColor: 'transparent', paddingHorizontal: 12, paddingVertical: 10 },

@@ -12,10 +12,12 @@
 
 ### 🚀 Nuevas Funcionalidades
 
-- **Diseño nuevo (en prueba, solo desarrollo)**: flag en `src/design/designFlag.ts`; incluye Perfil con su tour, barra superior y carteles. En Play Store sigue el clásico hasta marcar cada área como aprobada.
+- **Diseño nuevo (en prueba, solo desarrollo)**: flag en `src/design/designFlag.ts`; incluye Inicio, Perfil, Amigos (aprobado) y alta/edición de evento con sus tours, barra superior y carteles. En Play Store sigue el clásico hasta marcar cada área como aprobada.
 
 ### 🔧 Correcciones de Bugs
 
+- **Amigos que no aparecían** en cuentas locales enlazadas con la nube (se buscaban solo por el id local). También evita duplicar el amigo propio y que se repitan nombres.
+- **Botón atrás en alta/edición de evento**: salía sin avisar aunque hubiera datos cargados.
 - **Tema oscuro**: el gris azulado (botón "Cierre Aut.", eventos cerrados, estadísticas y menú) ahora se lee; color del tema `slate`.
 
 ### ✨ Mejoras

@@ -28,6 +28,9 @@ import { createStyles } from './styles';
 import { manageFriendsLanguage } from './language';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import TutorialOverlay from '../../components/TutorialOverlay';
+import { useDesign } from '../../design/designFlag';
+import { ModernFriendsView } from './modern/ModernFriendsView';
+import { modernStrings } from './modern/strings';
 
 interface NameValidation {
   isValid: boolean;
@@ -112,6 +115,7 @@ const ManageFriendsScreen: React.FC = () => {
   const t = manageFriendsLanguage[language] || manageFriendsLanguage.es;
 
   const [activeTab, setActiveTab] = useState<TabType>('list');
+  const isModern = useDesign('friends');
   const [mfTourVisible, setMfTourVisible] = useState(false);
   const [mfTourStep, setMfTourStep] = useState(0);
   const mfHeaderRef = useRef<View>(null);
@@ -203,6 +207,20 @@ const ManageFriendsScreen: React.FC = () => {
     };
     checkMfTour();
   }, []);
+
+  // El diseño nuevo tiene su propio tour: se muestra solo la primera vez
+  useEffect(() => {
+    if (!isModern) return;
+    AsyncStorage.getItem('splitsmart_friends_tour_modern_seen')
+      .then(seen => {
+        if (seen) return;
+        setActiveTab('list');
+        setMfTourStep(0);
+        setMfTourVisible(true);
+        return AsyncStorage.setItem('splitsmart_friends_tour_modern_seen', 'true');
+      })
+      .catch(() => {});
+  }, [isModern]);
 
   const validateFriendName = (name: string) => {
     if (name.length < 2) {
@@ -311,7 +329,7 @@ const ManageFriendsScreen: React.FC = () => {
     });
   };
 
-  const handleDeleteFriend = (friend: Participant) => {
+  const handleDeleteFriend = (friend: Participant, onDeleted?: () => void) => {
     showAlert({
       type: 'destructive',
       title: t.alerts.delete.title,
@@ -325,6 +343,7 @@ const ManageFriendsScreen: React.FC = () => {
             try {
               await deleteParticipant(friend.id);
               await loadFriends();
+              onDeleted?.();
               showAlert({ type: 'success', title: t.alerts.success.deleted.replace('{name}', friend.name) });
             } catch (error: any) {
               if (error.message && error.message.includes('still used')) {
@@ -336,6 +355,47 @@ const ManageFriendsScreen: React.FC = () => {
           }
         }
       ]
+    });
+  };
+
+  /** Eliminación de varios: los que participan en eventos se informan y quedan */
+  const handleDeleteMany = (selected: Participant[], onDone: () => void) => {
+    const s = modernStrings[language] ?? modernStrings.es;
+    showAlert({
+      type: 'destructive',
+      title: s.bulkTitle,
+      message: s.bulkMessage.replace('{n}', String(selected.length)),
+      buttons: [
+        { text: t.alerts.delete.cancel, style: 'cancel' },
+        {
+          text: t.alerts.delete.confirm,
+          style: 'destructive',
+          onPress: async () => {
+            const inUse: string[] = [];
+            let failed = 0;
+            let deleted = 0;
+            for (const friend of selected) {
+              try {
+                await deleteParticipant(friend.id);
+                deleted++;
+              } catch (error: any) {
+                if (error?.message?.includes('still used')) inUse.push(friend.name);
+                else failed++;
+              }
+            }
+            await loadFriends();
+            onDone();
+            showAlert({
+              type: inUse.length || failed ? 'warning' : 'success',
+              title: s.bulkDone.replace('{n}', String(deleted)),
+              message: [
+                inUse.length ? s.bulkInUse.replace('{names}', inUse.join(', ')) : '',
+                failed ? t.alerts.error.deleteFailed : '',
+              ].filter(Boolean).join('\n\n') || undefined,
+            });
+          },
+        },
+      ],
     });
   };
 
@@ -446,6 +506,15 @@ const ManageFriendsScreen: React.FC = () => {
     } catch (error) {
       showAlert({ type: 'error', title: t.alerts.error.general, message: t.alerts.error.saveFailed });
     }
+  };
+
+  /** Limpia el formulario y vuelve a la lista (diseño nuevo) */
+  const closeForm = () => {
+    setActiveTab('list');
+    setEditingFriend(null);
+    setNewFriend({ name: '', email: '', phone: '', alias_cbu: '', avatar: undefined, is_public: false });
+    setSubmittedOnce(false);
+    setNameValidation({ isValid: false, isChecking: false, message: '' });
   };
 
   const renderHeader = () => (
@@ -756,12 +825,49 @@ const ManageFriendsScreen: React.FC = () => {
       {renderHeader()}
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <SafeAreaView style={styles.safeContent} edges={['bottom', 'left', 'right']}>
-        {renderTabs()}
-        {activeTab === 'list' ? renderListTab() : renderNewFriendTab()}
+        {isModern ? (
+          <ModernFriendsView
+            t={t}
+            friends={friends}
+            filtered={filteredFriends}
+            searchQuery={searchQuery}
+            onSearch={setSearchQuery}
+            filter={friendFilter}
+            onFilter={setFriendFilter}
+            canEdit={(friend) => !friend.createdByUserId || friend.createdByUserId === user?.id}
+            onPressFriend={handleFriendPress}
+            showForm={activeTab === 'new'}
+            editing={editingFriend}
+            form={newFriend}
+            setForm={setNewFriend}
+            nameState={nameValidation}
+            submittedOnce={submittedOnce}
+            onNew={() => { closeForm(); setActiveTab('new'); }}
+            onCloseForm={closeForm}
+            onSave={handleSaveFriend}
+            onDelete={(friend) => handleDeleteFriend(friend, closeForm)}
+            onDeleteMany={handleDeleteMany}
+            currentUserId={user?.id}
+            onPickAvatar={handlePickAvatarMenu}
+            tour={{
+              visible: mfTourVisible,
+              step: mfTourStep,
+              onNext: handleMfTourNext,
+              onPrev: handleMfTourPrev,
+              onClose: handleMfTourClose,
+              showForm: () => setActiveTab('new'),
+            }}
+          />
+        ) : (
+          <>
+            {renderTabs()}
+            {activeTab === 'list' ? renderListTab() : renderNewFriendTab()}
+          </>
+        )}
       </SafeAreaView>
       </KeyboardAvoidingView>
       <TutorialOverlay
-        visible={mfTourVisible}
+        visible={mfTourVisible && !isModern}
         steps={[
           { ref: mfTabsRef,     titleKey: 'tour.friends.tabs.title',    descKey: 'tour.friends.tabs.desc',    popupPosition: 'below' },
           { ref: mfSearchRef,   titleKey: 'tour.friends.search.title',  descKey: 'tour.friends.search.desc',  popupPosition: 'below' },

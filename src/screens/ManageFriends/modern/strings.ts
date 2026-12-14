@@ -1,0 +1,6 @@
+// Textos propios del diseño nuevo; el resto sale de ../language
+export const modernStrings = {
+  es: { select: 'Seleccionar', selected: '{n} seleccionados', selectAll: 'Todos', cancel: 'Cancelar', deleteN: 'Eliminar ({n})', bulkTitle: 'Eliminar amigos', bulkMessage: '¿Eliminar {n} amigos de tu lista?', bulkDone: 'Se eliminaron {n}', bulkInUse: 'No se eliminaron porque participan en eventos: {names}', newFriend: 'Nuevo amigo', noResults: 'Sin resultados', readOnly: 'De otro usuario' },
+  en: { select: 'Select', selected: '{n} selected', selectAll: 'All', cancel: 'Cancel', deleteN: 'Delete ({n})', bulkTitle: 'Delete friends', bulkMessage: 'Delete {n} friends from your list?', bulkDone: '{n} deleted', bulkInUse: 'Not deleted because they take part in events: {names}', newFriend: 'New friend', noResults: 'No results', readOnly: 'From another user' },
+  pt: { select: 'Selecionar', selected: '{n} selecionados', selectAll: 'Todos', cancel: 'Cancelar', deleteN: 'Excluir ({n})', bulkTitle: 'Excluir amigos', bulkMessage: 'Excluir {n} amigos da sua lista?', bulkDone: '{n} excluídos', bulkInUse: 'Não foram excluídos porque participam de eventos: {names}', newFriend: 'Novo amigo', noResults: 'Sem resultados', readOnly: 'De outro usuário' },
+};

@@ -42,6 +42,9 @@ import { createStyles } from './styles';
 import { homeLanguage } from './language';
 import { getSplittyImage } from '../../constants/splitty';
 import TutorialOverlay, { TourStep } from '../../components/TutorialOverlay';
+import { useDesign } from '../../design/designFlag';
+import { ModernHomeView } from './modern/ModernHomeView';
+import { modernStrings } from './modern/strings';
 
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -50,6 +53,8 @@ const HomeScreen: React.FC = () => {
   const { user, isOnlineUser } = useAuth();
   const { events: dbEvents, loading: dbLoading, refreshData, getEventParticipants, getExpensesByEvent, updateEvent, deleteEvent, importSharedEvent } = useData();
   const insets = useSafeAreaInsets();
+  const isModern = useDesign('home');
+  const modernShell = useDesign('shell');
   const styles = createStyles(theme, insets.bottom);
   
   // Get translations
@@ -344,6 +349,19 @@ const HomeScreen: React.FC = () => {
     };
     checkFirstTimeTour();
   }, []);
+
+  // El diseño nuevo tiene su propio tour: se muestra solo la primera vez
+  useEffect(() => {
+    if (!isModern) return;
+    AsyncStorage.getItem('splitsmart_home_tour_modern_seen')
+      .then(seen => {
+        if (seen) return;
+        setTourStep(0);
+        setTourVisible(true);
+        return AsyncStorage.setItem('splitsmart_home_tour_modern_seen', 'true');
+      })
+      .catch(() => {});
+  }, [isModern]);
 
   // Refresh
   const onRefresh = useCallback(async () => {
@@ -730,7 +748,7 @@ const HomeScreen: React.FC = () => {
           showLanguageSelector={true}
           showHelp={true}
           showLogout={true}
-          additionalRightElements={<SyncStatusIndicator variant="icon" size={22} color="#FFFFFF" />}
+          additionalRightElements={<SyncStatusIndicator variant="icon" size={22} color={modernShell ? undefined : '#FFFFFF'} />}
           overflowBeforeItems={[
             { icon: 'account-group', label: t.header.friends, onPress: handleManageFriends },
             { icon: 'qrcode-scan', label: t.qr.scanButton, onPress: handleOpenQRScanner, disabled: !isOnlineUser },
@@ -742,6 +760,48 @@ const HomeScreen: React.FC = () => {
       </View>
       
       <SafeAreaView style={styles.safeContent} edges={['bottom', 'left', 'right']}>
+        {isModern ? (
+          <ModernHomeView
+            events={filteredEvents as any}
+            counts={{
+              all: eventsWithAmounts.length,
+              active: Number(metrics[0]?.value ?? 0),
+              locked: Number(metrics[1]?.value ?? 0),
+              archived: Number(metrics[2]?.value ?? 0),
+            }}
+            labels={{
+              searchPlaceholder: t.search.placeholder,
+              active: t.metrics.active,
+              locked: t.metrics.locked,
+              archived: t.metrics.archived,
+              noEvents: t.emptyState.noEvents,
+              noResults: t.emptyState.noSearchResults,
+              createFirst: t.emptyState.createFirstEvent,
+              tryOther: t.emptyState.tryOtherSearch,
+            }}
+            searchQuery={searchQuery}
+            onSearch={setSearchQuery}
+            filter={statusFilter}
+            onFilter={setStatusFilter}
+            refreshing={refreshing || dbLoading}
+            onRefresh={onRefresh}
+            onOpen={(event) => handleEventPress(event as any)}
+            onEdit={(event) => handleEventEdit(event as any)}
+            onDelete={(event) => handleEventDelete(event as any)}
+            onCreate={handleCreateEvent}
+            onExpress={handleExpressEvent}
+            onProfile={handleProfilePress}
+            tour={{
+              headerRef,
+              visible: tourVisible,
+              step: tourStep,
+              onNext: handleTourNext,
+              onPrev: handleTourPrev,
+              onClose: handleTourClose,
+            }}
+          />
+        ) : (
+          <>
 
         {/* Sección 1: Buscador + Filtros */}
         {renderTopSection()}
@@ -826,6 +886,8 @@ const HomeScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
+          </>
+        )}
       </SafeAreaView>
 
       {/* ── Modal QR Scanner ───────────────────────────────────────────── */}
@@ -837,9 +899,11 @@ const HomeScreen: React.FC = () => {
         <View style={{ flex: 1, backgroundColor: '#000' }}>
           {/* Header */}
           <View style={{ paddingTop: 56, paddingHorizontal: 20, paddingBottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <TouchableOpacity onPress={() => setShowQRScanner(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-              <MaterialCommunityIcons name="arrow-left" size={24} color="#FFFFFF" />
-            </TouchableOpacity>
+            {!isModern && (
+              <TouchableOpacity onPress={() => setShowQRScanner(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <MaterialCommunityIcons name="arrow-left" size={24} color="#FFFFFF" />
+              </TouchableOpacity>
+            )}
             <Text style={{ color: '#FFFFFF', fontSize: 18, fontWeight: '700', flex: 1 }}>{t.qr.scanTitle}</Text>
           </View>
 
@@ -889,6 +953,11 @@ const HomeScreen: React.FC = () => {
               <MaterialCommunityIcons name="keyboard-outline" size={20} color="#FFFFFF" />
               <Text style={{ color: '#FFFFFF', fontSize: 14, fontWeight: '700' }}>{t.qr.enterCodeButton}</Text>
             </TouchableOpacity>
+            {isModern && (
+              <TouchableOpacity style={{ paddingVertical: 14, alignItems: 'center' }} onPress={() => setShowQRScanner(false)} accessibilityRole="button">
+                <Text style={{ color: '#FFFFFF', fontSize: 15, fontWeight: '700' }}>{(modernStrings[language] ?? modernStrings.es).cancel}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </Modal>
@@ -1002,7 +1071,7 @@ const HomeScreen: React.FC = () => {
 
       {/* Tour guiado */}
       <TutorialOverlay
-        visible={tourVisible}
+        visible={tourVisible && !isModern}
         steps={[
           { ref: headerRef,  titleKey: 'tour.home.header.title',  descKey: 'tour.home.header.desc',  popupPosition: 'below'  },
           { ref: searchRef,  titleKey: 'tour.home.search.title',  descKey: 'tour.home.search.desc',  popupPosition: 'below'  },

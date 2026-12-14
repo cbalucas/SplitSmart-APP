@@ -15,6 +15,7 @@ import type { ImportProgressFn, ImportStepId } from './importProgress';
 
 import { openDB, IDBPDatabase } from 'idb';
 import { Event, Participant, Expense, EventParticipant, Split, Payment, Activity, ActivityTemplate } from '../types';
+import { asLocalOwner } from '../utils/ownership';
 import { IDatabaseService } from './IDatabaseService';
 import { generateId, deterministicId } from '../utils/uuid';
 import { hashPassword, isHashed, checkStoredPassword } from '../utils/passwordHash';
@@ -899,26 +900,38 @@ export class IndexedDBDatabaseService implements IDatabaseService {
       .map(this._mapParticipant);
   }
 
+  /** Id de Supabase enlazado a una cuenta local, si tiene */
+  private async _cloudIdOf(userId: string): Promise<string | null> {
+    const row = await this._db().get('users', userId) as any;
+    return row?.supabase_user_id || null;
+  }
+
   async getFriendsByUser(userId: string): Promise<Participant[]> {
     const db = this._db();
     const rows = await db.getAllFromIndex('participants', 'participant_type', 'friend') as any[];
+    const cloudId = (await this._cloudIdOf(userId)) || userId;
+    const isMine = (r: any) => r.created_by_user_id === userId || r.created_by_user_id === cloudId;
     return rows
       .filter(r =>
         r.is_active === 1 &&
-        (r.created_by_user_id === userId || r.is_public === 1 || r.created_by_user_id == null)
+        (isMine(r) || r.is_public === 1 || r.created_by_user_id == null)
       )
       .sort((a, b) => {
-        const rank = (r: any) => r.created_by_user_id === userId ? 0 : r.created_by_user_id == null ? 1 : 2;
+        const rank = (r: any) => isMine(r) ? 0 : r.created_by_user_id == null ? 1 : 2;
         return rank(a) - rank(b) || (b.times_used || 0) - (a.times_used || 0) || a.name.localeCompare(b.name);
       })
-      .map(this._mapParticipant);
+      .map(r => asLocalOwner(this._mapParticipant(r), userId, cloudId));
   }
 
   async getParticipantByUserId(userId: string): Promise<Participant | null> {
     const db = this._db();
-    const rows = await db.getAllFromIndex('participants', 'user_id', userId) as any[];
+    const cloudId = (await this._cloudIdOf(userId)) || userId;
+    const rows = [
+      ...(await db.getAllFromIndex('participants', 'user_id', userId) as any[]),
+      ...(cloudId !== userId ? await db.getAllFromIndex('participants', 'user_id', cloudId) as any[] : []),
+    ];
     const row = rows.find(r => r.participant_type === 'friend' && r.is_active === 1);
-    return row ? this._mapParticipant(row) : null;
+    return row ? asLocalOwner(this._mapParticipant(row), userId, cloudId) : null;
   }
 
   async incrementParticipantUsage(participantId: string): Promise<void> {
