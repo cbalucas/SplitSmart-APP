@@ -43,6 +43,8 @@ import { selfParticipantId } from '../../utils/selfParticipant';
 import { fetchVersionInfo, isNewerVersion, RemoteVersionInfo } from '../../services/UpdateService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import TutorialOverlay from '../../components/TutorialOverlay';
+import { DESIGN_SWITCH_AVAILABLE, useDesign, useDesignSwitch } from '../../design/designFlag';
+import { ModernProfileView } from './modern/ModernProfileView';
 
 import Constants from 'expo-constants';
 import changelog from '../../constants/changelog.json';
@@ -213,6 +215,8 @@ const ProfileScreen: React.FC = () => {
   });
 
   const [isEditing, setIsEditing] = useState(false);
+  const isModern = useDesign('profile');
+  const [designSwitch, setDesignSwitch] = useDesignSwitch();
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>(null);
 
@@ -247,6 +251,7 @@ const ProfileScreen: React.FC = () => {
   const [selectedErrorScreen, setSelectedErrorScreen] = useState<{ title: string; icon: string; color: string; errors: { title: string; desc: string }[] } | null>(null);
   const [versionInfo, setVersionInfo] = useState<RemoteVersionInfo | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
+  const [versionChecked, setVersionChecked] = useState(false);
   const [databaseStats, setDatabaseStats] = useState<{
     tables: { [tableName: string]: number };
     totalRecords: number;
@@ -262,7 +267,9 @@ const ProfileScreen: React.FC = () => {
     activeEvents: 0,
     lockedEvents: 0,
     closedEvents: 0,
-    friendsCount: 0
+    friendsCount: 0,
+    publicFriends: 0,
+    privateFriends: 0
   });
   const autoLogoutDropdownRef = useRef<View>(null);
   const [pfTourVisible, setPfTourVisible] = useState(false);
@@ -346,6 +353,7 @@ const ProfileScreen: React.FC = () => {
         setVersionInfo(info);
         setUpdateAvailable(isNewerVersion(appVersion, info.version));
       }
+      setVersionChecked(true);
     });
   }, []);
 
@@ -379,6 +387,19 @@ const ProfileScreen: React.FC = () => {
     };
     checkPfTour();
   }, []);
+
+  // El diseño nuevo tiene su propio tour: se muestra solo la primera vez
+  useEffect(() => {
+    if (!isModern) return;
+    AsyncStorage.getItem('splitsmart_profile_tour_modern_seen')
+      .then(seen => {
+        if (seen) return;
+        setPfTourStep(0);
+        setPfTourVisible(true);
+        return AsyncStorage.setItem('splitsmart_profile_tour_modern_seen', 'true');
+      })
+      .catch(() => {});
+  }, [isModern]);
 
   const toggleVersionExpanded = (version: string) => {
     setExpandedVersions(prev => {
@@ -464,14 +485,18 @@ const ProfileScreen: React.FC = () => {
     const activeEvents = events.filter(e => e.status === 'active' && !e.isLocked).length;
     const lockedEvents = events.filter(e => e.status === 'active' && e.isLocked).length;
     const closedEvents = events.filter(e => e.status === 'archived' || e.status === 'closed').length;
-    const friendsCount = participants.filter(p => p.participantType === 'friend').length;
+    const friends = participants.filter(p => p.participantType === 'friend');
+    const friendsCount = friends.length;
+    const publicFriends = friends.filter(p => p.isPublic).length;
 
     setStats({
       totalEvents,
       activeEvents,
       lockedEvents,
       closedEvents,
-      friendsCount
+      friendsCount,
+      publicFriends,
+      privateFriends: friendsCount - publicFriends
     });
   };
 
@@ -1092,7 +1117,7 @@ const ProfileScreen: React.FC = () => {
       { title: 'Error al cambiar estado de pago', desc: 'No se pudo registrar el pago/deuda del participante.' },
       { title: 'Compartir no disponible', desc: 'WhatsApp no está instalado; el resumen se copió al portapapeles.' },
     ]},
-    { key: 'addParticipants', title: 'Agregar Participantes', icon: 'account-group', color: '#607D8B', errors: [
+    { key: 'addParticipants', title: 'Agregar Participantes', icon: 'account-group', color: theme.colors.slate, errors: [
       { title: 'Seleccionar al menos uno', desc: 'En la pestaña Amigos, debés seleccionar al menos un amigo antes de agregar.' },
       { title: 'Nombre duplicado en evento', desc: 'Ya existe un participante con ese nombre en este evento.' },
       { title: 'Nombre duplicado en amigos', desc: 'Ya existe un amigo guardado con ese nombre exacto.' },
@@ -1112,6 +1137,125 @@ const ProfileScreen: React.FC = () => {
     ]},
   ];
 
+  // Acciones compartidas por el diseño clásico y el nuevo.
+  // `silent` evita el cartel de éxito (el nuevo muestra el estado en el interruptor).
+  const handleToggleSkipPassword = async (silent = false) => {
+    try {
+      if (!user?.id) {
+        showAlert({ type: 'error', title: 'Error', message: 'No se pudo identificar el usuario' });
+        return;
+      }
+      const newValue = !skipPassword;
+      await updateUserProfile(user.id, { skipPassword: newValue });
+      setSkipPassword(newValue);
+      await refreshUser();
+      if (!silent) showAlert({ type: 'success', title: `✅ ${t('profile.skipPasswordUpdated')}`, message: newValue
+          ? t('profile.skipPasswordEnabled')
+          : t('profile.skipPasswordDisabled') });
+    } catch (error) {
+      showAlert({ type: 'error', title: t('error'), message: t('profile.message.settingUpdateError') });
+    }
+  };
+
+  const handleToggleBiometric = async (silent = false) => {
+    try {
+      if (!user?.id) {
+        showAlert({ type: 'error', title: 'Error', message: 'No se pudo identificar el usuario' });
+        return;
+      }
+      const newValue = !biometricEnabled;
+      await toggleBiometric(newValue);
+      setBiometricEnabled(newValue);
+      if (!silent) showAlert({
+        type: 'success',
+        title: `✅ ${t('profile.biometricLogin')}`,
+        message: newValue
+          ? t('profile.biometricEnabled')
+          : t('profile.biometricDisabled'),
+      });
+    } catch (error) {
+      showAlert({ type: 'error', title: t('error'), message: t('profile.message.settingUpdateError') });
+    }
+  };
+
+  const handleToggleAutoLogin = async (silent = false) => {
+    try {
+      if (!user?.id) {
+        showAlert({ type: 'error', title: 'Error', message: 'No se pudo identificar el usuario' });
+        return;
+      }
+      const newValue = !autoLogin;
+      await toggleAutoLogin(newValue);
+      setAutoLogin(newValue);
+      await refreshUser();
+      await loadUserProfile();
+      if (!silent) showAlert({ type: 'success', title: `✅ ${t('profile.autoLoginUpdated')}`, message: newValue ? t('profile.autoLoginEnabled') : t('profile.autoLoginDisabled') });
+    } catch (error) {
+      showAlert({ type: 'error', title: t('error'), message: t('profile.message.settingUpdateError') });
+    }
+  };
+
+  const handleToggleChatMode = async (silent = false) => {
+    try {
+      if (!user?.id) return;
+      const newValue = !chatModeAdvanced;
+      await toggleChatMode(newValue);
+      setChatModeAdvanced(newValue);
+      if (!silent) showAlert({ type: 'success', title: `✅ ${t('profile.chatModeAdvancedUpdated')}`, message: newValue ? t('profile.chatModeAdvancedOn') : t('profile.chatModeAdvancedOff') });
+    } catch (error) {
+      showAlert({ type: 'error', title: t('error'), message: t('profile.message.settingUpdateError') });
+    }
+  };
+
+  const handleToggleAutoAddSelf = async (silent = false) => {
+    try {
+      if (!user?.id) return;
+      const newValue = !autoAddSelfParticipant;
+      setAutoAddSelfParticipant(newValue);
+      await setUserPreference(user.id, 'auto_add_self_participant', newValue ? '1' : '0');
+      if (!silent) showAlert({ type: 'success', title: `✅ ${t('profile.autoAddSelf')}`, message: newValue ? t('profile.autoAddSelfDesc') : t('profile.autoAddSelfOff') });
+    } catch (error) {
+      showAlert({ type: 'error', title: t('error'), message: t('profile.message.settingUpdateError') });
+    }
+  };
+
+  const openPasswordModal = () => {
+    closeAutoLogoutDropdown();
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowCurrentPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmPasswordVis(false);
+    setShowPasswordModal(true);
+  };
+
+  const handleCurrencyChange = async (currency: string) => {
+    const validCurrency = currency as UserProfileData['preferredCurrency'];
+    setProfileData(prev => ({ ...prev, preferredCurrency: validCurrency }));
+    try {
+      await updateUserProfile(user!.id, { preferred_currency: validCurrency });
+    } catch (error) {
+      console.error('Error updating currency preference:', error);
+    }
+  };
+
+  const handleAutoLogoutChange = async (value: UserProfileData['autoLogout']) => {
+    setProfileData(prev => ({ ...prev, autoLogout: value }));
+    try {
+      await updateUserProfile(user!.id, { auto_logout: value });
+      await refreshUser();
+    } catch (error) {
+      console.error('Error updating auto-logout preference:', error);
+    }
+  };
+
+  const handleCycleAutoLogout = () => {
+    const options = getAutoLogoutOptions();
+    const currentIndex = options.findIndex(o => o.value === profileData.autoLogout);
+    handleAutoLogoutChange(options[(currentIndex + 1) % options.length].value);
+  };
+
   return (
     <SafeAreaView style={styles.container} edges={['bottom', 'left', 'right']}>
       <View ref={pfHeaderRef} collapsable={false}>
@@ -1129,8 +1273,65 @@ const ProfileScreen: React.FC = () => {
       />
       </View>
 
+      {DESIGN_SWITCH_AVAILABLE && (
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 4 }}>
+          <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>🧪 Diseño nuevo</Text>
+          <Switch value={designSwitch} onValueChange={setDesignSwitch} />
+        </View>
+      )}
+
+      {/* Para editar los datos personales ambos diseños usan el formulario clásico */}
+      {isModern && !isEditing ? (
+        <ModernProfileView
+          profile={profileData}
+          avatar={user?.avatar}
+          stats={stats}
+          appVersion={appVersion}
+          publishedVersion={versionInfo?.version}
+          versionChecked={versionChecked}
+          updateAvailable={updateAvailable}
+          onUpdate={() => { if (versionInfo) Linking.openURL(versionInfo.playStoreUrl); }}
+          errorScreens={ERROR_SCREENS}
+          autoLogoutOptions={getAutoLogoutOptions()}
+          autoAddSelf={autoAddSelfParticipant}
+          chatModeAdvanced={chatModeAdvanced}
+          biometricEnabled={biometricEnabled}
+          autoLogin={autoLogin}
+          skipPassword={skipPassword}
+          onChangeAvatar={handleChangeAvatar}
+          onEditProfile={() => setIsEditing(true)}
+          onCurrencyChange={handleCurrencyChange}
+          onAutoLogoutChange={handleAutoLogoutChange}
+          onToggleAutoAddSelf={() => handleToggleAutoAddSelf(true)}
+          onToggleChatMode={() => handleToggleChatMode(true)}
+          onToggleBiometric={() => handleToggleBiometric(true)}
+          onToggleAutoLogin={() => handleToggleAutoLogin(true)}
+          onToggleSkipPassword={() => handleToggleSkipPassword(true)}
+          onChangePassword={openPasswordModal}
+          onExport={handleExportData}
+          onImport={handleImportData}
+          onCheckIntegrity={handleCheckIntegrity}
+          onDatabaseStats={handleShowDatabaseStats}
+          onClearData={handleClearData}
+          onDeleteAccount={handleDeleteAccount}
+          onSupport={() => setShowSupportModal(true)}
+          onAbout={() => setShowAboutModal(true)}
+          onChangelog={() => setShowChangelogModal(true)}
+          onTerms={() => setShowTermsModal(true)}
+          onPrivacy={() => setShowPrivacyModal(true)}
+          onErrorScreen={(screen) => { setSelectedErrorScreen(screen); setShowErrorGuideModal(true); }}
+          onLogout={handleLogout}
+          tour={{
+            visible: pfTourVisible,
+            step: pfTourStep,
+            onNext: handlePfTourNext,
+            onPrev: handlePfTourPrev,
+            onClose: handlePfTourClose,
+          }}
+        />
+      ) : (
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-      <ScrollView 
+      <ScrollView
         ref={pfScrollRef}
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
@@ -1266,10 +1467,10 @@ const ProfileScreen: React.FC = () => {
               </View>
               <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>{t('profile.lockedEvents')}</Text>
             </View>
-            <View style={[styles.statCard, { borderTopColor: '#607D8B' }]}>
+            <View style={[styles.statCard, { borderTopColor: theme.colors.slate }]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <MaterialCommunityIcons name="archive-outline" size={18} color="#607D8B" />
-                <Text style={[styles.statCardNumber, { color: '#607D8B' }]}>{stats.closedEvents}</Text>
+                <MaterialCommunityIcons name="archive-outline" size={18} color={theme.colors.slate} />
+                <Text style={[styles.statCardNumber, { color: theme.colors.slate }]}>{stats.closedEvents}</Text>
               </View>
               <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>{t('profile.closedEvents')}</Text>
             </View>
@@ -1430,16 +1631,7 @@ const ProfileScreen: React.FC = () => {
             {/* Cambiar Contraseña */}
             <TouchableOpacity
               style={[styles.infoNavCard, { borderTopColor: '#E91E63' }]}
-              onPress={() => {
-                closeAutoLogoutDropdown();
-                setCurrentPassword('');
-                setNewPassword('');
-                setConfirmPassword('');
-                setShowCurrentPassword(false);
-                setShowNewPassword(false);
-                setShowConfirmPasswordVis(false);
-                setShowPasswordModal(true);
-              }}
+              onPress={openPasswordModal}
             >
               <MaterialCommunityIcons name="lock-reset" size={22} color="#E91E63" />
               <Text numberOfLines={1} style={styles.infoNavCardTitle}>{t('profile.changePassword')}</Text>
@@ -1447,23 +1639,7 @@ const ProfileScreen: React.FC = () => {
             {/* Omitir Contraseña */}
             <TouchableOpacity
               style={[styles.infoNavCard, { borderTopColor: skipPassword ? theme.colors.primary : theme.colors.outline }]}
-              onPress={async () => {
-                try {
-                  if (!user?.id) {
-                    showAlert({ type: 'error', title: 'Error', message: 'No se pudo identificar el usuario' });
-                    return;
-                  }
-                  const newValue = !skipPassword;
-                  await updateUserProfile(user.id, { skipPassword: newValue });
-                  setSkipPassword(newValue);
-                  await refreshUser();
-                  showAlert({ type: 'success', title: `✅ ${t('profile.skipPasswordUpdated')}`, message: newValue
-                      ? t('profile.skipPasswordEnabled')
-                      : t('profile.skipPasswordDisabled') });
-                } catch (error) {
-                  showAlert({ type: 'error', title: t('error'), message: t('profile.message.settingUpdateError') });
-                }
-              }}
+              onPress={() => handleToggleSkipPassword()}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <MaterialCommunityIcons name="login-variant" size={20} color={skipPassword ? theme.colors.primary : theme.colors.onSurfaceVariant} />
@@ -1479,26 +1655,7 @@ const ProfileScreen: React.FC = () => {
             <View style={[styles.statsGrid, { marginTop: 10 }]}>
               <TouchableOpacity
                 style={[styles.infoNavCard, { borderTopColor: biometricEnabled ? theme.colors.violet : theme.colors.outline }]}
-                onPress={async () => {
-                  try {
-                    if (!user?.id) {
-                      showAlert({ type: 'error', title: 'Error', message: 'No se pudo identificar el usuario' });
-                      return;
-                    }
-                    const newValue = !biometricEnabled;
-                    await toggleBiometric(newValue);
-                    setBiometricEnabled(newValue);
-                    showAlert({
-                      type: 'success',
-                      title: `✅ ${t('profile.biometricLogin')}`,
-                      message: newValue
-                        ? t('profile.biometricEnabled')
-                        : t('profile.biometricDisabled'),
-                    });
-                  } catch (error) {
-                    showAlert({ type: 'error', title: t('error'), message: t('profile.message.settingUpdateError') });
-                  }
-                }}
+                onPress={() => handleToggleBiometric()}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <MaterialCommunityIcons name="fingerprint" size={20} color={biometricEnabled ? theme.colors.violet : theme.colors.onSurfaceVariant} />
@@ -1558,17 +1715,7 @@ const ProfileScreen: React.FC = () => {
             <View style={{ flex: 1, height: 82 }}>
               <CurrencySelector
                 selectedCurrency={profileData.preferredCurrency}
-                onCurrencyChange={(currency: string) => {
-                  const validCurrency = currency as 'ARS' | 'USD' | 'EUR' | 'BRL';
-                  setProfileData(prev => ({ ...prev, preferredCurrency: validCurrency }));
-                  (async () => {
-                    try {
-                      await updateUserProfile(user!.id, { preferred_currency: validCurrency });
-                    } catch (error) {
-                      console.error('Error updating currency preference:', error);
-                    }
-                  })();
-                }}
+                onCurrencyChange={handleCurrencyChange}
                 renderTrigger={(onPress) => (
                   <TouchableOpacity
                     style={[styles.infoNavCard, { borderTopColor: '#FF9800' }]}
@@ -1587,23 +1734,12 @@ const ProfileScreen: React.FC = () => {
             </View>
             <View style={{ flex: 1, height: 82 }}>
             <TouchableOpacity
-              style={[styles.infoNavCard, { borderTopColor: '#607D8B' }]}
-              onPress={async () => {
-                const options = getAutoLogoutOptions();
-                const currentIndex = options.findIndex(o => o.value === profileData.autoLogout);
-                const nextOption = options[(currentIndex + 1) % options.length];
-                setProfileData(prev => ({ ...prev, autoLogout: nextOption.value }));
-                try {
-                  await updateUserProfile(user!.id, { auto_logout: nextOption.value });
-                  await refreshUser();
-                } catch (error) {
-                  console.error('Error updating auto-logout preference:', error);
-                }
-              }}
+              style={[styles.infoNavCard, { borderTopColor: theme.colors.slate }]}
+              onPress={() => handleCycleAutoLogout()}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                <MaterialCommunityIcons name="timer-outline" size={20} color="#607D8B" />
-                <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: '#607D8B' }}>
+                <MaterialCommunityIcons name="timer-outline" size={20} color={theme.colors.slate} />
+                <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: theme.colors.slate }}>
                   {getAutoLogoutOptions().find(o => o.value === profileData.autoLogout)?.label}
                 </Text>
               </View>
@@ -1611,91 +1747,58 @@ const ProfileScreen: React.FC = () => {
             </TouchableOpacity>
             </View>
           </View>
-          {/* Auto Login - ancho completo */}
-          <TouchableOpacity
-            style={[styles.statCardWide, { borderLeftColor: autoLogin ? theme.colors.primary : theme.colors.outline }]}
-            onPress={async () => {
-              try {
-                if (!user?.id) {
-                  showAlert({ type: 'error', title: 'Error', message: 'No se pudo identificar el usuario' });
-                  return;
-                }
-                const newValue = !autoLogin;
-                await toggleAutoLogin(newValue);
-                setAutoLogin(newValue);
-                await refreshUser();
-                await loadUserProfile();
-                showAlert({ type: 'error', title: `✅ ${t('profile.autoLoginUpdated')}`, message: newValue ? t('profile.autoLoginEnabled') : t('profile.autoLoginDisabled') });
-              } catch (error) {
-                showAlert({ type: 'error', title: t('error'), message: t('profile.message.settingUpdateError') });
-              }
-            }}
-          >
-            <MaterialCommunityIcons name="account-key" size={24} color={autoLogin ? theme.colors.primary : theme.colors.onSurfaceVariant} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.statCardNumber, { color: autoLogin ? theme.colors.primary : theme.colors.onSurface, fontSize: 15 }]}>{t('profile.autoLogin')}</Text>
-              <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant, textAlign: 'left' }]}>
-                {autoLogin ? t('profile.autoLoginOn') : t('profile.autoLoginOff')}
-              </Text>
+          {/* Fila 3: Inicio automático + Chat avanzado */}
+          <View style={[styles.statsGrid, { marginBottom: 10 }]}>
+            <View style={{ flex: 1, height: 82 }}>
+              <TouchableOpacity
+                style={[styles.infoNavCard, { borderTopColor: autoLogin ? theme.colors.success : theme.colors.outline }]}
+                onPress={() => handleToggleAutoLogin()}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <MaterialCommunityIcons name="account-key" size={20} color={autoLogin ? theme.colors.success : theme.colors.slate} />
+                  <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: autoLogin ? theme.colors.success : theme.colors.slate }}>
+                    {autoLogin ? t('profile.stateOn') : t('profile.stateOff')}
+                  </Text>
+                </View>
+                <Text numberOfLines={2} style={styles.infoNavCardTitle}>{t('profile.autoLogin')}</Text>
+              </TouchableOpacity>
             </View>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: autoLogin ? theme.colors.primary : theme.colors.onSurfaceVariant }}>
-              {autoLogin ? 'ACTIVADO' : 'DESACTIVADO'}
-            </Text>
-          </TouchableOpacity>
-          {/* Modo Chat Avanzado (Splitty) - ancho completo */}
-          <TouchableOpacity
-            style={[styles.statCardWide, { borderLeftColor: chatModeAdvanced ? theme.colors.primary : theme.colors.outline, marginTop: 8 }]}
-            onPress={async () => {
-              try {
-                if (!user?.id) return;
-                const newValue = !chatModeAdvanced;
-                await toggleChatMode(newValue);
-                setChatModeAdvanced(newValue);
-                showAlert({ type: 'success', title: `✅ ${t('profile.chatModeAdvancedUpdated')}`, message: newValue ? t('profile.chatModeAdvancedOn') : t('profile.chatModeAdvancedOff') });
-              } catch (error) {
-                showAlert({ type: 'error', title: t('error'), message: t('profile.message.settingUpdateError') });
-              }
-            }}
-          >
-            <Image
-              source={getSplittyImage(language)}
-              style={{ width: 36, height: 36, resizeMode: 'contain', opacity: chatModeAdvanced ? 1 : 0.4 }}
-            />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.statCardNumber, { color: chatModeAdvanced ? theme.colors.primary : theme.colors.onSurface, fontSize: 15 }]}>{t('profile.chatModeAdvanced')}</Text>
-              <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant, textAlign: 'left' }]}>
-                {chatModeAdvanced ? t('profile.chatModeAdvancedOn') : t('profile.chatModeAdvancedOff')}
-              </Text>
+            <View style={{ flex: 1, height: 82 }}>
+              <TouchableOpacity
+                style={[styles.infoNavCard, { borderTopColor: chatModeAdvanced ? theme.colors.violet : theme.colors.outline }]}
+                onPress={() => handleToggleChatMode()}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <Image
+                    source={getSplittyImage(language)}
+                    style={{ width: 22, height: 22, resizeMode: 'contain', opacity: chatModeAdvanced ? 1 : 0.4 }}
+                  />
+                  <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: chatModeAdvanced ? theme.colors.violet : theme.colors.slate }}>
+                    {chatModeAdvanced ? t('profile.stateOn') : t('profile.stateOff')}
+                  </Text>
+                </View>
+                <Text numberOfLines={2} style={styles.infoNavCardTitle}>{t('profile.chatModeAdvanced')}</Text>
+              </TouchableOpacity>
             </View>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: chatModeAdvanced ? theme.colors.primary : theme.colors.onSurfaceVariant }}>
-              {chatModeAdvanced ? 'ACTIVADO' : 'DESACTIVADO'}
-            </Text>
-          </TouchableOpacity>
-          {/* Auto-agregarme como participante al crear eventos - ancho completo */}
-          <TouchableOpacity
-            style={[styles.statCardWide, { borderLeftColor: autoAddSelfParticipant ? theme.colors.primary : theme.colors.outline, marginTop: 8 }]}
-            onPress={async () => {
-              try {
-                if (!user?.id) return;
-                const newValue = !autoAddSelfParticipant;
-                setAutoAddSelfParticipant(newValue);
-                await setUserPreference(user.id, 'auto_add_self_participant', newValue ? '1' : '0');
-              } catch (error) {
-                showAlert({ type: 'error', title: t('error'), message: t('profile.message.settingUpdateError') });
-              }
-            }}
-          >
-            <MaterialCommunityIcons name="account-check" size={24} color={autoAddSelfParticipant ? theme.colors.primary : theme.colors.onSurfaceVariant} />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.statCardNumber, { color: autoAddSelfParticipant ? theme.colors.primary : theme.colors.onSurface, fontSize: 15 }]}>{t('profile.autoAddSelf')}</Text>
-              <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant, textAlign: 'left' }]}>
-                {t('profile.autoAddSelfDesc')}
-              </Text>
+          </View>
+          {/* Fila 4: Agregarme a mis eventos (el espacio vacío mantiene el mismo ancho) */}
+          <View style={styles.statsGrid}>
+            <View style={{ flex: 1, height: 82 }}>
+              <TouchableOpacity
+                style={[styles.infoNavCard, { borderTopColor: autoAddSelfParticipant ? theme.colors.primary : theme.colors.outline }]}
+                onPress={() => handleToggleAutoAddSelf()}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <MaterialCommunityIcons name="account-check" size={20} color={autoAddSelfParticipant ? theme.colors.primary : theme.colors.slate} />
+                  <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: autoAddSelfParticipant ? theme.colors.primary : theme.colors.slate }}>
+                    {autoAddSelfParticipant ? t('profile.stateOn') : t('profile.stateOff')}
+                  </Text>
+                </View>
+                <Text numberOfLines={2} style={styles.infoNavCardTitle}>{t('profile.autoAddSelf')}</Text>
+              </TouchableOpacity>
             </View>
-            <Text style={{ fontSize: 12, fontWeight: '700', color: autoAddSelfParticipant ? theme.colors.primary : theme.colors.onSurfaceVariant }}>
-              {autoAddSelfParticipant ? 'ACTIVADO' : 'DESACTIVADO'}
-            </Text>
-          </TouchableOpacity>
+            <View style={{ flex: 1 }} />
+          </View>
         </ProfileSection>
         </View>
         </View>
@@ -1712,8 +1815,8 @@ const ProfileScreen: React.FC = () => {
         <ProfileSection title={t('profile.dataBackup')} icon="database" onPress={closeAutoLogoutDropdown} collapsible isOpen={openSection === 'dataBackup'} onToggle={() => toggleSection('dataBackup')}>
           {/* Fila 1: Estadísticas + Eliminar */}
           <View style={[styles.statsGrid, { marginBottom: 10 }]}>
-            <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: '#607D8B' }]} onPress={handleShowDatabaseStats}>
-              <MaterialCommunityIcons name="chart-bar" size={22} color="#607D8B" />
+            <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: theme.colors.slate }]} onPress={handleShowDatabaseStats}>
+              <MaterialCommunityIcons name="chart-bar" size={22} color={theme.colors.slate} />
               <Text style={styles.infoNavCardTitle}>{t('profile.dataStats')}</Text>
             </TouchableOpacity>
             <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: '#F44336' }]} onPress={handleClearData}>
@@ -1884,6 +1987,7 @@ const ProfileScreen: React.FC = () => {
         )}
       </ScrollView>
       </KeyboardAvoidingView>
+      )}
 
       {/* Modal de Cambio de Contraseña */}
       <Modal
@@ -2164,7 +2268,7 @@ const ProfileScreen: React.FC = () => {
               </View>
 
               {/* Especificaciones Técnicas */}
-              <View style={[styles.aboutSection, { borderLeftColor: '#607D8B' }]}>
+              <View style={[styles.aboutSection, { borderLeftColor: theme.colors.slate }]}>
                 <Text style={styles.aboutSectionTitle}>{t('profile.about.techSpecs')}</Text>
                 {[
                   t('profile.about.platform'),
@@ -2276,10 +2380,10 @@ const ProfileScreen: React.FC = () => {
                   })()}
 
                   {/* Tamaño de la BD */}
-                  <View style={[styles.statCardWide, { borderLeftColor: '#607D8B', marginBottom: 10 }]}>
-                    <MaterialCommunityIcons name="database" size={24} color="#607D8B" />
+                  <View style={[styles.statCardWide, { borderLeftColor: theme.colors.slate, marginBottom: 10 }]}>
+                    <MaterialCommunityIcons name="database" size={24} color={theme.colors.slate} />
                     <View style={{ flex: 1 }}>
-                      <Text style={[styles.statCardNumber, { color: '#607D8B', fontSize: 18 }]}>{databaseStats.databaseSize}</Text>
+                      <Text style={[styles.statCardNumber, { color: theme.colors.slate, fontSize: 18 }]}>{databaseStats.databaseSize}</Text>
                       <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>Tamaño de la base de datos</Text>
                     </View>
                   </View>
@@ -2684,7 +2788,7 @@ const ProfileScreen: React.FC = () => {
       </Modal>
 
       <TutorialOverlay
-        visible={pfTourVisible}
+        visible={pfTourVisible && !isModern}
         steps={[
           { ref: pfBannerRef,       titleKey: 'tour.profile.banner.title',       descKey: 'tour.profile.banner.desc',       popupPosition: 'below', onBeforeShow: scrollToSection('banner') },
           { ref: pfCardRef,         titleKey: 'tour.profile.card.title',         descKey: 'tour.profile.card.desc',         popupPosition: 'below', onBeforeShow: scrollToSection('card') },

@@ -42,6 +42,8 @@ export interface ProfileStats {
   lockedEvents: number;
   closedEvents: number;
   friendsCount: number;
+  publicFriends: number;
+  privateFriends: number;
 }
 
 export type CurrencyType = 'ARS' | 'USD' | 'EUR' | 'BRL';

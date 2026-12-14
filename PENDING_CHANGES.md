@@ -12,15 +12,15 @@
 
 ### 🚀 Nuevas Funcionalidades
 
-_(ninguna aún)_
+- **Diseño nuevo (en prueba, solo desarrollo)**: flag en `src/design/designFlag.ts`; incluye Perfil con su tour, barra superior y carteles. En Play Store sigue el clásico hasta marcar cada área como aprobada.
 
 ### 🔧 Correcciones de Bugs
 
-_(ninguna aún)_
+- **Tema oscuro**: el gris azulado (botón "Cierre Aut.", eventos cerrados, estadísticas y menú) ahora se lee; color del tema `slate`.
 
 ### ✨ Mejoras
 
-_(ninguna aún)_
+- **Perfil → Preferencias**: Inicio automático, Chat avanzado y Agregarme a mis eventos ahora son botones iguales al resto.
 
 ### 📁 Archivos Modificados
 

@@ -74,7 +74,9 @@ export const lightTheme = {
     completed: AppColors.status.info.light,
     archived: '#9C27B0',
     violet: '#7C3AED',
-    onViolet: '#FFFFFF'
+    onViolet: '#FFFFFF',
+    // Gris azulado: en oscuro se aclara para que se lea sobre las tarjetas
+    slate: '#607D8B'
   },
   
   typography: {
@@ -283,7 +285,9 @@ export const darkTheme = {
     completed: AppColors.status.info.dark,
     archived: '#CE93D8',
     violet: '#A78BFA',
-    onViolet: '#1B0B3A'
+    onViolet: '#1B0B3A',
+    // Gris azulado: en oscuro se aclara para que se lea sobre las tarjetas
+    slate: '#B0BEC5'
   }
 };
 

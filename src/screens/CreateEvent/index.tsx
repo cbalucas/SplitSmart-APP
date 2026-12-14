@@ -423,9 +423,9 @@ const CreateEventScreen: React.FC = () => {
       cena: '#FF9800',  // Naranja para cena
       trabajo: theme.colors.violet, // Morado para trabajo
       evento: '#F44336',  // Rojo para eventos
-      otro: '#607D8B'     // Gris azulado para otros
+      otro: theme.colors.slate     // Gris azulado para otros
     };
-    const baseColor = colors[category as keyof typeof colors] || '#607D8B';
+    const baseColor = colors[category as keyof typeof colors] || theme.colors.slate;
     return isActive ? theme.colors.primary : baseColor;
   };
 
@@ -584,8 +584,8 @@ const CreateEventScreen: React.FC = () => {
               </View>
               {SHOW_SHARE_CARD && (
                 <View style={styles.configSummaryChip}>
-                  <MaterialCommunityIcons name="share-variant" size={16} color="#607D8B" />
-                  <Text style={[styles.configSummaryText, { color: '#607D8B' }]}>Compartir</Text>
+                  <MaterialCommunityIcons name="share-variant" size={16} color={theme.colors.slate} />
+                  <Text style={[styles.configSummaryText, { color: theme.colors.slate }]}>Compartir</Text>
                 </View>
               )}
               <View style={styles.configSummaryChip}>
@@ -650,11 +650,11 @@ const CreateEventScreen: React.FC = () => {
                 {SHOW_SHARE_CARD && (
                   <View style={{ flex: 1, height: 82 }}>
                     <TouchableOpacity
-                      style={[styles.prefCard, { borderTopColor: '#607D8B' }]}
+                      style={[styles.prefCard, { borderTopColor: theme.colors.slate }]}
                       onPress={() => {}}
                     >
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                        <MaterialCommunityIcons name="share-variant-outline" size={18} color="#607D8B" />
+                        <MaterialCommunityIcons name="share-variant-outline" size={18} color={theme.colors.slate} />
                       </View>
                       <Text numberOfLines={1} style={styles.prefCardTitle}>Compartir</Text>
                     </TouchableOpacity>

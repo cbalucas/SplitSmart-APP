@@ -23,6 +23,8 @@ import { showAlert } from '../services/alertService';
 import { Theme } from '../constants/theme';
 import { LanguageSelector } from './LanguageSelector';
 import { ThemeToggle } from './ThemeToggle';
+import { useDesign } from '../design/designFlag';
+import { type } from '../design/typography';
 
 export interface HeaderBarProps {
   title: string;
@@ -89,19 +91,26 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const { language } = useLanguage();
   const { logout } = useAuth();
   const insets = useSafeAreaInsets();
+  // Diseño nuevo: barra del color de la superficie, sin mayúsculas ni colores por ítem
+  const modern = useDesign('shell');
+  const accent = (color: string) => (modern ? theme.colors.primary : color);
   const containerRef = useRef<View>(null);
   const [overflowVisible, setOverflowVisible] = useState(false);
   const [languageModalVisible, setLanguageModalVisible] = useState(false);
   const [menuTop, setMenuTop] = useState(0);
 
   // Determinar colores dinámicos
-  const dynamicBackgroundColor = useDynamicColors 
-    ? (isDarkMode ? '#00B359' : '#007AFF')
-    : backgroundColor || theme.colors.surface;
-  
-  const dynamicTitleColor = useDynamicColors 
-    ? '#FFFFFF'
-    : titleColor || theme.colors.onSurface;
+  const dynamicBackgroundColor = modern
+    ? theme.colors.surface
+    : useDynamicColors
+      ? (isDarkMode ? '#00B359' : '#007AFF')
+      : backgroundColor || theme.colors.surface;
+
+  const dynamicTitleColor = modern
+    ? theme.colors.onSurface
+    : useDynamicColors
+      ? '#FFFFFF'
+      : titleColor || theme.colors.onSurface;
     
   const styles = createStyles(theme, titleAlignment, dynamicBackgroundColor, isModal, insets.top);
 
@@ -362,50 +371,50 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
         <Pressable style={[styles.dropdownMenu, { backgroundColor: theme.colors.surfaceContainer, top: menuTop }]} onPress={() => {}}>
           {/* Items antes del bloque estándar */}
           {(overflowBeforeItems || []).map((item, i) => (
-            <TouchableOpacity key={`before-${i}`} style={[styles.sheetItem, { borderLeftColor: theme.colors.violet, backgroundColor: theme.colors.surfaceVariant }, item.disabled && { opacity: 0.4 }]} onPress={() => { setOverflowVisible(false); item.onPress(); }} activeOpacity={0.7}>
-              <MaterialCommunityIcons name={item.icon as any} size={22} color={theme.colors.violet} />
+            <TouchableOpacity key={`before-${i}`} style={[styles.sheetItem, { borderLeftColor: theme.colors.violet, backgroundColor: theme.colors.surfaceVariant }, item.disabled && { opacity: 0.4 }, modern && styles.sheetItemModern]} onPress={() => { setOverflowVisible(false); item.onPress(); }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name={item.icon as any} size={22} color={accent(theme.colors.violet)} />
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{item.label}</Text>
             </TouchableOpacity>
           ))}
 
           {showThemeToggle && (
-            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: '#FF9800', backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { toggleTheme(); setOverflowVisible(false); }} activeOpacity={0.7}>
-              <MaterialCommunityIcons name={getThemeIcon() as any} size={22} color="#FF9800" />
+            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: '#FF9800', backgroundColor: theme.colors.surfaceVariant }, modern && styles.sheetItemModern]} onPress={() => { toggleTheme(); setOverflowVisible(false); }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name={getThemeIcon() as any} size={22} color={accent('#FF9800')} />
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{getThemeLabel()}</Text>
             </TouchableOpacity>
           )}
 
           {showLanguageSelector && (
-            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: '#2196F3', backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { setOverflowVisible(false); setTimeout(() => setLanguageModalVisible(true), 300); }} activeOpacity={0.7}>
+            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: '#2196F3', backgroundColor: theme.colors.surfaceVariant }, modern && styles.sheetItemModern]} onPress={() => { setOverflowVisible(false); setTimeout(() => setLanguageModalVisible(true), 300); }} activeOpacity={0.7}>
               <Text style={{ fontSize: 20, lineHeight: 26 }}>{getLanguageFlag()}</Text>
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{ml.language}</Text>
             </TouchableOpacity>
           )}
 
           {showHelp && (
-            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: '#4CAF50', backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { setOverflowVisible(false); onHelpPress?.(); }} activeOpacity={0.7}>
-              <MaterialCommunityIcons name="help-circle-outline" size={22} color="#4CAF50" />
+            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: '#4CAF50', backgroundColor: theme.colors.surfaceVariant }, modern && styles.sheetItemModern]} onPress={() => { setOverflowVisible(false); onHelpPress?.(); }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name="help-circle-outline" size={22} color={accent('#4CAF50')} />
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{ml.help}</Text>
             </TouchableOpacity>
           )}
 
           {rightIcon && (
-            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: theme.colors.violet, backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { setOverflowVisible(false); handleRightPress(); }} activeOpacity={0.7}>
-              <MaterialCommunityIcons name={rightIcon as any} size={22} color={theme.colors.violet} />
+            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: theme.colors.violet, backgroundColor: theme.colors.surfaceVariant }, modern && styles.sheetItemModern]} onPress={() => { setOverflowVisible(false); handleRightPress(); }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name={rightIcon as any} size={22} color={accent(theme.colors.violet)} />
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{rightIconLabel || rightIcon}</Text>
             </TouchableOpacity>
           )}
 
           {rightText && (
-            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: theme.colors.violet, backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { setOverflowVisible(false); handleRightPress(); }} activeOpacity={0.7}>
-              <MaterialCommunityIcons name="text" size={22} color={theme.colors.violet} />
+            <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: theme.colors.violet, backgroundColor: theme.colors.surfaceVariant }, modern && styles.sheetItemModern]} onPress={() => { setOverflowVisible(false); handleRightPress(); }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name="text" size={22} color={accent(theme.colors.violet)} />
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{rightText}</Text>
             </TouchableOpacity>
           )}
 
           {(overflowAfterItems || []).map((item, i) => (
-            <TouchableOpacity key={`after-${i}`} style={[styles.sheetItem, { borderLeftColor: '#607D8B', backgroundColor: theme.colors.surfaceVariant }]} onPress={() => { setOverflowVisible(false); item.onPress(); }} activeOpacity={0.7}>
-              <MaterialCommunityIcons name={item.icon as any} size={22} color="#607D8B" />
+            <TouchableOpacity key={`after-${i}`} style={[styles.sheetItem, { borderLeftColor: theme.colors.slate, backgroundColor: theme.colors.surfaceVariant }, modern && styles.sheetItemModern]} onPress={() => { setOverflowVisible(false); item.onPress(); }} activeOpacity={0.7}>
+              <MaterialCommunityIcons name={item.icon as any} size={22} color={accent(theme.colors.slate)} />
               <Text style={[styles.sheetItemLabel, { color: theme.colors.onSurface }]}>{item.label}</Text>
             </TouchableOpacity>
           ))}
@@ -413,7 +422,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           {showLogout && (
             <>
               <View style={{ height: 1, backgroundColor: theme.colors.outline + '40', marginVertical: 4 }} />
-              <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: '#F44336', backgroundColor: theme.colors.surfaceVariant }]} onPress={() => {
+              <TouchableOpacity style={[styles.sheetItem, { borderLeftColor: '#F44336', backgroundColor: theme.colors.surfaceVariant }, modern && styles.sheetItemModern]} onPress={() => {
                 setOverflowVisible(false);
                 showAlert({
                   type: 'destructive',
@@ -439,7 +448,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
     <>
       <StatusBar
         barStyle={isDarkMode ? 'light-content' : 'dark-content'}
-        backgroundColor={backgroundColor || theme.colors.surface}
+        backgroundColor={modern ? theme.colors.surface : backgroundColor || theme.colors.surface}
       />
       <View
         ref={containerRef}
@@ -467,7 +476,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
             )}
             <View style={styles.titleTextContainer}>
               <Text
-                style={[styles.title, { color: dynamicTitleColor }]}
+                style={[styles.title, { color: dynamicTitleColor }, modern && styles.titleModern]}
                 numberOfLines={1}
                 adjustsFontSizeToFit
                 minimumFontScale={0.7}
@@ -585,6 +594,12 @@ const createStyles = (theme: Theme, titleAlignment: 'left' | 'center' = 'center'
       letterSpacing: 1,
     } as TextStyle,
     
+    titleModern: {
+      ...type.title,
+      textTransform: 'none',
+      letterSpacing: 0,
+    } as TextStyle,
+
     subtitle: {
       ...theme.typography.bodySmall,
       textAlign: titleAlignment,
@@ -629,6 +644,11 @@ const createStyles = (theme: Theme, titleAlignment: 'left' | 'center' = 'center'
       paddingHorizontal: 12,
       gap: 12,
       borderLeftWidth: 4,
+    } as ViewStyle,
+
+    sheetItemModern: {
+      borderLeftWidth: 0,
+      backgroundColor: 'transparent',
     } as ViewStyle,
 
     sheetItemLabel: {

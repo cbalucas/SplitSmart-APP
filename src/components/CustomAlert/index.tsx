@@ -11,6 +11,8 @@ import {
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { registerAlertHandler, registerDismissHandler, AlertOptions, AlertButton, AlertType } from '../../services/alertService';
+import { useDesign } from '../../design/designFlag';
+import { type as scale } from '../../design/typography';
 
 const ACCENT: Record<AlertType, string> = {
   error:       '#D32F2F',
@@ -25,6 +27,15 @@ interface State extends AlertOptions {
   visible: boolean;
 }
 
+const ICONS: Record<AlertType, React.ComponentProps<typeof MaterialCommunityIcons>['name']> = {
+  error:       'alert-circle-outline',
+  destructive: 'alert-outline',
+  warning:     'alert-outline',
+  success:     'check-circle-outline',
+  confirm:     'help-circle-outline',
+  info:        'information-outline',
+};
+
 const DEFAULT_STATE: State = {
   visible: false,
   title: '',
@@ -35,6 +46,7 @@ const DEFAULT_STATE: State = {
 
 export default function CustomAlertContainer() {
   const { theme } = useTheme();
+  const modern = useDesign('shell');
   const [state, setState] = useState<State>(DEFAULT_STATE);
 
   const show = useCallback((options: AlertOptions) => {
@@ -56,6 +68,12 @@ export default function CustomAlertContainer() {
   };
 
   const accentColor = ACCENT[state.type ?? 'info'];
+  // Diseño nuevo: botón principal relleno y cancelar sin borde
+  const actionText = modern ? '#FFFFFF' : accentColor;
+  const actionFill = modern && [styles.btnModern, { backgroundColor: accentColor }];
+  const cancelFill = modern && [styles.btnModern, styles.btnModernCancel];
+  const destructiveFill = modern && [styles.btnModern, styles.btnModernDestructive];
+  const destructiveText = modern ? '#FFFFFF' : '#D32F2F';
   const { width } = Dimensions.get('window');
   const buttons: AlertButton[] = state.buttons?.length
     ? state.buttons
@@ -89,6 +107,7 @@ export default function CustomAlertContainer() {
                 borderColor: accentColor,
                 maxWidth: Math.min(320, width * 0.85),
               },
+              modern && styles.containerModern,
             ]}
           >
             {/* Spinner (modo loading) */}
@@ -104,8 +123,14 @@ export default function CustomAlertContainer() {
             {/* Contenido normal (modo alerta) */}
             {!state.isLoading && (
               <>
+                {modern && (
+                  <View style={styles.iconModern}>
+                    <MaterialCommunityIcons name={ICONS[state.type ?? 'info']} size={36} color={accentColor} />
+                  </View>
+                )}
+
                 {/* Título */}
-                <Text style={[styles.title, { color: theme.colors.onSurface }]}>
+                <Text style={[styles.title, { color: theme.colors.onSurface }, modern && scale.title]}>
                   {state.title}
                 </Text>
 
@@ -117,25 +142,25 @@ export default function CustomAlertContainer() {
                 )}
 
                 {/* Separador */}
-                <View style={[styles.divider, { backgroundColor: theme.colors.outline }]} />
+                <View style={[styles.divider, { backgroundColor: theme.colors.outline }, modern && styles.dividerModern]} />
 
                 {/* Botones */}
                 {isColumn ? (
                   <View style={styles.buttonsColumn}>
                     {regularBtns.map((btn, i) => (
-                      <TouchableOpacity key={i} style={[styles.btn, styles.btnAction, styles.btnColumnItem, { borderColor: accentColor }]} onPress={() => handleButton(btn)}>
-                        {btn.icon && <MaterialCommunityIcons name={btn.icon as any} size={16} color={accentColor} />}
-                        <Text style={[styles.btnText, styles.btnActionText, { color: accentColor }]}>{btn.text}</Text>
+                      <TouchableOpacity key={i} style={[styles.btn, styles.btnAction, styles.btnColumnItem, { borderColor: accentColor }, actionFill]} onPress={() => handleButton(btn)}>
+                        {btn.icon && <MaterialCommunityIcons name={btn.icon as any} size={16} color={actionText} />}
+                        <Text style={[styles.btnText, styles.btnActionText, { color: actionText }]}>{btn.text}</Text>
                       </TouchableOpacity>
                     ))}
                     {destructiveBtn && (
-                      <TouchableOpacity style={[styles.btn, styles.btnDestructive, styles.btnColumnItem]} onPress={() => handleButton(destructiveBtn)}>
-                        {destructiveBtn.icon && <MaterialCommunityIcons name={destructiveBtn.icon as any} size={16} color="#D32F2F" />}
-                        <Text style={[styles.btnText, styles.btnDestructiveText]}>{destructiveBtn.text}</Text>
+                      <TouchableOpacity style={[styles.btn, styles.btnDestructive, styles.btnColumnItem, destructiveFill]} onPress={() => handleButton(destructiveBtn)}>
+                        {destructiveBtn.icon && <MaterialCommunityIcons name={destructiveBtn.icon as any} size={16} color={destructiveText} />}
+                        <Text style={[styles.btnText, styles.btnDestructiveText, modern && { color: destructiveText }]}>{destructiveBtn.text}</Text>
                       </TouchableOpacity>
                     )}
                     {cancelBtn && (
-                      <TouchableOpacity style={[styles.btn, styles.btnCancel, styles.btnColumnItem, { borderColor: theme.colors.outline }]} onPress={() => handleButton(cancelBtn)}>
+                      <TouchableOpacity style={[styles.btn, styles.btnCancel, styles.btnColumnItem, { borderColor: theme.colors.outline }, cancelFill]} onPress={() => handleButton(cancelBtn)}>
                         {cancelBtn.icon && <MaterialCommunityIcons name={cancelBtn.icon as any} size={16} color={theme.colors.onSurfaceVariant} />}
                         <Text style={[styles.btnText, { color: theme.colors.onSurfaceVariant }]}>{cancelBtn.text}</Text>
                       </TouchableOpacity>
@@ -144,21 +169,21 @@ export default function CustomAlertContainer() {
                 ) : (
                   <View style={styles.buttonsRow}>
                     {cancelBtn && (
-                      <TouchableOpacity style={[styles.btn, styles.btnCancel, { borderColor: theme.colors.outline }]} onPress={() => handleButton(cancelBtn)}>
+                      <TouchableOpacity style={[styles.btn, styles.btnCancel, { borderColor: theme.colors.outline }, cancelFill]} onPress={() => handleButton(cancelBtn)}>
                         {cancelBtn.icon && <MaterialCommunityIcons name={cancelBtn.icon as any} size={16} color={theme.colors.onSurfaceVariant} />}
                         <Text style={[styles.btnText, { color: theme.colors.onSurfaceVariant }]}>{cancelBtn.text}</Text>
                       </TouchableOpacity>
                     )}
                     {regularBtns.map((btn, i) => (
-                      <TouchableOpacity key={i} style={[styles.btn, styles.btnAction, { borderColor: accentColor }]} onPress={() => handleButton(btn)}>
-                        {btn.icon && <MaterialCommunityIcons name={btn.icon as any} size={16} color={accentColor} />}
-                        <Text style={[styles.btnText, styles.btnActionText, { color: accentColor }]}>{btn.text}</Text>
+                      <TouchableOpacity key={i} style={[styles.btn, styles.btnAction, { borderColor: accentColor }, actionFill]} onPress={() => handleButton(btn)}>
+                        {btn.icon && <MaterialCommunityIcons name={btn.icon as any} size={16} color={actionText} />}
+                        <Text style={[styles.btnText, styles.btnActionText, { color: actionText }]}>{btn.text}</Text>
                       </TouchableOpacity>
                     ))}
                     {destructiveBtn && (
-                      <TouchableOpacity style={[styles.btn, styles.btnDestructive]} onPress={() => handleButton(destructiveBtn)}>
-                        {destructiveBtn.icon && <MaterialCommunityIcons name={destructiveBtn.icon as any} size={16} color="#D32F2F" />}
-                        <Text style={[styles.btnText, styles.btnDestructiveText]}>{destructiveBtn.text}</Text>
+                      <TouchableOpacity style={[styles.btn, styles.btnDestructive, destructiveFill]} onPress={() => handleButton(destructiveBtn)}>
+                        {destructiveBtn.icon && <MaterialCommunityIcons name={destructiveBtn.icon as any} size={16} color={destructiveText} />}
+                        <Text style={[styles.btnText, styles.btnDestructiveText, modern && { color: destructiveText }]}>{destructiveBtn.text}</Text>
                       </TouchableOpacity>
                     )}
                   </View>
@@ -253,6 +278,27 @@ const styles = StyleSheet.create({
   },
   btnActionText: {
     fontWeight: '700',
+  },
+  containerModern: {
+    borderWidth: 0,
+    borderRadius: 24,
+  },
+  iconModern: {
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  dividerModern: {
+    opacity: 0,
+  },
+  btnModern: {
+    borderRadius: 24,
+    borderWidth: 0,
+  },
+  btnModernCancel: {
+    backgroundColor: 'transparent',
+  },
+  btnModernDestructive: {
+    backgroundColor: '#D32F2F',
   },
   loadingContent: {
     alignItems: 'center',
