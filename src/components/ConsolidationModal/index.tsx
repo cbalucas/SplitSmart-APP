@@ -15,6 +15,7 @@ import HeaderBar from '../HeaderBar';
 import SearchBar from '../SearchBar';
 import Card from '../Card';
 import TutorialOverlay from '../TutorialOverlay';
+import { ModernConsolidationView, ModernDebtor } from './ModernView';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Settlement, ConsolidationAssignment, Participant } from '../../types';
@@ -30,6 +31,8 @@ interface ConsolidationModalProps {
   onConsolidationChange: (assignments: ConsolidationAssignment[]) => void;
   currency: string;
   existingAssignments?: ConsolidationAssignment[];
+  /** Diseño nuevo: misma lógica, presentada como popup */
+  modern?: boolean;
 }
 
 interface DebtSummary {
@@ -46,7 +49,8 @@ export const ConsolidationModal: React.FC<ConsolidationModalProps> = ({
   participants,
   onConsolidationChange,
   currency,
-  existingAssignments = []
+  existingAssignments = [],
+  modern = false
 }) => {
   const { theme } = useTheme();
   const { t } = useLanguage();
@@ -486,6 +490,57 @@ export const ConsolidationModal: React.FC<ConsolidationModalProps> = ({
   );
   const undoCount = selectedToUndo.size;
   const hasChanges = pendingCount > 0 || undoCount > 0;
+
+  if (modern) {
+    const modernDebtors: ModernDebtor[] = filteredDebtors.map(item => {
+      const payerId = getPendingPayer(item.participantId);
+      return {
+        id: item.participantId,
+        name: item.participantName,
+        total: item.totalDebt,
+        settlements: item.settlements,
+        paysFor: isPayerOfSomeone(item.participantId) ? getDebtorNameForPayer(item.participantId) : undefined,
+        payerId: payerId ?? undefined,
+        payerName: participants.find(p => p.id === payerId)?.name,
+        candidates: participants.filter(p =>
+          p.id !== item.participantId &&
+          !pendingAssignments.some(a => a.debtorId === p.id) &&
+          !confirmedAssignments.some(a => a.debtorId === p.id)
+        ),
+      };
+    });
+
+    return (
+      <ModernConsolidationView
+        visible={visible}
+        onClose={onClose}
+        debtors={modernDebtors}
+        showSearch={debtSummaries.length > 5}
+        search={searchQuery}
+        onSearch={setSearchQuery}
+        expandedId={expandedDebtor}
+        onPressDebtor={debtor => {
+          if (debtor.paysFor) {
+            showAlert({
+              type: 'warning',
+              title: t('consolidationModal.blockedPayer.title'),
+              message: (t('consolidationModal.blockedPayer.message') as string).replace('{name}', debtor.name),
+              buttons: [{ text: t('consolidationModal.blockedPayer.ok'), style: 'cancel' }],
+            });
+            return;
+          }
+          toggleDebtorExpansion(debtor.id);
+        }}
+        onAssign={handleAssignPayment}
+        confirmed={confirmedAssignments}
+        selectedToUndo={selectedToUndo}
+        onToggleUndo={toggleUndo}
+        onToggleAll={toggleSelectAllUndo}
+        canApply={hasChanges}
+        onApply={handleApplyConsolidation}
+      />
+    );
+  }
 
   return (
     <Modal

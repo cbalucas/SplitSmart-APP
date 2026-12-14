@@ -1819,7 +1819,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
         a: r.amount, ip: r.is_paid ? 1 : 0, pa: r.paid_at || undefined, es: r.event_status, n: r.notes || undefined,
         rc: ReceiptStorageService.cloudRefFor('settlement', { id: r.id, event_id: eventId, receipt_image: r.receipt_image }) })),
       ca: (extras.consolidations || []).map((r: any) => ({ p: r.payer_id, pn: r.payer_name, d: r.debtor_id, dn: r.debtor_name })),
-      ac: (extras.activities || []).map((r: any) => ({ id: r.id, t: r.title, d: r.description || undefined, pos: r.position ?? 0, cb: r.created_by_user_id || undefined })),
+      ac: (extras.activities || []).map((r: any) => ({ id: r.id, t: r.title, d: r.description || undefined, ic: r.icon || undefined, pos: r.position ?? 0, cb: r.created_by_user_id || undefined })),
       ap: (extras.activityParticipants || []).map((r: any) => ({ id: r.id, aid: r.activity_id, pid: r.participant_id })),
     };
   }, []);

@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, TouchableOpacity, Image, Alert } from 'react-na
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import ReceiptImage from './ReceiptImage';
+import { formatMoney } from '../utils/amount';
 import { useTheme } from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
 
@@ -19,6 +20,8 @@ interface SettlementItemProps {
   onTogglePaid: (settlementId: string, isPaid: boolean) => void;
   onUpdateReceipt: (settlementId: string, imageUri: string | null) => void;
   disabled?: boolean;
+  /** Diseño nuevo: fila plana (va dentro de una tarjeta) y monto con separador de miles */
+  modern?: boolean;
 }
 
 export const SettlementItem: React.FC<SettlementItemProps> = ({
@@ -26,7 +29,8 @@ export const SettlementItem: React.FC<SettlementItemProps> = ({
   currency,
   onTogglePaid,
   onUpdateReceipt,
-  disabled = false
+  disabled = false,
+  modern = false
 }) => {
   const { theme } = useTheme();
   const { t } = useLanguage();
@@ -156,7 +160,7 @@ export const SettlementItem: React.FC<SettlementItemProps> = ({
   });
 
   return (
-    <View style={styles.container}>
+    <View style={[styles.container, modern && { paddingVertical: 10, borderRadius: 0, marginBottom: 0 }]}>
       <TouchableOpacity 
         style={styles.checkboxContainer}
         onPress={handleTogglePaid}
@@ -178,7 +182,7 @@ export const SettlementItem: React.FC<SettlementItemProps> = ({
           <Text style={{ fontWeight: '600' }}>{settlement.toParticipantName}</Text>
         </Text>
         <Text style={styles.amount}>
-          {currency} ${settlement.amount.toFixed(2)}
+          {currency} ${modern ? formatMoney(settlement.amount) : settlement.amount.toFixed(2)}
         </Text>
       </View>
 

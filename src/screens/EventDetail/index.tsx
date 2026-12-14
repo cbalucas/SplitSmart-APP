@@ -43,13 +43,24 @@ import * as ImagePicker from 'expo-image-picker';
 import ReceiptImage from '../../components/ReceiptImage';
 import { createStyles } from './styles';
 import TutorialOverlay from '../../components/TutorialOverlay';
+import { useDesign } from '../../design/designFlag';
+import { EventMenu } from '../Home/modern/EventMenu';
+import { ModernTabBar, Notice, StatusNotice } from './modern/ModernShell';
+import { ModernSummaryView, SummaryAction } from './modern/ModernSummaryView';
+import { modernStrings } from './modern/strings';
+import { ModernOrganizationView } from './modern/ModernOrganizationView';
+import { ActivityDialogs } from './modern/ActivityDialogs';
+import { ShareDialog, ShareSelection } from './modern/ShareDialog';
+import { SummaryDialogs } from './modern/SummaryDialogs';
 
 export default function EventDetailScreen() {
   const navigation = useNavigation();
   const route = useRoute();
   const { theme } = useTheme();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const styles = createStyles(theme);
+  const isModern = useDesign('eventDetail');
+  const ms = modernStrings[language] ?? modernStrings.es;
   
     const { 
     events, 
@@ -104,6 +115,7 @@ export default function EventDetailScreen() {
   const [editingActivity, setEditingActivity] = useState<Activity | null>(null);
   const [activityTitleInput, setActivityTitleInput] = useState('');
   const [activityDescInput, setActivityDescInput] = useState('');
+  const [activityIconInput, setActivityIconInput] = useState(''); // vacío = automático
   const [activityAssigneeIds, setActivityAssigneeIds] = useState<Set<string>>(new Set());
   const [isSavingActivity, setIsSavingActivity] = useState(false);
   // Modal de asignación de participantes (al presionar la card)
@@ -138,6 +150,8 @@ export default function EventDetailScreen() {
   const edExpensesRef = useRef<View>(null);
   const edParticipantActionsRef = useRef<View>(null);
   const edEventActionsRef = useRef<View>(null);
+  const edOrgBarRef = useRef<View>(null);
+  const edOrgListRef = useRef<View>(null);
 
   const [editingParticipant, setEditingParticipant] = useState<Participant | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
@@ -289,6 +303,19 @@ export default function EventDetailScreen() {
       if (!seen) { setEdTourStep(0); setEdTourVisible(true); }
     }).catch(() => {});
   }, []);
+
+  // El diseño nuevo tiene su propio tour: se muestra solo la primera vez
+  const [modernTourStep, setModernTourStep] = useState<number | null>(null);
+  useEffect(() => {
+    if (!isModern) return;
+    AsyncStorage.getItem('splitsmart_eventdetail_tour_modern_seen')
+      .then(seen => {
+        if (seen) return;
+        setModernTourStep(0);
+        return AsyncStorage.setItem('splitsmart_eventdetail_tour_modern_seen', 'true');
+      })
+      .catch(() => {});
+  }, [isModern]);
 
   const loadEventData = useCallback(async () => {
     if (!eventId) return;
@@ -1245,8 +1272,49 @@ export default function EventDetailScreen() {
     }
   };
 
-  const handleShareSummary = () => {
-    if (!event) return;
+  /** Abre WhatsApp con el texto; si no se puede, lo deja en el portapapeles */
+  const sendToWhatsApp = (body: string, label: string) => {
+    if (!body) return;
+    const message = `${body}\n*Realizado con SplitSmart.*\n_Descarga tu app_`;
+
+    const encodedMessage = encodeURIComponent(message);
+    const whatsappUrl = Platform.OS === 'web'
+      ? `https://web.whatsapp.com/send?text=${encodedMessage}`
+      : `whatsapp://send?text=${encodedMessage}`;
+
+    if (Platform.OS === 'web') {
+      Linking.openURL(whatsappUrl);
+      return;
+    }
+
+    const copyInstead = (title: string) => {
+      Clipboard.setString(message);
+      showAlert({ type: 'warning', title, message: `${label} ${t('message.copiedToClipboard')}`, buttons: [{ text: t('ok') }] });
+    };
+    Linking.canOpenURL(whatsappUrl)
+      .then((supported) => {
+        if (supported) return Linking.openURL(whatsappUrl);
+        copyInstead(t('message.whatsappNotAvailable'));
+      })
+      .catch((err) => {
+        console.error('Error opening WhatsApp:', err);
+        copyInstead(t('message.whatsappError'));
+      });
+  };
+
+  const handleShareSummary = () => sendToWhatsApp(buildSummaryMessage(), t('summary.title'));
+  const handleShareOrganization = () => sendToWhatsApp(buildOrganizationMessage(), t('organization.title'));
+  const handleShareEvent = () => sendToWhatsApp(buildEventMessage(), t('events.title'));
+
+  /** Diseño nuevo: las cuentas y la organización pueden ir juntas en un solo mensaje */
+  const handleShareSelection = ({ account, organization }: ShareSelection) => {
+    const accountMessage = account === 'summary' ? buildSummaryMessage() : account === 'detail' ? buildEventMessage() : '';
+    const label = account === 'summary' ? t('summary.title') : account === 'detail' ? t('events.title') : t('organization.title');
+    sendToWhatsApp([accountMessage, organization ? buildOrganizationMessage() : ''].filter(Boolean).join('\n\n'), label);
+  };
+
+  const buildSummaryMessage = (): string => {
+    if (!event) return '';
 
     const totalAmount = calculateTotalExpenses();
     const primaryParticipants = eventParticipants.filter((p: any) => !p.parentParticipantId);
@@ -1325,40 +1393,12 @@ export default function EventDetailScreen() {
       message += `━━━━━━━\n`;
     }
 
-    message += `\n*Realizado con SplitSmart.*\n_Descarga tu app_`;
-
-    // Enviar directamente a WhatsApp
-    const encodedMessage = encodeURIComponent(message);
-    const whatsappUrl = Platform.OS === 'web'
-      ? `https://web.whatsapp.com/send?text=${encodedMessage}`
-      : `whatsapp://send?text=${encodedMessage}`;
-
-    if (Platform.OS === 'web') {
-      Linking.openURL(whatsappUrl);
-      return;
-    }
-
-    Linking.canOpenURL(whatsappUrl)
-      .then((supported) => {
-        if (supported) {
-          return Linking.openURL(whatsappUrl);
-        } else {
-          // Si WhatsApp no está disponible, copiar al portapapeles como fallback
-          Clipboard.setString(message);
-          showAlert({ type: 'warning', title: t('message.whatsappNotAvailable'), message: `${t('summary.title')} ${t('message.copiedToClipboard')}`, buttons: [{ text: t('ok') }] });
-        }
-      })
-      .catch((err) => {
-        console.error('Error opening WhatsApp:', err);
-        // Si hay error, copiar al portapapeles como fallback
-        Clipboard.setString(message);
-        showAlert({ type: 'warning', title: t('message.whatsappError'), message: `${t('summary.title')} ${t('message.copiedToClipboard')}`, buttons: [{ text: t('ok') }] });
-      });
+    return message;
   };
 
   // Compartir la organización (tareas + participantes) por WhatsApp
-  const handleShareOrganization = () => {
-    if (!event) return;
+  const buildOrganizationMessage = (): string => {
+    if (!event) return '';
 
     let message = `📋 ${t('organization.shareTitle')} - ${event.name.toUpperCase()}\n`;
     message += `━━━━━━━\n`;
@@ -1391,36 +1431,11 @@ export default function EventDetailScreen() {
     }
 
     message += `━━━━━━━\n`;
-    message += `\n*Realizado con SplitSmart.*\n_Descarga tu app_`;
-
-    const encodedMessage = encodeURIComponent(message);
-    const whatsappUrl = Platform.OS === 'web'
-      ? `https://web.whatsapp.com/send?text=${encodedMessage}`
-      : `whatsapp://send?text=${encodedMessage}`;
-
-    if (Platform.OS === 'web') {
-      Linking.openURL(whatsappUrl);
-      return;
-    }
-
-    Linking.canOpenURL(whatsappUrl)
-      .then((supported) => {
-        if (supported) {
-          return Linking.openURL(whatsappUrl);
-        } else {
-          Clipboard.setString(message);
-          showAlert({ type: 'warning', title: t('message.whatsappNotAvailable'), message: `${t('organization.title')} ${t('message.copiedToClipboard')}`, buttons: [{ text: t('ok') }] });
-        }
-      })
-      .catch((err) => {
-        console.error('Error opening WhatsApp:', err);
-        Clipboard.setString(message);
-        showAlert({ type: 'warning', title: t('message.whatsappError'), message: `${t('organization.title')} ${t('message.copiedToClipboard')}`, buttons: [{ text: t('ok') }] });
-      });
+    return message;
   };
 
-  const handleShareEvent = () => {
-    if (!event) return;
+  const buildEventMessage = (): string => {
+    if (!event) return '';
 
     const totalAmount = calculateTotalExpenses();
     
@@ -1556,35 +1571,7 @@ export default function EventDetailScreen() {
       message += `${t('eventDetail.shareNoExpenses')}\n`;
     }
 
-    message += `\n*Realizado con SplitSmart.*\n_Descarga tu app_`;
-
-    // Enviar directamente a WhatsApp
-    const encodedMessage = encodeURIComponent(message);
-    const whatsappUrl = Platform.OS === 'web'
-      ? `https://web.whatsapp.com/send?text=${encodedMessage}`
-      : `whatsapp://send?text=${encodedMessage}`;
-
-    if (Platform.OS === 'web') {
-      Linking.openURL(whatsappUrl);
-      return;
-    }
-
-    Linking.canOpenURL(whatsappUrl)
-      .then((supported) => {
-        if (supported) {
-          return Linking.openURL(whatsappUrl);
-        } else {
-          // Si WhatsApp no está disponible, copiar al portapapeles como fallback
-          Clipboard.setString(message);
-          showAlert({ type: 'warning', title: t('message.whatsappNotAvailable'), message: `${t('events.title')} ${t('message.copiedToClipboard')}`, buttons: [{ text: t('ok') }] });
-        }
-      })
-      .catch((err) => {
-        console.error('Error opening WhatsApp:', err);
-        // Si hay error, copiar al portapapeles como fallback
-        Clipboard.setString(message);
-        showAlert({ type: 'warning', title: t('message.whatsappError'), message: `${t('events.title')} ${t('message.copiedToClipboard')}`, buttons: [{ text: t('ok') }] });
-      });
+    return message;
   };
 
   // =====================================================
@@ -1845,6 +1832,7 @@ export default function EventDetailScreen() {
       { key: 'gastos',        title: t('expenses.title'),     icon: 'cash'              as const, color: '#FF9800' },
       { key: 'organizacion',  title: t('organization.title'), icon: 'clipboard-list-outline' as const, color: '#FF6F00' },
     ];
+    if (isModern) return <ModernTabBar tabs={TABS} active={activeTab} onSelect={setActiveTab} />;
     return (
       <View style={styles.tabBar}>
         {TABS.map((tab) => {
@@ -2796,7 +2784,310 @@ export default function EventDetailScreen() {
     );
   };
 
+  const openQRInvite = () => {
+    // Compartir/exportar el evento usa la nube: solo con cuenta de Google (usuario online).
+    if (!isOnlineUser) {
+      showAlert({ type: 'warning', title: t('eventDetail.qrRequiresOnlineTitle'), message: t('eventDetail.qrRequiresOnlineDesc'), buttons: [{ text: 'OK' }] });
+      return;
+    }
+    setShowQRModal(true);
+  };
+
+  const shareOptions = [
+    { key: 'summary', icon: 'whatsapp' as const, color: '#25D366', label: t('eventDetail.shareSummaryLabel'), sub: 'WhatsApp', onPress: handleShareSummary, disabled: false },
+    { key: 'detail', icon: 'whatsapp' as const, color: '#25D366', label: t('eventDetail.shareEventLabel'), sub: 'WhatsApp', onPress: handleShareEvent, disabled: false },
+    {
+      key: 'qr', icon: 'qrcode' as const, color: theme.colors.violet, label: t('eventDetail.qrInviteButton'),
+      sub: `${t('eventDetail.qrPermissionEdit')} / ${t('eventDetail.qrPermissionView')}`,
+      disabled: !isOnlineUser,
+      onPress: openQRInvite,
+    },
+    { key: 'org', icon: 'whatsapp' as const, color: '#FF6F00', label: t('organization.shareWhatsapp'), sub: 'WhatsApp', onPress: handleShareOrganization, disabled: false },
+  ];
+
+  // Deja cerrar el menú antes de abrir WhatsApp / otro modal / un aviso
+  const runShareOption = (action: () => void) => {
+    setShowShareMenu(false);
+    setTimeout(action, 250);
+  };
+
+  const getPendingSettlements = (): Settlement[] => getDisplaySettlements()
+    .filter((s: Settlement) => !s.isPaid)
+    .sort((a, b) => {
+      if (frozenSettlementOrder.length > 0) {
+        const ai = frozenSettlementOrder.indexOf(a.id);
+        const bi = frozenSettlementOrder.indexOf(b.id);
+        return (ai === -1 ? 9999 : ai) - (bi === -1 ? 9999 : bi);
+      }
+      const dc = a.fromParticipantName.localeCompare(b.fromParticipantName);
+      if (dc !== 0) return dc;
+      return b.amount - a.amount;
+    });
+
+  const getPaidSettlements = () => dbSettlements
+    .filter((s: any) => s.isPaid)
+    .sort((a: any, b: any) => {
+      if (a.paidAt && b.paidAt) return new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime();
+      return 0;
+    });
+
+  /** Deudas que desaparecen porque el pagador asignado es el mismo acreedor */
+  const getForgivenSettlements = () => {
+    if (consolidationAssignments.length === 0 || showOriginalView) return [];
+    const assignMap: { [debtorId: string]: string } = {};
+    consolidationAssignments.forEach((a: any) => { assignMap[a.debtorId] = a.payerId; });
+    return dbSettlements.filter((s: any) => {
+      const actualPayer = assignMap[s.fromParticipantId] || s.fromParticipantId;
+      return actualPayer === s.toParticipantId && s.fromParticipantId !== s.toParticipantId;
+    });
+  };
+
+  const getForgivenNote = () => {
+    const forgivenCount = settlements.length - consolidatedSettlements.length;
+    if (forgivenCount <= 0) return '';
+    const totalOriginal = settlements.reduce((sum, s) => sum + s.amount, 0);
+    const totalConsolidated = consolidatedSettlements.reduce((sum, s) => sum + s.amount, 0);
+    const savings = totalOriginal - totalConsolidated;
+    return `\n${t('eventDetail.forgivenPayments', { count: forgivenCount, plural: forgivenCount > 1 ? 's' : '', amount: savings.toLocaleString() })}`;
+  };
+
+  const getConsolidationSummary = () =>
+    `${t('eventDetail.consolidationSummary', { count: consolidationAssignments.length })} • ` +
+    `${showOriginalView ? t('eventDetail.viewOriginalLabel') : t('eventDetail.viewConsolidatedLabel')}${getForgivenNote()}`;
+
+  /** Consolidaciones agrupadas por quién paga */
+  const getPayerGroups = () => {
+    const groups = consolidationAssignments.reduce((acc, assignment) => {
+      const payerId = assignment.payerId;
+      if (!acc[payerId]) {
+        acc[payerId] = { payerId: assignment.payerId, payerName: assignment.payerName, debtors: [] };
+      }
+      // Monto que el pagador cubre por este deudor, según las liquidaciones guardadas
+      let totalDebtorAmount = 0;
+      if (dbSettlements && Array.isArray(dbSettlements)) {
+        totalDebtorAmount = dbSettlements
+          .filter(s => s && s.fromParticipantId === assignment.debtorId && typeof s.amount === 'number')
+          .reduce((sum, s) => sum + (s.amount || 0), 0);
+      }
+      acc[payerId].debtors.push({ debtorId: assignment.debtorId, debtorName: assignment.debtorName, amount: totalDebtorAmount });
+      return acc;
+    }, {} as Record<string, { payerId: string; payerName: string; debtors: { debtorId: string; debtorName: string; amount: number }[] }>);
+    return Object.values(groups) as { payerId: string; payerName: string; debtors: { debtorId: string; debtorName: string; amount: number }[] }[];
+  };
+
+  const togglePayerList = (payerId: string) => {
+    setExpandedPayerLists(prev => {
+      const next = new Set(prev);
+      if (next.has(payerId)) next.delete(payerId); else next.add(payerId);
+      return next;
+    });
+  };
+
+  /** Cuánto puso cada participante (solo quienes pagaron algo), de mayor a menor */
+  const getParticipantTotals = () => eventParticipants
+    .map(participant => {
+      const total = eventExpenses
+        .filter(expense => expense.payerId === participant.id)
+        .reduce((sum, expense) => sum + expense.amount, 0);
+      return { id: participant.id, name: participant.name, total, percentage: (total / calculateTotalExpenses()) * 100 };
+    })
+    .filter(p => p.total > 0)
+    .sort((a, b) => b.total - a.total);
+
+  const startUndo = () => { setAllowUndoPayments(true); setSelectedUndoIds(new Set()); };
+  const cancelUndo = () => { setAllowUndoPayments(false); setSelectedUndoIds(new Set()); };
+
+  const toggleUndoSelection = (id: string) => {
+    if (!allowUndoPayments) return;
+    setSelectedUndoIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllUndo = () => {
+    const paid = getPaidSettlements();
+    setSelectedUndoIds(paid.every((s: any) => selectedUndoIds.has(s.id))
+      ? new Set()
+      : new Set(paid.map((s: any) => s.id)));
+  };
+
+  const confirmUndo = async () => {
+    for (const id of selectedUndoIds) {
+      await handleToggleSettlementPaid(id, false, true);
+    }
+    cancelUndo();
+  };
+
+  const viewReceipt = (uri: string) => {
+    setSelectedImage(uri);
+    setShowImageModal(true);
+  };
+
+  const [showStateMenu, setShowStateMenu] = useState(false);
+
+  // Igual que al compartir: primero se cierra el menú y después se abre el aviso
+  const runStateChange = (action: () => void) => {
+    setShowStateMenu(false);
+    setTimeout(action, 250);
+  };
+
+  /** Cambios posibles según el estado actual del evento (solo para el dueño) */
+  const getStateOptions = () => {
+    if (isClosed) {
+      return [{ icon: 'lock-open-outline' as const, color: '#2196F3', label: t('events.reactivate'), hint: ms.reactivateHint, onPress: () => runStateChange(handleReactivateEvent) }];
+    }
+    return [
+      isLocked
+        ? { icon: 'lock-open-outline' as const, color: '#2196F3', label: t('events.unlock'), hint: ms.unlockHint, onPress: () => runStateChange(handleToggleLock) }
+        : { icon: 'lock-outline' as const, color: '#2196F3', label: t('events.lock'), hint: ms.lockHint, onPress: () => runStateChange(handleToggleLock) },
+      { icon: 'archive-outline' as const, color: '#FF9800', label: t('events.close'), hint: ms.closeHint, onPress: () => runStateChange(handleCloseEvent) },
+    ];
+  };
+
+  const handleGenerateQR = async () => {
+    try {
+      setShareLoading(true);
+      const { shareId: newShareId, shortCode: newCode } = await createShareLink(eventId, qrPermission);
+      setShareId(newShareId);
+      setShortCode(newCode);
+    } catch (err: any) {
+      showAlert({ type: 'error', title: t('common.error'), message: shareErrorMessage(err), buttons: [{ text: 'OK' }] });
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const handleRefreshQR = async () => {
+    if (!shareId) return;
+    try {
+      setShareLoading(true);
+      await refreshShareLink(shareId, eventId, qrPermission);
+      showAlert({ type: 'success', title: '✅', message: t('eventDetail.qrRefreshed'), buttons: [{ text: 'OK' }] });
+    } catch (err: any) {
+      showAlert({ type: 'error', title: t('common.error'), message: shareErrorMessage(err), buttons: [{ text: 'OK' }] });
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const handleCopyCode = () => {
+    if (!shortCode) return;
+    Clipboard.setString(shortCode);
+    showAlert({ type: 'success', title: '✅', message: t('eventDetail.qrCodeCopied'), buttons: [{ text: 'OK' }] });
+  };
+
+  const handleCopyLink = () => {
+    Clipboard.setString(`splitsmart://join?share=${shareId}`);
+    showAlert({ type: 'success', title: '✅', message: t('eventDetail.qrLinkCopied'), buttons: [{ text: 'OK' }] });
+  };
+
+  const handleNewQRPermission = () => { setShareId(null); setShortCode(null); };
+
+  const renderModernSummary = () => {
+    if (!event) return null;
+
+    const status = isClosed
+      ? { label: t('events.archived'), color: theme.colors.onSurfaceVariant, icon: 'archive-outline' as const }
+      : isLocked
+        ? { label: t('events.locked'), color: theme.colors.warning, icon: 'lock-outline' as const }
+        : { label: t('events.active'), color: theme.colors.success, icon: 'check-circle-outline' as const };
+
+    const actions: SummaryAction[] = [
+      { key: 'share', icon: 'share-variant', color: '#25D366', label: t('events.share'), onPress: () => setShowShareMenu(true) },
+    ];
+    if (canManageEvent) actions.push({ key: 'state', icon: status.icon, color: status.color, label: `${ms.state} (${status.label})`, onPress: () => setShowStateMenu(true) });
+
+    const hasConsolidation = consolidationAssignments.length > 0;
+    const reduction = settlements.length - consolidatedSettlements.length;
+    const categoryTotal = eventStats.totalExpenses;
+
+    return (
+      <View style={styles.tabContent}>
+        <ModernSummaryView
+          strings={ms}
+          infoRef={edInfoRef}
+          actionsRef={edEventActionsRef}
+          settlementsRef={edSettlementsRef}
+          event={event}
+          status={status}
+          shared={isSharedEvent ? {
+            icon: sharedRole === 'editor' ? 'account-edit' : 'eye-outline',
+            color: sharedRole === 'editor' ? theme.colors.violet : '#2196F3',
+            title: t('eventDetail.sharedEventBanner'),
+            text: sharedRole === 'editor' ? t('eventDetail.qrPermissionEditDesc') : t('eventDetail.qrPermissionViewDesc'),
+          } : undefined}
+          total={calculateTotalExpenses()}
+          participantCount={eventParticipants.length}
+          expenseCount={eventExpenses.length}
+          actions={actions}
+          pending={getPendingSettlements()}
+          pendingNotice={!isClosed && !isLocked ? ms.dynamicTransfers : undefined}
+          paymentsDisabled={event.status === 'archived' || isViewerReadOnly}
+          onTogglePaid={handleToggleSettlementPaid}
+          onUpdateReceipt={handleUpdateSettlementReceipt}
+          onConsolidate={settlements.length > 1 && !isClosed ? () => setShowConsolidationModal(true) : undefined}
+          consolidation={hasConsolidation && settlements.length > 1 && !isClosed ? {
+            showOriginal: showOriginalView,
+            summary: getConsolidationSummary(),
+            onToggleView: handleToggleView,
+            onClear: handleClearConsolidations,
+          } : undefined}
+          forgiven={getForgivenSettlements()}
+          paid={getPaidSettlements()}
+          canUndo={!isViewerReadOnly && !isClosed}
+          undoMode={allowUndoPayments}
+          selectedUndoIds={selectedUndoIds}
+          onStartUndo={startUndo}
+          onCancelUndo={cancelUndo}
+          onToggleUndo={toggleUndoSelection}
+          onToggleAllUndo={toggleAllUndo}
+          onConfirmUndo={confirmUndo}
+          onViewReceipt={viewReceipt}
+          payerGroups={hasConsolidation ? getPayerGroups() : []}
+          optimization={reduction > 0 ? { before: settlements.length, after: consolidatedSettlements.length } : undefined}
+          open={{ consolidation: isConsolidationSectionExpanded, participants: isParticipantStatsExpanded, categories: isCategoryStatsExpanded }}
+          onToggleOpen={section => {
+            if (section === 'consolidation') setIsConsolidationSectionExpanded(v => !v);
+            else if (section === 'participants') setIsParticipantStatsExpanded(v => !v);
+            else setIsCategoryStatsExpanded(v => !v);
+          }}
+          expandedPayers={expandedPayerLists}
+          onTogglePayer={togglePayerList}
+          participantTotals={getParticipantTotals()}
+          categoryTotals={Object.entries(eventStats.categoryTotals).map(([category, total]) => ({
+            name: category.charAt(0).toUpperCase() + category.slice(1),
+            total,
+            percentage: (total / categoryTotal) * 100,
+          }))}
+        />
+
+        <ShareDialog
+          visible={showShareMenu}
+          strings={ms}
+          eventName={event.name}
+          hasActivities={eventActivities.length > 0}
+          canInvite={isOnlineUser}
+          onSend={selection => runShareOption(() => handleShareSelection(selection))}
+          onInvite={() => runShareOption(openQRInvite)}
+          onClose={() => setShowShareMenu(false)}
+        />
+
+        <EventMenu
+          visible={showStateMenu}
+          title={ms.stateTitle}
+          subtitle={`${ms.stateNow}: ${status.label}`}
+          closeLabel={ms.cancel}
+          actions={getStateOptions()}
+          onClose={() => setShowStateMenu(false)}
+        />
+      </View>
+    );
+  };
+
   const renderResumenTab = () => {
+    if (isModern) return renderModernSummary();
     return (
     <View style={styles.tabContent}>
       <ScrollView style={{ flex: 1 }}>
@@ -2986,24 +3277,7 @@ export default function EventDetailScreen() {
           >
             <View style={{ backgroundColor: theme.colors.surface, borderTopLeftRadius: 20, borderTopRightRadius: 20, padding: 16, paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
               <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.onSurface, marginBottom: 12 }}>{t('events.share')}</Text>
-              {[
-                { key: 'summary', icon: 'whatsapp' as const, color: '#25D366', label: t('eventDetail.shareSummaryLabel'), sub: 'WhatsApp', onPress: handleShareSummary, disabled: false },
-                { key: 'detail', icon: 'whatsapp' as const, color: '#25D366', label: t('eventDetail.shareEventLabel'), sub: 'WhatsApp', onPress: handleShareEvent, disabled: false },
-                {
-                  key: 'qr', icon: 'qrcode' as const, color: theme.colors.violet, label: t('eventDetail.qrInviteButton'),
-                  sub: `${t('eventDetail.qrPermissionEdit')} / ${t('eventDetail.qrPermissionView')}`,
-                  disabled: !isOnlineUser,
-                  onPress: () => {
-                    // Compartir/exportar el evento usa la nube: solo con cuenta de Google (usuario online).
-                    if (!isOnlineUser) {
-                      showAlert({ type: 'warning', title: t('eventDetail.qrRequiresOnlineTitle'), message: t('eventDetail.qrRequiresOnlineDesc'), buttons: [{ text: 'OK' }] });
-                      return;
-                    }
-                    setShowQRModal(true);
-                  },
-                },
-                { key: 'org', icon: 'whatsapp' as const, color: '#FF6F00', label: t('organization.shareWhatsapp'), sub: 'WhatsApp', onPress: handleShareOrganization, disabled: false },
-              ].map((opt) => (
+              {shareOptions.map((opt) => (
                 <TouchableOpacity
                   key={opt.key}
                   style={{
@@ -3012,11 +3286,7 @@ export default function EventDetailScreen() {
                     borderWidth: 1, borderColor: opt.color + '40', opacity: opt.disabled ? 0.45 : 1,
                   }}
                   activeOpacity={0.7}
-                  onPress={() => {
-                    setShowShareMenu(false);
-                    // deja cerrar el menú antes de abrir WhatsApp / otro modal / un aviso
-                    setTimeout(() => opt.onPress(), 250);
-                  }}
+                  onPress={() => runShareOption(opt.onPress)}
                 >
                   <MaterialCommunityIcons name={opt.icon} size={24} color={opt.color} />
                   <View style={{ flex: 1 }}>
@@ -3092,13 +3362,7 @@ export default function EventDetailScreen() {
               <Text style={[styles.consolidationSummaryText, { color: theme.colors.onSurfaceVariant }]}>
                 {t('eventDetail.consolidationSummary', { count: consolidationAssignments.length })} •{' '}
                 {showOriginalView ? t('eventDetail.viewOriginalLabel') : t('eventDetail.viewConsolidatedLabel')}
-                {(() => {
-                  const forgivenCount = settlements.length - consolidatedSettlements.length;
-                  const totalOriginal = settlements.reduce((sum, s) => sum + s.amount, 0);
-                  const totalConsolidated = consolidatedSettlements.reduce((sum, s) => sum + s.amount, 0);
-                  const savings = totalOriginal - totalConsolidated;
-                  return forgivenCount > 0 ? `\n${t('eventDetail.forgivenPayments', { count: forgivenCount, plural: forgivenCount > 1 ? 's' : '', amount: savings.toLocaleString() })}` : '';
-                })()}
+                {getForgivenNote()}
               </Text>
             </View>
           </View>
@@ -3106,18 +3370,7 @@ export default function EventDetailScreen() {
 
         {/* ══ Sub-sección PENDIENTES ══ */}
         {(() => {
-          const pendingSettlements = getDisplaySettlements()
-            .filter((s: Settlement) => !s.isPaid)
-            .sort((a, b) => {
-              if (frozenSettlementOrder.length > 0) {
-                const ai = frozenSettlementOrder.indexOf(a.id);
-                const bi = frozenSettlementOrder.indexOf(b.id);
-                return (ai === -1 ? 9999 : ai) - (bi === -1 ? 9999 : bi);
-              }
-              const dc = a.fromParticipantName.localeCompare(b.fromParticipantName);
-              if (dc !== 0) return dc;
-              return b.amount - a.amount;
-            });
+          const pendingSettlements = getPendingSettlements();
           return (
             <>
               {/* Separador + pill Pendientes */}
@@ -3159,12 +3412,7 @@ export default function EventDetailScreen() {
 
               {/* Liquidaciones condonadas — auto-resueltas por consolidación */}
               {consolidationAssignments.length > 0 && !showOriginalView && (() => {
-                const assignMap: { [debtorId: string]: string } = {};
-                consolidationAssignments.forEach((a: any) => { assignMap[a.debtorId] = a.payerId; });
-                const forgivenSettlements = dbSettlements.filter((s: any) => {
-                  const actualPayer = assignMap[s.fromParticipantId] || s.fromParticipantId;
-                  return actualPayer === s.toParticipantId && s.fromParticipantId !== s.toParticipantId;
-                });
+                const forgivenSettlements = getForgivenSettlements();
                 if (forgivenSettlements.length === 0) return null;
                 return (
                   <View style={{ marginTop: 12 }}>
@@ -3213,12 +3461,7 @@ export default function EventDetailScreen() {
 
         {/* ══ Sub-sección PAGADAS ══ */}
         {(() => {
-          const paidSettlements = dbSettlements
-            .filter((s: any) => s.isPaid)
-            .sort((a: any, b: any) => {
-              if (a.paidAt && b.paidAt) return new Date(b.paidAt).getTime() - new Date(a.paidAt).getTime();
-              return 0;
-            });
+          const paidSettlements = getPaidSettlements();
           if (paidSettlements.length === 0) return null;
           const allPaidSelected = paidSettlements.every((s: any) => selectedUndoIds.has(s.id));
           return (
@@ -3235,7 +3478,7 @@ export default function EventDetailScreen() {
                 {!allowUndoPayments && !isViewerReadOnly && !isClosed && (
                   <TouchableOpacity
                     style={{ backgroundColor: theme.colors.surfaceVariant, width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' }}
-                    onPress={() => { setAllowUndoPayments(true); setSelectedUndoIds(new Set()); }}
+                    onPress={startUndo}
                     activeOpacity={0.7}
                   >
                     <MaterialCommunityIcons name="undo-variant" size={14} color={theme.colors.onSurfaceVariant} />
@@ -3248,13 +3491,7 @@ export default function EventDetailScreen() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
                   <TouchableOpacity
                     style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
-                    onPress={() => {
-                      if (allPaidSelected) {
-                        setSelectedUndoIds(new Set());
-                      } else {
-                        setSelectedUndoIds(new Set(paidSettlements.map((s: any) => s.id)));
-                      }
-                    }}
+                    onPress={toggleAllUndo}
                     activeOpacity={0.7}
                   >
                     <MaterialCommunityIcons
@@ -3273,13 +3510,7 @@ export default function EventDetailScreen() {
                     {selectedUndoIds.size > 0 && (
                       <TouchableOpacity
                         style={{ backgroundColor: theme.colors.error, width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' }}
-                        onPress={async () => {
-                          for (const id of selectedUndoIds) {
-                            await handleToggleSettlementPaid(id, false, true);
-                          }
-                          setSelectedUndoIds(new Set());
-                          setAllowUndoPayments(false);
-                        }}
+                        onPress={confirmUndo}
                         activeOpacity={0.8}
                       >
                         <MaterialCommunityIcons name="undo-variant" size={20} color="#fff" />
@@ -3287,7 +3518,7 @@ export default function EventDetailScreen() {
                     )}
                     <TouchableOpacity
                       style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.outline + '25' }}
-                      onPress={() => { setAllowUndoPayments(false); setSelectedUndoIds(new Set()); }}
+                      onPress={cancelUndo}
                     >
                       <MaterialCommunityIcons name="close" size={20} color={theme.colors.onSurface} />
                     </TouchableOpacity>
@@ -3302,14 +3533,7 @@ export default function EventDetailScreen() {
                   <TouchableOpacity
                     key={`paid_${s.id}_${idx}`}
                     activeOpacity={allowUndoPayments ? 0.7 : 1}
-                    onPress={() => {
-                      if (!allowUndoPayments) return;
-                      setSelectedUndoIds(prev => {
-                        const next = new Set(prev);
-                        if (next.has(s.id)) next.delete(s.id); else next.add(s.id);
-                        return next;
-                      });
-                    }}
+                    onPress={() => toggleUndoSelection(s.id)}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -3412,47 +3636,8 @@ export default function EventDetailScreen() {
               try {
                 console.log('🔍 Debug consolidación - dbSettlements:', dbSettlements?.length, 'assignments:', consolidationAssignments?.length);
               
-              // Agrupar consolidaciones por pagador
-              const groupedByPayer = consolidationAssignments.reduce((acc, assignment) => {
-                const payerId = assignment.payerId;
-                if (!acc[payerId]) {
-                  acc[payerId] = {
-                    payerId: assignment.payerId,
-                    payerName: assignment.payerName,
-                    debtors: []
-                  };
-                }
-                
-                // Buscar el monto que el pagador paga por este deudor en los settlements de DB
-                // Usar una búsqueda más segura con validación
-                let totalDebtorAmount = 0;
-                if (dbSettlements && Array.isArray(dbSettlements)) {
-                  const debtorSettlements = dbSettlements.filter(s => 
-                    s && s.fromParticipantId === assignment.debtorId && typeof s.amount === 'number'
-                  );
-                  totalDebtorAmount = debtorSettlements.reduce((sum, s) => sum + (s.amount || 0), 0);
-                }
-                
-                acc[payerId].debtors.push({
-                  debtorId: assignment.debtorId,
-                  debtorName: assignment.debtorName,
-                  amount: totalDebtorAmount
-                });
-                return acc;
-              }, {} as Record<string, { payerId: string; payerName: string; debtors: { debtorId: string; debtorName: string; amount: number }[] }>);
 
-              const togglePayerList = (payerId: string) => {
-                const newExpanded = new Set(expandedPayerLists);
-                if (newExpanded.has(payerId)) {
-                  newExpanded.delete(payerId);
-                } else {
-                  newExpanded.add(payerId);
-                }
-                setExpandedPayerLists(newExpanded);
-              };
-
-              return Object.values(groupedByPayer).map((group) => {
-                const typedGroup = group as {payerId: string, payerName: string, debtors: {debtorId: string, debtorName: string, amount: number}[]};
+              return getPayerGroups().map((typedGroup) => {
                 const isExpanded = expandedPayerLists.has(typedGroup.payerId);
                 const debtorCount = typedGroup.debtors.length;
 
@@ -3638,23 +3823,9 @@ export default function EventDetailScreen() {
 
       {/* Gastos por Participante */}
       {(() => {
-        // Calcular gastos por participante (solo los que han pagado)
-        const participantExpenses = eventParticipants.reduce((acc, participant) => {
-          const participantExpenseTotal = eventExpenses
-            .filter(expense => expense.payerId === participant.id)
-            .reduce((sum, expense) => sum + expense.amount, 0);
-          
-          if (participantExpenseTotal > 0) {
-            acc[participant.id] = {
-              name: participant.name,
-              total: participantExpenseTotal,
-              percentage: (participantExpenseTotal / calculateTotalExpenses()) * 100
-            };
-          }
-          return acc;
-        }, {} as Record<string, {name: string, total: number, percentage: number}>);
+        const participantTotals = getParticipantTotals();
 
-        return Object.keys(participantExpenses).length > 0 && (
+        return participantTotals.length > 0 && (
           <Card style={{ marginBottom: 16, marginHorizontal: 16, borderTopWidth: 4, borderTopColor: '#4CAF50', overflow: 'hidden' }}>
             <TouchableOpacity
               style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
@@ -3671,10 +3842,8 @@ export default function EventDetailScreen() {
             </TouchableOpacity>
             {isParticipantStatsExpanded && (
               <View style={{ marginTop: 12 }}>
-            {Object.entries(participantExpenses)
-              .sort(([,a], [,b]) => b.total - a.total)
-              .map(([participantId, data]) => (
-                <React.Fragment key={participantId}>
+            {participantTotals.map((data) => (
+                <React.Fragment key={data.id}>
                   <View style={styles.categoryItem}>
                   <View style={styles.categoryInfo}>
                     <Text style={styles.categoryName}>
@@ -3960,6 +4129,7 @@ export default function EventDetailScreen() {
     setEditingActivity(null);
     setActivityTitleInput('');
     setActivityDescInput('');
+    setActivityIconInput('');
     setActivityAssigneeIds(new Set());
     setShowActivityModal(true);
   };
@@ -3968,6 +4138,7 @@ export default function EventDetailScreen() {
     setEditingActivity(activity);
     setActivityTitleInput(activity.title);
     setActivityDescInput(activity.description || '');
+    setActivityIconInput(activity.icon || '');
     setShowActivityModal(true);
   };
 
@@ -3993,7 +4164,7 @@ export default function EventDetailScreen() {
     try {
       const description = activityDescInput.trim();
       if (editingActivity) {
-        await updateActivity(editingActivity.id, { title, description });
+        await updateActivity(editingActivity.id, { title, description, icon: activityIconInput });
       } else {
         const now = new Date().toISOString();
         await addActivity({
@@ -4001,6 +4172,7 @@ export default function EventDetailScreen() {
           eventId,
           title,
           description,
+          icon: activityIconInput || undefined,
           position: eventActivities.length,
           createdByUserId: user?.id,
           createdAt: now,
@@ -4195,6 +4367,7 @@ export default function EventDetailScreen() {
       setNewTemplateName('');
     } catch (e) {
       console.error('Error saving template:', e);
+      showAlert({ type: 'error', title: t('common.error'), message: (e as any)?.message || '' });
     }
   };
 
@@ -4238,6 +4411,7 @@ export default function EventDetailScreen() {
       setEditingTemplate(null);
     } catch (e) {
       console.error('Error saving template editor:', e);
+      showAlert({ type: 'error', title: t('common.error'), message: (e as any)?.message || '' });
     } finally {
       setIsSavingTemplate(false);
     }
@@ -4299,7 +4473,38 @@ export default function EventDetailScreen() {
     );
   };
 
+  const toggleAllActivities = () => {
+    const all = eventActivities.length > 0 && eventActivities.every((a) => selectedActivityIds.has(a.id));
+    setSelectedActivityIds(all ? new Set() : new Set(eventActivities.map((a) => a.id)));
+  };
+
   const renderOrganizacionTab = () => {
+    if (isModern) {
+      return (
+        <View style={styles.tabContent}>
+          <ModernOrganizationView
+            strings={ms}
+            barRef={edOrgBarRef}
+            listRef={edOrgListRef}
+            activities={eventActivities}
+            editable={isEditable}
+            nameOf={id => getParticipantById(id)?.name}
+            selectMode={isActivitySelectMode}
+            selectedIds={selectedActivityIds}
+            onStartSelect={enterActivitySelectMode}
+            onCancelSelect={exitActivitySelectMode}
+            onToggleSelect={toggleActivitySelection}
+            onToggleAll={toggleAllActivities}
+            onDeleteSelected={handleBulkDeleteActivities}
+            onAdd={openAddActivity}
+            onTemplates={openTemplateModal}
+            onAssign={openAssignModal}
+            onEdit={openEditActivity}
+            onDelete={handleDeleteActivity}
+          />
+        </View>
+      );
+    }
     const allSelected = eventActivities.length > 0 && eventActivities.every((a) => selectedActivityIds.has(a.id));
     return (
       <View style={styles.tabContent}>
@@ -4313,9 +4518,7 @@ export default function EventDetailScreen() {
                 <>
                   <TouchableOpacity
                     style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}
-                    onPress={() =>
-                      setSelectedActivityIds(allSelected ? new Set() : new Set(eventActivities.map((a) => a.id)))
-                    }
+                    onPress={toggleAllActivities}
                     activeOpacity={0.7}
                   >
                     <MaterialCommunityIcons
@@ -4454,6 +4657,20 @@ export default function EventDetailScreen() {
     );
   };
 
+  /** Por qué no se puede cargar o editar en esta pestaña (el aviso de "solo vista" va aparte) */
+  const renderStatusNotice = () => {
+    const what = ({ participantes: ms.whatParticipants, gastos: ms.whatExpenses, organizacion: ms.whatActivities } as Record<string, string>)[activeTab];
+    if (!isModern || !what || isEditable || isViewerReadOnly) return null;
+    const text = (!canManageEvent ? ms.onlyOwner : isClosed ? ms.toReactivate : ms.toUnlock).replace('{what}', what);
+    return (
+      <StatusNotice
+        title={isClosed ? ms.closedTitle : isLocked ? ms.lockedTitle : ms.otherTitle}
+        text={text.charAt(0).toUpperCase() + text.slice(1)}
+        color={isClosed ? theme.colors.onSurfaceVariant : theme.colors.warning}
+      />
+    );
+  };
+
   const renderTabContent = () => {
     switch (activeTab) {
       case 'gastos':
@@ -4551,21 +4768,31 @@ export default function EventDetailScreen() {
         <HeaderBar
           title={event.name}
           titleAlignment="left"
-          showBackButton={Platform.OS === 'web'}
-          onLeftPress={Platform.OS === 'web' ? () => navigation.goBack() : undefined}
+          showBackButton={!isModern && Platform.OS === 'web'}
+          onLeftPress={!isModern && Platform.OS === 'web' ? () => navigation.goBack() : undefined}
           showThemeToggle={true}
           showLanguageSelector={true}
           showHelp={true}
           showLogout={true}
           useDynamicColors={true}
           elevation={true}
-          onHelpPress={() => { setActiveTab('resumen'); setEdTourStep(0); setEdTourVisible(true); }}
+          onHelpPress={() => {
+            setActiveTab('resumen');
+            if (isModern) setModernTourStep(0);
+            else { setEdTourStep(0); setEdTourVisible(true); }
+          }}
         />
       </View>
       
       <View style={[styles.safeContent, { paddingBottom: Math.max(insets.bottom, 20) }]}>
         {/* Banner de solo lectura (evento compartido con rol viewer) */}
-        {isViewerReadOnly && (
+        {isModern && isViewerReadOnly && (
+          <Notice icon="eye-outline" color={theme.colors.warning} text={t('message.sharedViewerReadOnlyDesc')} />
+        )}
+        {isModern && isSharedEditor && (
+          <Notice icon="pencil-outline" color={theme.colors.primary} text={t('message.sharedEditorNoParticipants')} />
+        )}
+        {!isModern && isViewerReadOnly && (
           <View style={{
             flexDirection: 'row',
             alignItems: 'center',
@@ -4587,7 +4814,7 @@ export default function EventDetailScreen() {
         )}
 
         {/* Banner informativo (evento compartido con rol editor) */}
-        {isSharedEditor && (
+        {!isModern && isSharedEditor && (
           <View style={{
             flexDirection: 'row',
             alignItems: 'center',
@@ -4612,12 +4839,24 @@ export default function EventDetailScreen() {
         {renderTabBar()}
 
         {/* Tab Content */}
+        {renderStatusNotice()}
         {renderTabContent()}
+
+        {/* Sin flecha en el título: en web se vuelve desde abajo (en Android, con el botón atrás) */}
+        {isModern && Platform.OS === 'web' && (
+          <TouchableOpacity
+            style={{ marginHorizontal: 16, marginTop: 8, minHeight: 48, borderRadius: 24, borderWidth: 1, borderColor: theme.colors.outline, alignItems: 'center', justifyContent: 'center' }}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+          >
+            <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.onSurface }}>{ms.backToEvents}</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* Tour guiado */}
       <TutorialOverlay
-        visible={edTourVisible}
+        visible={edTourVisible && !isModern}
         steps={[
           { ref: edInfoRef,               titleKey: 'tour.eventdetail.info.title',           descKey: 'tour.eventdetail.info.desc',           popupPosition: 'below' },
           { ref: edEventActionsRef,       titleKey: 'tour.eventdetail.eventActions.title',   descKey: 'tour.eventdetail.eventActions.desc',   popupPosition: 'above' },
@@ -4632,6 +4871,20 @@ export default function EventDetailScreen() {
         onPrev={handleEdTourPrev}
         onClose={handleEdTourClose}
       />
+      <TutorialOverlay
+        visible={isModern && modernTourStep !== null}
+        steps={[
+          { ref: edInfoRef,         titleKey: 'tour.eventDetailModern.info.title',        descKey: 'tour.eventDetailModern.info.desc',        popupPosition: 'below', onBeforeShow: () => setActiveTab('resumen') },
+          { ref: edEventActionsRef, titleKey: 'tour.eventDetailModern.actions.title',     descKey: 'tour.eventDetailModern.actions.desc',     popupPosition: 'below' },
+          { ref: edSettlementsRef,  titleKey: 'tour.eventDetailModern.settlements.title', descKey: 'tour.eventDetailModern.settlements.desc', popupPosition: 'center', onBeforeShow: () => setActiveTab('resumen') },
+          { ref: edOrgListRef,      titleKey: 'tour.eventDetailModern.activities.title',  descKey: 'tour.eventDetailModern.activities.desc',  popupPosition: 'center', onBeforeShow: () => setActiveTab('organizacion'), delay: 350 },
+          ...(isEditable ? [{ ref: edOrgBarRef, titleKey: 'tour.eventDetailModern.activityBar.title', descKey: 'tour.eventDetailModern.activityBar.desc', popupPosition: 'above' as const }] : []),
+        ]}
+        currentStep={modernTourStep ?? 0}
+        onNext={() => setModernTourStep(step => (step ?? 0) + 1)}
+        onPrev={() => setModernTourStep(step => Math.max(0, (step ?? 0) - 1))}
+        onClose={() => { setModernTourStep(null); setActiveTab('resumen'); }}
+      />
 
       {/* Add Participant Modal */}
       <AddParticipantModal
@@ -4644,7 +4897,7 @@ export default function EventDetailScreen() {
 
       {/* Modal Agregar/Editar Actividad (Organización) */}
       <Modal
-        visible={showActivityModal}
+        visible={showActivityModal && !isModern}
         animationType="slide"
         transparent
         onRequestClose={() => setShowActivityModal(false)}
@@ -4710,7 +4963,7 @@ export default function EventDetailScreen() {
 
       {/* Modal Asignar Participantes a una tarea (al presionar la card) */}
       <Modal
-        visible={showAssignModal}
+        visible={showAssignModal && !isModern}
         animationType="slide"
         transparent
         onRequestClose={() => setShowAssignModal(false)}
@@ -4771,7 +5024,7 @@ export default function EventDetailScreen() {
 
       {/* Modal Selección de Plantilla (Organización) */}
       <Modal
-        visible={showTemplateModal}
+        visible={showTemplateModal && !isModern}
         animationType="slide"
         transparent
         onRequestClose={() => setShowTemplateModal(false)}
@@ -4836,7 +5089,7 @@ export default function EventDetailScreen() {
 
       {/* Modal Editor de Plantilla (crear/editar tareas) */}
       <Modal
-        visible={showTemplateEditor}
+        visible={showTemplateEditor && !isModern}
         animationType="slide"
         transparent
         onRequestClose={() => setShowTemplateEditor(false)}
@@ -4904,7 +5157,7 @@ export default function EventDetailScreen() {
 
       {/* Modal Guardar Plantilla (nombre) */}
       <Modal
-        visible={showSaveTemplateModal}
+        visible={showSaveTemplateModal && !isModern}
         animationType="fade"
         transparent
         onRequestClose={() => setShowSaveTemplateModal(false)}
@@ -4943,6 +5196,101 @@ export default function EventDetailScreen() {
           </View>
         </View>
       </Modal>
+
+      {isModern && (
+        <ActivityDialogs
+          strings={ms}
+          form={{
+            visible: showActivityModal,
+            editing: !!editingActivity,
+            title: activityTitleInput,
+            description: activityDescInput,
+            saving: isSavingActivity,
+            icon: activityIconInput,
+            onIcon: setActivityIconInput,
+            onTitle: setActivityTitleInput,
+            onDescription: setActivityDescInput,
+            onSave: handleSaveActivity,
+            onDelete: () => editingActivity && handleDeleteActivity(editingActivity),
+            onClose: () => setShowActivityModal(false),
+          }}
+          assign={{
+            visible: showAssignModal,
+            title: assignActivity?.title || '',
+            description: assignActivity?.description,
+            people: eventParticipants.filter((p) => !p.parentParticipantId),
+            selected: activityAssigneeIds,
+            disabled: isViewerReadOnly,
+            saving: isSavingAssign,
+            onToggle: toggleActivityAssignee,
+            onSave: handleSaveAssign,
+            onClose: () => setShowAssignModal(false),
+          }}
+          templates={{
+            visible: showTemplateModal,
+            items: customTemplates,
+            applying: applyingTemplate,
+            canSaveCurrent: eventActivities.length > 0,
+            onApply: applyTemplateTasks,
+            onNew: () => openTemplateEditor(null),
+            onEdit: openTemplateEditor,
+            onDelete: handleDeleteTemplate,
+            onSaveCurrent: handleSaveCurrentAsTemplate,
+            onClose: () => setShowTemplateModal(false),
+          }}
+          editor={{
+            visible: showTemplateEditor,
+            editing: !!editingTemplate,
+            name: templateEditorName,
+            tasks: templateEditorTasks,
+            newTask: templateEditorNewTask,
+            saving: isSavingTemplate,
+            onName: setTemplateEditorName,
+            onNewTask: setTemplateEditorNewTask,
+            onAddTask: addTemplateEditorTask,
+            onRemoveTask: removeTemplateEditorTask,
+            onSave: saveTemplateEditor,
+            onClose: () => setShowTemplateEditor(false),
+          }}
+          saveAs={{
+            visible: showSaveTemplateModal,
+            name: newTemplateName,
+            onName: setNewTemplateName,
+            onSave: confirmSaveTemplate,
+            onClose: () => setShowSaveTemplateModal(false),
+          }}
+        />
+      )}
+
+      {isModern && (
+        <SummaryDialogs
+          strings={ms}
+          close={{
+            visible: showCloseWithPendingModal,
+            pendingCount: dbSettlements.filter((s: any) => !s.isPaid).length,
+            comment: closeComment,
+            onComment: setCloseComment,
+            onConfirm: confirmCloseWithPending,
+            onClose: () => setShowCloseWithPendingModal(false),
+          }}
+          qr={{
+            visible: showQRModal,
+            isOnline: isOnlineUser,
+            shareId,
+            shortCode,
+            permission: qrPermission,
+            loading: shareLoading,
+            onPermission: setQrPermission,
+            onGenerate: handleGenerateQR,
+            onRefresh: handleRefreshQR,
+            onCopyCode: handleCopyCode,
+            onCopyLink: handleCopyLink,
+            onNewPermission: handleNewQRPermission,
+            onClose: () => setShowQRModal(false),
+          }}
+          receipt={{ visible: showImageModal, uri: selectedImage, onClose: () => setShowImageModal(false) }}
+        />
+      )}
 
       {/* Modal de Edición de Participante */}
       <Modal
@@ -5130,7 +5478,7 @@ export default function EventDetailScreen() {
 
       {/* Modal de Visualización de Imagen */}
       <Modal
-        visible={showImageModal}
+        visible={showImageModal && !isModern}
         transparent={true}
         animationType="fade"
         onRequestClose={() => setShowImageModal(false)}
@@ -5179,6 +5527,7 @@ export default function EventDetailScreen() {
 
       {/* Modal de Consolidación */}
       <ConsolidationModal
+        modern={isModern}
         visible={showConsolidationModal}
         onClose={() => setShowConsolidationModal(false)}
         settlements={consolidatedSettlements.length > 0 ? consolidatedSettlements : settlements}
@@ -5192,7 +5541,7 @@ export default function EventDetailScreen() {
       <Modal
         animationType="slide"
         transparent={true}
-        visible={showCloseWithPendingModal}
+        visible={showCloseWithPendingModal && !isModern}
         onRequestClose={() => setShowCloseWithPendingModal(false)}
       >
         <View style={styles.closeWithPendingOverlay}>
@@ -5243,7 +5592,7 @@ export default function EventDetailScreen() {
 
       {/* ── Modal QR de Invitación ─────────────────────────────── */}
       <Modal
-        visible={showQRModal}
+        visible={showQRModal && !isModern}
         transparent
         animationType="fade"
         onRequestClose={() => setShowQRModal(false)}
@@ -5324,18 +5673,7 @@ export default function EventDetailScreen() {
                         alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 8,
                       }}
                       disabled={shareLoading}
-                      onPress={async () => {
-                        try {
-                          setShareLoading(true);
-                          const { shareId: newShareId, shortCode: newCode } = await createShareLink(eventId, qrPermission);
-                          setShareId(newShareId);
-                          setShortCode(newCode);
-                        } catch (err: any) {
-                          showAlert({ type: 'error', title: t('common.error'), message: shareErrorMessage(err), buttons: [{ text: 'OK' }] });
-                        } finally {
-                          setShareLoading(false);
-                        }
-                      }}
+                      onPress={handleGenerateQR}
                       activeOpacity={0.8}
                     >
                       {shareLoading
@@ -5384,10 +5722,7 @@ export default function EventDetailScreen() {
                           {t('eventDetail.qrCodeLabel')}
                         </Text>
                         <TouchableOpacity
-                          onPress={() => {
-                            Clipboard.setString(shortCode);
-                            showAlert({ type: 'success', title: '✅', message: t('eventDetail.qrCodeCopied'), buttons: [{ text: 'OK' }] });
-                          }}
+                          onPress={handleCopyCode}
                           activeOpacity={0.7}
                           style={{
                             flexDirection: 'row', alignItems: 'center', gap: 10,
@@ -5417,17 +5752,7 @@ export default function EventDetailScreen() {
                           flexDirection: 'row', justifyContent: 'center', gap: 6,
                         }}
                         disabled={shareLoading}
-                        onPress={async () => {
-                          try {
-                            setShareLoading(true);
-                            await refreshShareLink(shareId, eventId, qrPermission);
-                            showAlert({ type: 'success', title: '✅', message: t('eventDetail.qrRefreshed'), buttons: [{ text: 'OK' }] });
-                          } catch (err: any) {
-                            showAlert({ type: 'error', title: t('common.error'), message: shareErrorMessage(err), buttons: [{ text: 'OK' }] });
-                          } finally {
-                            setShareLoading(false);
-                          }
-                        }}
+                        onPress={handleRefreshQR}
                         activeOpacity={0.7}
                       >
                         {shareLoading
@@ -5445,10 +5770,7 @@ export default function EventDetailScreen() {
                           borderWidth: 1, borderColor: theme.colors.outline,
                           flexDirection: 'row', justifyContent: 'center', gap: 6,
                         }}
-                        onPress={() => {
-                          Clipboard.setString(`splitsmart://join?share=${shareId}`);
-                          showAlert({ type: 'success', title: '✅', message: t('eventDetail.qrLinkCopied'), buttons: [{ text: 'OK' }] });
-                        }}
+                        onPress={handleCopyLink}
                         activeOpacity={0.7}
                       >
                         <MaterialCommunityIcons name="content-copy" size={16} color={theme.colors.onSurfaceVariant} />
@@ -5461,7 +5783,7 @@ export default function EventDetailScreen() {
                     {/* Nuevo QR con otro permiso */}
                     <TouchableOpacity
                       style={{ marginTop: 10, alignItems: 'center', paddingVertical: 6 }}
-                      onPress={() => { setShareId(null); setShortCode(null); }}
+                      onPress={handleNewQRPermission}
                       activeOpacity={0.7}
                     >
                       <Text style={{ fontSize: 12, color: theme.colors.violet, fontWeight: '600' }}>

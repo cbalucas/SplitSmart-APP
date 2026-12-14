@@ -161,6 +161,7 @@ export interface Activity {
   eventId: string;
   title: string;
   description?: string;              // detalle opcional de la tarea
+  icon?: string;                     // ícono elegido a mano; vacío = automático según el título
   position?: number;                 // orden dentro del evento
   createdByUserId?: string;
   createdAt?: string;

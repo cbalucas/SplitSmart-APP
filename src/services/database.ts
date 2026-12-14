@@ -652,6 +652,15 @@ class DatabaseService implements IDatabaseService {
         }
       }
 
+      // Migration: ícono elegido para una actividad
+      try {
+        await this.db.execAsync('ALTER TABLE activities ADD COLUMN icon TEXT');
+      } catch (error: any) {
+        if (!error.message?.includes('duplicate column name') && !error.message?.includes('no such table')) {
+          console.error('❌ Error adding icon to activities:', error);
+        }
+      }
+
       // Migration: Add supabase_user_id to users table (vinculación con Supabase Auth)
       try {
         await this.db.execAsync('ALTER TABLE users ADD COLUMN supabase_user_id TEXT');
@@ -1138,6 +1147,7 @@ class DatabaseService implements IDatabaseService {
           event_id TEXT NOT NULL,
           title TEXT NOT NULL,
           description TEXT,
+          icon TEXT,
           position INTEGER DEFAULT 0,
           created_by_user_id TEXT,
           created_at TEXT,
@@ -1620,9 +1630,9 @@ class DatabaseService implements IDatabaseService {
           const actId = isCloudShare && ac.id ? ac.id : generateId();
           idMap[ac.id] = actId;
           await db.runAsync(
-            `INSERT OR IGNORE INTO activities (id, event_id, title, description, position, created_by_user_id, created_at, updated_at, sync_status)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-            [actId, newEventId, ac.t, ac.d || null, ac.pos ?? 0, ac.cb || null, now, now, importSyncStatus]
+            `INSERT OR IGNORE INTO activities (id, event_id, title, description, icon, position, created_by_user_id, created_at, updated_at, sync_status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [actId, newEventId, ac.t, ac.d || null, ac.ic || null, ac.pos ?? 0, ac.cb || null, now, now, importSyncStatus]
           );
         }
         for (const ap of (payload.ap || [])) {
@@ -1782,6 +1792,7 @@ class DatabaseService implements IDatabaseService {
       eventId: row.event_id,
       title: row.title,
       description: row.description || undefined,
+      icon: row.icon || undefined,
       position: row.position ?? 0,
       createdByUserId: row.created_by_user_id || undefined,
       createdAt: row.created_at || undefined,
@@ -1813,13 +1824,14 @@ class DatabaseService implements IDatabaseService {
     if (!this.db) throw new Error('Database not initialized');
     const now = new Date().toISOString();
     await this.db.runAsync(
-      `INSERT INTO activities (id, event_id, title, description, position, created_by_user_id, created_at, updated_at, sync_status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+      `INSERT INTO activities (id, event_id, title, description, icon, position, created_by_user_id, created_at, updated_at, sync_status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
       [
         activity.id,
         activity.eventId,
         activity.title,
         activity.description || null,
+        activity.icon || null,
         activity.position ?? 0,
         activity.createdByUserId || null,
         activity.createdAt || now,
@@ -1838,6 +1850,7 @@ class DatabaseService implements IDatabaseService {
     const values: any[] = [];
     if (updates.title !== undefined) { fields.push('title = ?'); values.push(updates.title); }
     if (updates.description !== undefined) { fields.push('description = ?'); values.push(updates.description || null); }
+    if (updates.icon !== undefined) { fields.push('icon = ?'); values.push(updates.icon || null); }
     if (updates.position !== undefined) { fields.push('position = ?'); values.push(updates.position); }
     fields.push('updated_at = ?'); values.push(now);
     fields.push(`sync_status = 'pending'`);

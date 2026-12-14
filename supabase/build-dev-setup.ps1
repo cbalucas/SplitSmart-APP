@@ -1,7 +1,7 @@
 # Une los scripts necesarios para una base NUEVA en un solo archivo para pegar
 # en el SQL Editor del proyecto DEV: supabase/_dev-setup-all.sql
 # Uso (desde la raiz del repo):  .\supabase\build-dev-setup.ps1
-$orden = @('01-schema.sql','02-rls.sql','07-lww-sync.sql','08-shared-collaboration.sql','09-receipts-storage.sql','11-delete-account.sql')
+$orden = @('01-schema.sql','02-rls.sql','07-lww-sync.sql','08-shared-collaboration.sql','09-receipts-storage.sql','11-delete-account.sql','12-add-activity-icon.sql')
 $salida = Join-Path $PSScriptRoot '_dev-setup-all.sql'
 $txt = foreach ($f in $orden) {
     "-- ===== $f =====`n" + (Get-Content (Join-Path $PSScriptRoot $f) -Raw -Encoding UTF8) + "`n"

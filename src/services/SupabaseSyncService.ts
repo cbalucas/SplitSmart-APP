@@ -530,18 +530,18 @@ export class SupabaseSyncService implements ISyncService {
           event_id: a.event_id,
           title: a.title,
           description: a.description || null,
+          icon: a.icon || null,
           position: a.position ?? 0,
           created_by_user_id: this._cloudUserRef(a.created_by_user_id, userId, localIds),
           created_at: a.created_at || new Date().toISOString(),
           updated_at: a.updated_at || new Date().toISOString(),
         }));
 
-        const { error: actError } = await supabase
-          .from('activities')
-          .upsert(activitiesToUpsert, { onConflict: 'id' });
+        const { error: actError, pendingIconIds } = await this._upsertActivities(activitiesToUpsert);
 
         if (!actError) {
-          await this._markSynced(db, 'activities', pendingActivities.map(a => a.id));
+          // Las que tienen un ícono que la nube todavía no puede guardar quedan pendientes
+          await this._markSynced(db, 'activities', pendingActivities.map(a => a.id).filter(id => !pendingIconIds.has(id)));
           pushed += pendingActivities.length;
         } else {
           console.warn('⚠️ SyncPush activities error:', actError.message);
@@ -951,17 +951,19 @@ export class SupabaseSyncService implements ISyncService {
       if (cloudActivities) {
         for (const a of cloudActivities) {
           const localA: any = await db.getFirstAsync(
-            `SELECT sync_status, updated_at FROM activities WHERE id = ?`, [a.id]
+            `SELECT sync_status, updated_at, icon FROM activities WHERE id = ?`, [a.id]
           );
           if (!this._remoteWins(localA, a.updated_at)) continue;
 
           await db.runAsync(
             `INSERT OR REPLACE INTO activities (
-              id, event_id, title, description, position, created_by_user_id,
+              id, event_id, title, description, icon, position, created_by_user_id,
               created_at, updated_at, sync_status
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
             [
-              a.id, a.event_id, a.title, a.description ?? null, a.position ?? 0, a.created_by_user_id ?? null,
+              // Si la nube todavía no tiene la columna icon, se conserva el elegido en el equipo
+              a.id, a.event_id, a.title, a.description ?? null, (a.icon === undefined ? localA?.icon : a.icon) ?? null,
+              a.position ?? 0, a.created_by_user_id ?? null,
               a.created_at, a.updated_at,
             ]
           );
@@ -1247,6 +1249,20 @@ export class SupabaseSyncService implements ISyncService {
     }
     if (deleted > 0) console.log(`🗑️ pushDeletions: ${deleted} eliminaciones propagadas a Supabase`);
     return deleted;
+  }
+
+  /**
+   * Sube actividades. Si la nube todavía no tiene la columna "icon"
+   * (falta correr supabase/12-add-activity-icon.sql), sube el resto sin ella para no
+   * frenar la sincronización, y devuelve cuáles quedaron con el ícono sin subir.
+   */
+  private async _upsertActivities(rows: any[]): Promise<{ error: any; pendingIconIds: Set<string> }> {
+    const { error } = await supabase.from('activities').upsert(rows, { onConflict: 'id' });
+    if (!error || !/\bicon\b/.test(error.message || '')) return { error, pendingIconIds: new Set() };
+
+    console.warn('⚠️ Falta la columna activities.icon en Supabase: se sube sin ícono');
+    const retry = await supabase.from('activities').upsert(rows.map(({ icon, ...row }) => row), { onConflict: 'id' });
+    return { error: retry.error, pendingIconIds: new Set(rows.filter(r => r.icon).map(r => r.id)) };
   }
 
   // ─── Helper: marcar registros como 'synced' en SQLite ─────────────────────
@@ -1973,13 +1989,14 @@ export class SupabaseSyncService implements ISyncService {
           event_id: a.event_id,
           title: a.title,
           description: a.description || null,
+          icon: a.icon || null,
           position: a.position ?? 0,
           created_by_user_id: this._cloudUserRef(a.created_by_user_id, userId, localIds),
           created_at: a.created_at || new Date().toISOString(),
           updated_at: a.updated_at || new Date().toISOString(),
         }));
         const { error } = activitiesToUpsert.length > 0
-          ? await supabase.from('activities').upsert(activitiesToUpsert, { onConflict: 'id' })
+          ? await this._upsertActivities(activitiesToUpsert)
           : { error: null };
         if (!error) { pushed += activitiesToPush.length; this._ledgerAdd(ledger, 'activities', activitiesToPush); }
         else {
@@ -2285,11 +2302,13 @@ export class SupabaseSyncService implements ISyncService {
         for (const a of cloudActivities) {
           cloudActivityIds.push(a.id);
           if (!(await this._remoteWinsWeb(db, 'activities', a.id, a.updated_at))) continue;
+          const localActivity: any = await db.get('activities', a.id);
           await db.put('activities', {
             id: a.id,
             event_id: a.event_id,
             title: a.title,
             description: a.description ?? null,
+            icon: (a.icon === undefined ? localActivity?.icon : a.icon) ?? null,
             position: a.position ?? 0,
             created_by_user_id: a.created_by_user_id ?? null,
             created_at: a.created_at,

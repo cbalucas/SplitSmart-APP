@@ -594,7 +594,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
       for (const ac of (payload.ac || [])) {
         const actId = isCloudShare && ac.id ? ac.id : uuidv4();
         idMap[ac.id] = actId;
-        await putRow('activities', { id: actId, event_id: newEventId, title: ac.t, description: ac.d || null, position: ac.pos ?? 0, created_by_user_id: ac.cb || null, created_at: now, updated_at: now, sync_status: importSyncStatus });
+        await putRow('activities', { id: actId, event_id: newEventId, title: ac.t, description: ac.d || null, icon: ac.ic || null, position: ac.pos ?? 0, created_by_user_id: ac.cb || null, created_at: now, updated_at: now, sync_status: importSyncStatus });
       }
       for (const ap of (payload.ap || [])) {
         const actId = idMap[ap.aid];
@@ -735,6 +735,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
         eventId: row.event_id,
         title: row.title,
         description: row.description || undefined,
+        icon: row.icon || undefined,
         position: row.position ?? 0,
         createdByUserId: row.created_by_user_id || undefined,
         createdAt: row.created_at || undefined,
@@ -754,6 +755,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
       event_id: activity.eventId,
       title: activity.title,
       description: activity.description || null,
+      icon: activity.icon || null,
       position: activity.position ?? 0,
       created_by_user_id: activity.createdByUserId || null,
       created_at: activity.createdAt || now,
@@ -772,6 +774,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
     const now = new Date().toISOString();
     if (updates.title !== undefined) existing.title = updates.title;
     if (updates.description !== undefined) existing.description = updates.description || null;
+    if (updates.icon !== undefined) existing.icon = updates.icon || null;
     if (updates.position !== undefined) existing.position = updates.position;
     existing.updated_at = now;
     existing.sync_status = 'pending';
