@@ -48,6 +48,8 @@ import { EventMenu } from '../Home/modern/EventMenu';
 import { ModernTabBar, Notice, StatusNotice } from './modern/ModernShell';
 import { ModernExpensesView } from './modern/ModernExpensesView';
 import { ExpenseDetailDialog } from './modern/ExpenseDetailDialog';
+import { ModernParticipantsView, ParticipantRow } from './modern/ModernParticipantsView';
+import { ParticipantDialogs } from './modern/ParticipantDialogs';
 import { ActivityExpensesDialog, ActivitySelection } from './modern/ActivityExpensesDialog';
 import { expenseFromActivity, expenseIcon } from '../../utils/expenseFromActivity';
 import { ModernSummaryView, SummaryAction } from './modern/ModernSummaryView';
@@ -2312,25 +2314,7 @@ export default function EventDetailScreen() {
     );
   };
 
-  const renderParticipantesTab = () => {
-    // Separar primarios y secundarios
-    const primaryParticipants = eventParticipants.filter(p =>
-      !p.parentParticipantId &&
-      (p.participantType === 'friend' || (p.participantType === 'temporary' && p.isActive))
-    );
-    const secondaryParticipants = eventParticipants.filter(p => !!p.parentParticipantId);
-
-    // Filtrar primarios por búsqueda
-    let visiblePrimaries = primaryParticipants;
-    if (participantSearchQuery.trim()) {
-      const q = participantSearchQuery.toLowerCase();
-      visiblePrimaries = primaryParticipants.filter(p =>
-        p.name.toLowerCase().includes(q) ||
-        (p.email && p.email.toLowerCase().includes(q)) ||
-        (p.alias_cbu && p.alias_cbu.toLowerCase().includes(q))
-      );
-    }
-
+  const getBalanceCalculator = () => {
     // Mapa de condonaciones para ajustar balances de participantes
     const assignmentMap: { [debtorId: string]: string } = {};
     consolidationAssignments.forEach((a: any) => {
@@ -2396,6 +2380,132 @@ export default function EventDetailScreen() {
         - forgivenToOthers
         - absorbedFromOthers;
     };
+
+    return { assignmentMap, calcBalance };
+  };
+
+  /** Agrega un dependiente con el próximo número libre (evita choques si se borró uno intermedio) */
+  const addNextSecondary = (participant: Participant) => {
+    const existingNames = new Set(
+      eventParticipants
+        .filter(p => p.parentParticipantId === participant.id)
+        .map(p => p.name.toLowerCase())
+    );
+    let n = 1;
+    while (existingNames.has(`${participant.name.toLowerCase()} - nro ${n}`)) {
+      n++;
+    }
+    handleAddSecondaryParticipant(participant, `${participant.name} - Nro ${n}`);
+  };
+
+  /** Números de cada titular para el diseño nuevo */
+  const getParticipantRows = (): ParticipantRow[] => {
+    const { assignmentMap, calcBalance } = getBalanceCalculator();
+    return eventParticipants
+      .filter(p => !p.parentParticipantId && (p.participantType === 'friend' || (p.participantType === 'temporary' && p.isActive)))
+      .map(participant => {
+        const dependents = eventParticipants
+          .filter(p => p.parentParticipantId === participant.id)
+          .map(p => ({
+            participant: p,
+            owed: eventSplits.filter(split => split.participantId === p.id).reduce((sum, split) => sum + split.amount, 0),
+            balance: calcBalance(p),
+          }));
+        const ownBalance = calcBalance(participant);
+        const paid = eventExpenses.reduce((sum, e) => {
+          if (e.payers && e.payers.length > 0) {
+            const mp = e.payers.find((p: any) => p.participantId === participant.id);
+            return sum + (mp ? mp.amount : 0);
+          }
+          return e.payerId === participant.id ? sum + e.amount : sum;
+        }, 0);
+        const owed = eventSplits.filter(split => split.participantId === participant.id).reduce((sum, split) => sum + split.amount, 0);
+        const pending = dbSettlements.filter((x: any) => !x.isPaid && x.fromParticipantId === participant.id);
+        const forgiven = pending
+          .filter((x: any) => (assignmentMap[x.fromParticipantId] || x.fromParticipantId) === x.toParticipantId)
+          .reduce((sum: number, x: any) => sum + x.amount, 0);
+        const absorbed = pending
+          .filter((x: any) => assignmentMap[x.fromParticipantId] !== undefined && assignmentMap[x.fromParticipantId] !== x.toParticipantId)
+          .reduce((sum: number, x: any) => sum + x.amount, 0);
+        return {
+          participant,
+          paid,
+          owed,
+          effectiveOwed: Math.max(0, owed - forgiven - absorbed),
+          forgiven,
+          consolidated: assignmentMap[participant.id] !== undefined,
+          balance: ownBalance + dependents.reduce((sum, d) => sum + d.balance, 0),
+          ownBalance,
+          dependents,
+        };
+      });
+  };
+
+  const renderModernParticipants = () => {
+    const allRows = getParticipantRows();
+    const query = participantSearchQuery.trim().toLowerCase();
+    const rows = allRows.filter(({ participant: p, dependents }) => !query
+      || [p.name, p.email, p.alias_cbu, ...dependents.map(d => d.participant.name)].some(value => value?.toLowerCase().includes(query)));
+    const selectable = rows.filter(row => row.paid <= 0).map(row => row.participant.id);
+
+    return (
+      <ModernParticipantsView
+        strings={ms}
+        barRef={edParticipantActionsRef}
+        listRef={edParticipantsRef}
+        rows={rows}
+        total={allRows.length}
+        manageable={canManageParticipants}
+        search={participantSearchQuery}
+        onSearch={setParticipantSearchQuery}
+        selectMode={isParticipantSelectMode}
+        selectedIds={selectedParticipantIds}
+        onStartSelect={(id) => { setIsParticipantSelectMode(true); setSelectedParticipantIds(new Set(id ? [id] : [])); }}
+        onCancelSelect={() => { setIsParticipantSelectMode(false); setSelectedParticipantIds(new Set()); }}
+        onToggleSelect={(id) => {
+          const next = new Set(selectedParticipantIds);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          setSelectedParticipantIds(next);
+        }}
+        onToggleAll={() => {
+          const all = selectable.every(id => selectedParticipantIds.has(id));
+          setSelectedParticipantIds(all ? new Set() : new Set(selectable));
+        }}
+        onDeleteSelected={handleRemoveSelectedParticipants}
+        onCannotDelete={(p) => showAlert({ type: 'error', title: t('common.error'), message: t('participants.cannotDeleteHasExpenses', { name: p.name }) })}
+        onAdd={() => setShowAddParticipantModal(true)}
+        onInfo={(row) => { setSelectedParticipantForInfo(row.participant); setParticipantInfoModalVisible(true); }}
+        onEdit={handleEditParticipant}
+        onDelete={handleRemoveParticipant}
+        onAddDependent={addNextSecondary}
+        onRenameDependent={(p) => { setEditingSecondaryId(p.id); setEditingSecondaryName(p.name); }}
+        onDeleteDependent={handleRemoveSecondaryParticipant}
+      />
+    );
+  };
+
+  const renderParticipantesTab = () => {
+    if (isModern) return renderModernParticipants();
+    // Separar primarios y secundarios
+    const primaryParticipants = eventParticipants.filter(p =>
+      !p.parentParticipantId &&
+      (p.participantType === 'friend' || (p.participantType === 'temporary' && p.isActive))
+    );
+    const secondaryParticipants = eventParticipants.filter(p => !!p.parentParticipantId);
+
+    // Filtrar primarios por búsqueda
+    let visiblePrimaries = primaryParticipants;
+    if (participantSearchQuery.trim()) {
+      const q = participantSearchQuery.toLowerCase();
+      visiblePrimaries = primaryParticipants.filter(p =>
+        p.name.toLowerCase().includes(q) ||
+        (p.email && p.email.toLowerCase().includes(q)) ||
+        (p.alias_cbu && p.alias_cbu.toLowerCase().includes(q))
+      );
+    }
+
+    const { assignmentMap, calcBalance } = getBalanceCalculator();
 
     // Participantes que pueden ser eliminados (sin gastos pagados)
     const selectableParticipantIds = visiblePrimaries
@@ -2663,20 +2773,7 @@ export default function EventDetailScreen() {
                           {/* Botón + para agregar representado */}
                           <TouchableOpacity
                             style={[styles.editParticipantButton, { marginLeft: 4 }]}
-                            onPress={() => {
-                              // Buscar el próximo número libre (evita colisiones si se borró uno intermedio)
-                              const existingNames = new Set(
-                                eventParticipants
-                                  .filter(p => p.parentParticipantId === participant.id)
-                                  .map(p => p.name.toLowerCase())
-                              );
-                              let n = 1;
-                              while (existingNames.has(`${participant.name.toLowerCase()} - nro ${n}`)) {
-                                n++;
-                              }
-                              const defaultName = `${participant.name} - Nro ${n}`;
-                              handleAddSecondaryParticipant(participant, defaultName);
-                            }}
+                            onPress={() => addNextSecondary(participant)}
                           >
                             <MaterialCommunityIcons name="account-plus-outline" size={18} color={theme.colors.primary} />
                           </TouchableOpacity>
@@ -4960,6 +5057,8 @@ export default function EventDetailScreen() {
           { ref: edInfoRef,         titleKey: 'tour.eventDetailModern.info.title',        descKey: 'tour.eventDetailModern.info.desc',        popupPosition: 'below', onBeforeShow: () => setActiveTab('resumen') },
           { ref: edEventActionsRef, titleKey: 'tour.eventDetailModern.actions.title',     descKey: 'tour.eventDetailModern.actions.desc',     popupPosition: 'below' },
           { ref: edSettlementsRef,  titleKey: 'tour.eventDetailModern.settlements.title', descKey: 'tour.eventDetailModern.settlements.desc', popupPosition: 'center', onBeforeShow: () => setActiveTab('resumen') },
+          { ref: edParticipantsRef, titleKey: 'tour.eventDetailModern.participants.title', descKey: 'tour.eventDetailModern.participants.desc', popupPosition: 'center', onBeforeShow: () => setActiveTab('participantes'), delay: 350 },
+          ...(canManageParticipants ? [{ ref: edParticipantActionsRef, titleKey: 'tour.eventDetailModern.participantBar.title', descKey: 'tour.eventDetailModern.participantBar.desc', popupPosition: 'above' as const }] : []),
           { ref: edExpensesRef,     titleKey: 'tour.eventDetailModern.expenses.title',    descKey: 'tour.eventDetailModern.expenses.desc',    popupPosition: 'center', onBeforeShow: () => setActiveTab('gastos'), delay: 350 },
           ...(isEditable ? [{ ref: edExpenseBarRef, titleKey: 'tour.eventDetailModern.expenseBar.title', descKey: 'tour.eventDetailModern.expenseBar.desc', popupPosition: 'above' as const }] : []),
           { ref: edOrgListRef,      titleKey: 'tour.eventDetailModern.activities.title',  descKey: 'tour.eventDetailModern.activities.desc',  popupPosition: 'center', onBeforeShow: () => setActiveTab('organizacion'), delay: 350 },
@@ -4973,6 +5072,7 @@ export default function EventDetailScreen() {
 
       {/* Add Participant Modal */}
       <AddParticipantModal
+        modern={isModern}
         visible={showAddParticipantModal}
         onClose={() => setShowAddParticipantModal(false)}
         onAddParticipant={handleAddParticipant}
@@ -5361,6 +5461,38 @@ export default function EventDetailScreen() {
       )}
 
       {isModern && (
+        <ParticipantDialogs
+          strings={ms}
+          info={{
+            visible: participantInfoModalVisible,
+            row: participantInfoModalVisible
+              ? getParticipantRows().find(row => row.participant.id === selectedParticipantForInfo?.id) ?? null
+              : null,
+            canEdit: canManageParticipants,
+            onEdit: (p) => { setParticipantInfoModalVisible(false); setSelectedParticipantForInfo(null); handleEditParticipant(p); },
+            onClose: () => { setParticipantInfoModalVisible(false); setSelectedParticipantForInfo(null); },
+          }}
+          edit={{
+            visible: showEditModal,
+            participant: editingParticipant,
+            friends: participants,
+            onSave: handleSaveEditedParticipant,
+            onClose: () => { setShowEditModal(false); setEditingParticipant(null); },
+          }}
+          rename={{
+            visible: !!editingSecondaryId,
+            value: editingSecondaryName,
+            onValue: setEditingSecondaryName,
+            onSave: () => {
+              const secondary = eventParticipants.find(p => p.id === editingSecondaryId);
+              if (secondary) handleSaveSecondaryName(secondary);
+            },
+            onClose: () => setEditingSecondaryId(null),
+          }}
+        />
+      )}
+
+      {isModern && (
         <ExpenseDetailDialog
           strings={ms}
           visible={showExpenseDetailModal}
@@ -5407,7 +5539,7 @@ export default function EventDetailScreen() {
 
       {/* Modal de Edición de Participante */}
       <Modal
-        visible={showEditModal}
+        visible={showEditModal && !isModern}
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => {
@@ -5617,7 +5749,7 @@ export default function EventDetailScreen() {
 
       {/* Modal de información del participante */}
       <Modal
-        visible={participantInfoModalVisible}
+        visible={participantInfoModalVisible && !isModern}
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => {

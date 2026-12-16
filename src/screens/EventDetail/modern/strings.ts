@@ -1,6 +1,7 @@
 // Textos propios del diseño nuevo; el resto sale de ../language
 export const modernStrings = {
   es: {
+    participantHint: 'Tocá una persona para ver sus datos', addParticipant: 'Agregar participante', viewInfo: 'Ver información', editParticipant: 'Editar', addDependent: 'Agregar dependiente', addDependentHint: 'Alguien por quien responde esta persona', dependent: 'Dependiente', rename: 'Cambiar nombre', removeParticipant: 'Eliminar del evento', hasPayments: 'No se puede: tiene gastos pagados', paidAmount: 'Pagó', perPerson: 'Cada uno', shareTotal: 'Total', adjustment: 'Pagos y consolidación', alias: 'Alias', forgivenDebt: 'Deuda condonada', paidByOther: 'Paga otra persona', noMatches: 'Nadie coincide con la búsqueda.',
     fromOrganization: 'Desde Organización', fromOrganizationHint: 'Se cargan divididos entre todos y sin monto, para completarlo después.', addSelected: 'Agregar', alreadyLoaded: 'Ya cargada', unassigned: 'Sin asignar', choosePayer: '¿Quién pagó?', missingAmount: 'Falta el monto', fromOrganizationError: 'No se pudieron cargar todos los gastos.',
     expenseHint: 'Tocá un gasto para ver el detalle', viewDetail: 'Ver detalle', editExpense: 'Editar gasto', deleteExpense: 'Eliminar gasto', addExpense: 'Agregar gasto', splitAmong: 'Entre {n}', splitEveryone: 'Entre todos', notIncluded: 'No participan: {names}', clearSearch: 'Borrar búsqueda', close: 'Cerrar',
     totalSpent: 'Total gastado', participant: 'participante', participants: 'participantes', expense: 'gasto', expenses: 'gastos',
@@ -27,6 +28,7 @@ export const modernStrings = {
     dynamicTransfers: 'Las transferencias se calculan según los gastos: quién le paga a quién puede cambiar hasta que el evento esté Bloqueado.',
   },
   en: {
+    participantHint: 'Tap a person to see their details', addParticipant: 'Add participant', viewInfo: 'View details', editParticipant: 'Edit', addDependent: 'Add dependent', addDependentHint: 'Someone this person answers for', dependent: 'Dependent', rename: 'Rename', removeParticipant: 'Remove from event', hasPayments: 'Not possible: has paid expenses', paidAmount: 'Paid', perPerson: 'Each', shareTotal: 'Total', adjustment: 'Payments and consolidation', alias: 'Alias', forgivenDebt: 'Debt forgiven', paidByOther: 'Someone else pays', noMatches: 'No one matches the search.',
     fromOrganization: 'From Organization', fromOrganizationHint: 'Added split among everyone, with no amount, so you can fill it in later.', addSelected: 'Add', alreadyLoaded: 'Already added', unassigned: 'Unassigned', choosePayer: 'Who paid?', missingAmount: 'Amount missing', fromOrganizationError: 'Not all expenses could be added.',
     expenseHint: 'Tap an expense to see the detail', viewDetail: 'View detail', editExpense: 'Edit expense', deleteExpense: 'Delete expense', addExpense: 'Add expense', splitAmong: 'Split by {n}', splitEveryone: 'Split by everyone', notIncluded: 'Not included: {names}', clearSearch: 'Clear search', close: 'Close',
     totalSpent: 'Total spent', participant: 'participant', participants: 'participants', expense: 'expense', expenses: 'expenses',
@@ -53,6 +55,7 @@ export const modernStrings = {
     dynamicTransfers: 'Transfers are calculated from the expenses: who pays whom can change until the event is Locked.',
   },
   pt: {
+    participantHint: 'Toque numa pessoa para ver os dados', addParticipant: 'Adicionar participante', viewInfo: 'Ver informação', editParticipant: 'Editar', addDependent: 'Adicionar dependente', addDependentHint: 'Alguém por quem esta pessoa responde', dependent: 'Dependente', rename: 'Mudar nome', removeParticipant: 'Remover do evento', hasPayments: 'Não é possível: tem despesas pagas', paidAmount: 'Pagou', perPerson: 'Cada um', shareTotal: 'Total', adjustment: 'Pagamentos e consolidação', alias: 'Alias', forgivenDebt: 'Dívida perdoada', paidByOther: 'Outra pessoa paga', noMatches: 'Ninguém corresponde à busca.',
     fromOrganization: 'Da Organização', fromOrganizationHint: 'São lançadas divididas entre todos e sem valor, para completar depois.', addSelected: 'Adicionar', alreadyLoaded: 'Já lançada', unassigned: 'Sem atribuir', choosePayer: 'Quem pagou?', missingAmount: 'Falta o valor', fromOrganizationError: 'Não foi possível lançar todas as despesas.',
     expenseHint: 'Toque numa despesa para ver o detalhe', viewDetail: 'Ver detalhe', editExpense: 'Editar despesa', deleteExpense: 'Excluir despesa', addExpense: 'Adicionar despesa', splitAmong: 'Entre {n}', splitEveryone: 'Entre todos', notIncluded: 'Não participam: {names}', clearSearch: 'Limpar busca', close: 'Fechar',
     totalSpent: 'Total gasto', participant: 'participante', participants: 'participantes', expense: 'despesa', expenses: 'despesas',

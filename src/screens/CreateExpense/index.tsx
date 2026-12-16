@@ -618,7 +618,7 @@ const CreateExpenseScreen: React.FC = () => {
 
     if (isMultiplePayers) {
       const selectedPayers = multiPayers.filter(mp => mp.isSelected);
-      if (selectedPayers.length < 2) {
+      if (selectedPayers.length < 1) {
         newErrors.payerId = t.multiplePayersCard.minPayersWarning;
       } else if (!isMultiPayerSumValid()) {
         const sum = getMultiPayersSum().toFixed(2);
@@ -963,8 +963,18 @@ const CreateExpenseScreen: React.FC = () => {
     ));
   };
 
-  const getMultiPayersSum = (): number =>
-    multiPayers.filter(mp => mp.isSelected).reduce((sum, mp) => sum + (parseFloat(mp.amount) || 0), 0);
+  // Con un solo pagador marcado, pone el total: no hace falta escribirlo
+  const getMultiPayersSum = (): number => {
+    const selected = multiPayers.filter(mp => mp.isSelected);
+    if (selected.length === 1) return getAmount();
+    return selected.reduce((sum, mp) => sum + (parseFloat(mp.amount) || 0), 0);
+  };
+
+  /** Lo que se muestra: al único pagador le corresponde siempre el total */
+  const shownMultiPayers = (): MultiPayer[] =>
+    multiPayers.filter(mp => mp.isSelected).length === 1
+      ? multiPayers.map(mp => (mp.isSelected ? { ...mp, amount: formData.amount } : mp))
+      : multiPayers;
 
   const isMultiPayerSumValid = (): boolean => {
     const selectedCount = multiPayers.filter(mp => mp.isSelected).length;
@@ -974,11 +984,22 @@ const CreateExpenseScreen: React.FC = () => {
 
   const handleToggleMultiplePayers = (value: boolean) => {
     setIsMultiplePayers(value);
+    // La selección se conserva al pasar de un modo al otro
+    const selected = multiPayers.filter(mp => mp.isSelected).map(mp => mp.participantId);
     if (!value) {
-      // Reset multi-payer state
-      setMultiPayers(prev => prev.map(mp => ({ ...mp, isSelected: false, amount: '' })));
+      if (selected.length > 0 && !selected.includes(formData.payerId)) handleInputChange('payerId', selected[0]);
+      return;
+    }
+    if (!formData.payerId) return;
+    if (!selected.includes(formData.payerId)) {
+      redistributeAmongSelectedPayers(multiPayers.map(mp => ({ ...mp, isSelected: mp.participantId === formData.payerId })));
+    } else if (!isSumOf(multiPayers, getAmount())) {
+      redistributeAmongSelectedPayers(multiPayers);
     }
   };
+
+  const isSumOf = (payers: MultiPayer[], total: number) =>
+    Math.abs(payers.filter(mp => mp.isSelected).reduce((sum, mp) => sum + (parseFloat(mp.amount) || 0), 0) - total) < 0.02;
 
   const handleCreateExpense = async () => {
     setSubmittedOnce(true);
@@ -1030,7 +1051,7 @@ const CreateExpenseScreen: React.FC = () => {
           amount: split.amount,
           percentage: split.percentage,
           type: formData.splitType as 'equal' | 'percentage' | 'fixed',
-          isPaid: split.participantId === formData.payerId,
+          isPaid: split.participantId === primaryPayerId,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         }));
@@ -1101,7 +1122,7 @@ const CreateExpenseScreen: React.FC = () => {
           amount: split.amount,
           percentage: split.percentage,
           type: formData.splitType as 'equal' | 'percentage' | 'fixed',
-          isPaid: split.participantId === formData.payerId,
+          isPaid: split.participantId === primaryPayerId,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         }));
@@ -1173,7 +1194,7 @@ const CreateExpenseScreen: React.FC = () => {
 
     if (isMultiplePayers) {
       const selectedPayers = multiPayers.filter(mp => mp.isSelected);
-      return baseValid && selectedPayers.length >= 2 && isMultiPayerSumValid();
+      return baseValid && selectedPayers.length >= 1 && isMultiPayerSumValid();
     }
     return baseValid && formData.payerId.length > 0;
   };
@@ -1246,7 +1267,7 @@ const CreateExpenseScreen: React.FC = () => {
           onPayer={id => handleInputChange('payerId', id)}
           multiple={isMultiplePayers}
           onToggleMultiple={handleToggleMultiplePayers}
-          multiPayers={multiPayers}
+          multiPayers={shownMultiPayers()}
           onMultiToggle={handleMultiPayerToggle}
           onMultiAmount={handleMultiPayerAmountChange}
           multiSum={getMultiPayersSum()}
@@ -1480,7 +1501,7 @@ const CreateExpenseScreen: React.FC = () => {
 
                 {/* Lista de participantes con checkbox + monto */}
                 {eventParticipants.map((participant) => {
-                  const mp = multiPayers.find(x => x.participantId === participant.id);
+                  const mp = shownMultiPayers().find(x => x.participantId === participant.id);
                   if (!mp) return null;
                   return (
                     <View key={participant.id} style={styles.multiPayerRow}>
@@ -1502,6 +1523,7 @@ const CreateExpenseScreen: React.FC = () => {
                           <Text style={styles.multiPayerAmountPrefix}>$</Text>
                           <TextInput
                             {...amountProps(mp.amount, val => handleMultiPayerAmountChange(participant.id, val))}
+                            editable={multiPayers.filter(x => x.isSelected).length > 1}
                             style={styles.multiPayerAmountInput}
                             placeholder="0.00"
                             placeholderTextColor={theme.colors.onSurfaceVariant}

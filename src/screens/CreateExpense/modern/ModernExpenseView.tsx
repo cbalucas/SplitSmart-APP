@@ -115,7 +115,7 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
 
   const selectedPayers = props.multiPayers.filter(payer => payer.isSelected);
   const payerMissing = props.multiple
-    ? (selectedPayers.length < 2 || !props.multiSumValid ? s.mPayers : null)
+    ? (selectedPayers.length < 1 || !props.multiSumValid ? s.mPayers : null)
     : (!form.payerId ? s.mPayer : null);
   const missingList = [!(totalAmount > 0) && s.mAmount, !form.description.trim() && s.mDescription, payerMissing].filter(Boolean) as string[];
   const missing = missingList.length > 1
@@ -277,7 +277,7 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
                         <Text numberOfLines={1} style={[styles.body, styles.fill, { color: theme.colors.onSurface }]}>{participant.name}</Text>
                       </TouchableOpacity>
                       {payer.isSelected ? (
-                        <TextInput style={[styles.smallInput, inputColors]} {...amountProps(payer.amount, value => props.onMultiAmount(participant.id, value))} placeholder="0,00" placeholderTextColor={theme.colors.onSurfaceVariant} />
+                        <TextInput style={[styles.smallInput, inputColors]} {...amountProps(payer.amount, value => props.onMultiAmount(participant.id, value))} editable={selectedPayers.length > 1} placeholder="0,00" placeholderTextColor={theme.colors.onSurfaceVariant} />
                       ) : null}
                     </View>
                   );

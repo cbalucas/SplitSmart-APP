@@ -138,7 +138,7 @@ export const createExpenseLanguage = {
       toggleSubtitle: 'Dividir el pago entre varias personas',
       sumOk: 'La suma coincide con el monto del gasto ✓',
       sumMismatch: 'Suma: ${sum} — Falta: ${remaining} para completar el pago',
-      minPayersWarning: 'Seleccioná al menos 2 pagadores'
+      minPayersWarning: 'Seleccioná al menos un pagador'
     },
 
     // Form Errors
@@ -289,7 +289,7 @@ export const createExpenseLanguage = {
       toggleSubtitle: 'Split the payment among several people',
       sumOk: 'The sum matches the expense amount ✓',
       sumMismatch: 'Sum: ${sum} — Missing: ${remaining} to complete payment',
-      minPayersWarning: 'Select at least 2 payers'
+      minPayersWarning: 'Select at least one payer'
     },
 
     // Form Errors
@@ -440,7 +440,7 @@ export const createExpenseLanguage = {
       toggleSubtitle: 'Dividir o pagamento entre várias pessoas',
       sumOk: 'A soma coincide com o valor da despesa ✓',
       sumMismatch: 'Soma: ${sum} — Falta: ${remaining} para completar o pagamento',
-      minPayersWarning: 'Selecione pelo menos 2 pagadores'
+      minPayersWarning: 'Selecione pelo menos um pagador'
     },
 
     // Form Errors

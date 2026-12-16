@@ -28,6 +28,7 @@ import SearchBar from '../SearchBar';
 import Avatar from '../Avatar';
 import { showAlert } from '../../services/alertService';
 import { generateId } from '../../utils/uuid';
+import { ModernAddParticipantView } from './ModernView';
 
 interface AddParticipantModalProps {
   visible: boolean;
@@ -35,6 +36,8 @@ interface AddParticipantModalProps {
   onAddParticipant: (participants: Participant | Participant[]) => void;
   currentParticipants: Participant[];
   hasExpenses?: boolean; // Nueva prop para saber si el evento tiene gastos
+  /** Diseño nuevo: popup centrado con la misma lógica */
+  modern?: boolean;
 }
 
 interface NameValidation {
@@ -96,7 +99,8 @@ const AddParticipantModal: React.FC<AddParticipantModalProps> = ({
   onClose,
   onAddParticipant,
   currentParticipants,
-  hasExpenses = false
+  hasExpenses = false,
+  modern = false
 }) => {
   const { theme } = useTheme();
   const { participants, addParticipant } = useData();
@@ -990,6 +994,40 @@ const AddParticipantModal: React.FC<AddParticipantModalProps> = ({
       </View>
     );
   };
+
+  if (modern) {
+    return (
+      <ModernAddParticipantView
+        visible={visible}
+        onClose={handleClose}
+        tab={activeTab}
+        onTab={setActiveTab}
+        friends={filteredFriends}
+        search={searchQuery}
+        onSearch={setSearchQuery}
+        selected={selectedFriends}
+        onToggleFriend={handleSelectFriend}
+        onToggleAllFriends={handleSelectAllFriends}
+        onAddFriends={handleAddSelectedFriends}
+        form={newParticipant}
+        onForm={changes => setNewParticipant(prev => ({ ...prev, ...changes }))}
+        nameValid={nameValidation.isValid}
+        nameMessage={nameValidation.message}
+        saveAsFriend={saveAsFriend}
+        onSaveAsFriend={setSaveAsFriend}
+        onCreate={handleCreateNewParticipant}
+        bulkBlocked={hasExpenses}
+        onBulkBlocked={handleBulkTabPress}
+        bulkType={bulkType}
+        onBulkType={setBulkType}
+        bulkNames={bulkNames}
+        onBulkNames={setBulkNames}
+        count={genericCount}
+        onCount={setGenericCount}
+        onCreateBulk={handleCreateBulkParticipants}
+      />
+    );
+  }
 
   return (
     <Modal
