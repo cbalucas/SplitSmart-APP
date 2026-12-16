@@ -16,6 +16,7 @@
 - **Gastos**: filtro por nombre cuando son muchos participantes y las tarjetas muestran quién no participa.
 - **Participantes**: cada tarjeta muestra lo que pagó y lo que le toca a cada uno, con el detalle de sus dependientes.
 - **Perfil**: las preferencias son botones más claros.
+- **Inicio de sesión**: al tocar el avatar de tu cuenta se inicia sesión, igual que con el botón.
 
 ### 🔧 Correcciones
 - **Amigos que no aparecían**: en cuentas locales vinculadas con la nube.
