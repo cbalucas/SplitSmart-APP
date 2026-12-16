@@ -859,6 +859,20 @@ export class IndexedDBDatabaseService implements IDatabaseService {
   async deleteActivityTemplate(templateId: string): Promise<void> {
     const db = this._db();
     await db.delete('activity_templates', templateId);
+    await this._recordDeletion('activity_templates', templateId);
+  }
+
+  async saveActivityTemplate(template: ActivityTemplate): Promise<void> {
+    await this.createActivityTemplate(template); // `put`: crea o reemplaza
+  }
+
+  async removeActivityTemplate(templateId: string): Promise<void> {
+    await this._db().delete('activity_templates', templateId);
+  }
+
+  async getDeletedActivityTemplateIds(): Promise<string[]> {
+    const rows = await this._db().getAll('deletions') as any[];
+    return rows.filter((row) => row.table_name === 'activity_templates').map((row) => row.record_id);
   }
 
   async createParticipant(participant: Participant): Promise<void> {

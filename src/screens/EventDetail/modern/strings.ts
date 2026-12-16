@@ -1,6 +1,7 @@
 // Textos propios del diseño nuevo; el resto sale de ../language
 export const modernStrings = {
   es: {
+    expenseHint: 'Tocá un gasto para ver el detalle', viewDetail: 'Ver detalle', editExpense: 'Editar gasto', deleteExpense: 'Eliminar gasto', addExpense: 'Agregar gasto', splitAmong: 'Entre {n}', clearSearch: 'Borrar búsqueda', close: 'Cerrar',
     totalSpent: 'Total gastado', participant: 'participante', participants: 'participantes', expense: 'gasto', expenses: 'gastos',
     consolidate: 'Consolidar pagos', consolidateHint: 'Que una persona se haga cargo de lo que debe otra', receipt: 'Comprobante', pending: 'Pendientes', paid: 'Pagadas', markHint: 'Tocá el círculo para marcar como pagada',
     undoPayments: 'Deshacer pagos', undoSelected: 'Deshacer', selectAll: 'Todas', selected: 'seleccionadas', cancel: 'Cancelar',
@@ -25,6 +26,7 @@ export const modernStrings = {
     dynamicTransfers: 'Las transferencias se calculan según los gastos: quién le paga a quién puede cambiar hasta que el evento esté Bloqueado.',
   },
   en: {
+    expenseHint: 'Tap an expense to see the detail', viewDetail: 'View detail', editExpense: 'Edit expense', deleteExpense: 'Delete expense', addExpense: 'Add expense', splitAmong: 'Split by {n}', clearSearch: 'Clear search', close: 'Close',
     totalSpent: 'Total spent', participant: 'participant', participants: 'participants', expense: 'expense', expenses: 'expenses',
     consolidate: 'Consolidate payments', consolidateHint: 'Let one person take on what another owes', receipt: 'Receipt', pending: 'Pending', paid: 'Paid', markHint: 'Tap the circle to mark as paid',
     undoPayments: 'Undo payments', undoSelected: 'Undo', selectAll: 'All', selected: 'selected', cancel: 'Cancel',
@@ -49,6 +51,7 @@ export const modernStrings = {
     dynamicTransfers: 'Transfers are calculated from the expenses: who pays whom can change until the event is Locked.',
   },
   pt: {
+    expenseHint: 'Toque numa despesa para ver o detalhe', viewDetail: 'Ver detalhe', editExpense: 'Editar despesa', deleteExpense: 'Excluir despesa', addExpense: 'Adicionar despesa', splitAmong: 'Entre {n}', clearSearch: 'Limpar busca', close: 'Fechar',
     totalSpent: 'Total gasto', participant: 'participante', participants: 'participantes', expense: 'despesa', expenses: 'despesas',
     consolidate: 'Consolidar pagamentos', consolidateHint: 'Uma pessoa assume o que outra deve', receipt: 'Comprovante', pending: 'Pendentes', paid: 'Pagas', markHint: 'Toque no círculo para marcar como paga',
     undoPayments: 'Desfazer pagamentos', undoSelected: 'Desfazer', selectAll: 'Todas', selected: 'selecionadas', cancel: 'Cancelar',

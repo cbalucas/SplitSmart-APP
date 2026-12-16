@@ -27,6 +27,7 @@ Solo si tu base se creó con una versión previa. Ejecutarlas **antes de `08`**:
 | 04 | `04-add-activities.sql` | Si falta la tabla `activities` (Organización). |
 | 05 | `05-add-activity-description.sql` | Si `activities` no tiene la columna `description`. |
 | 12 | `12-add-activity-icon.sql` | Antes de publicar la versión con íconos en actividades (columna `icon`). |
+| 13 | `13-activity-templates.sql` | Para que las plantillas de actividades se compartan entre app y web. |
 | 06 | `06-add-short-code.sql` | Si `shared_events` no tiene `short_code` (ingreso por código). |
 
 > ⚠️ `04` recrea las políticas de actividades. Si se ejecuta **después** de `08`, deshace el permiso de

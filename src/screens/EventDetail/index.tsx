@@ -46,6 +46,8 @@ import TutorialOverlay from '../../components/TutorialOverlay';
 import { useDesign } from '../../design/designFlag';
 import { EventMenu } from '../Home/modern/EventMenu';
 import { ModernTabBar, Notice, StatusNotice } from './modern/ModernShell';
+import { ModernExpensesView } from './modern/ModernExpensesView';
+import { ExpenseDetailDialog } from './modern/ExpenseDetailDialog';
 import { ModernSummaryView, SummaryAction } from './modern/ModernSummaryView';
 import { modernStrings } from './modern/strings';
 import { ModernOrganizationView } from './modern/ModernOrganizationView';
@@ -148,6 +150,7 @@ export default function EventDetailScreen() {
   const edParticipantsRef = useRef<View>(null);
   const edExpenseFiltersRef = useRef<View>(null);
   const edExpensesRef = useRef<View>(null);
+  const edExpenseBarRef = useRef<View>(null);
   const edParticipantActionsRef = useRef<View>(null);
   const edEventActionsRef = useRef<View>(null);
   const edOrgBarRef = useRef<View>(null);
@@ -732,6 +735,7 @@ export default function EventDetailScreen() {
           onPress: async () => {
             try {
               await deleteExpense(expense.id);
+              await loadEventData();
               showAlert({ type: 'success', title: t('common.success'), message: t('message.expenseDeletedSuccess') });
             } catch (error) {
               showAlert({ type: 'error', title: t('common.error'), message: t('message.expenseDeletedError') });
@@ -1941,7 +1945,56 @@ export default function EventDetailScreen() {
     return filtered;
   };
 
+  const openExpenseDetail = (expense: Expense) => {
+    const splits = eventSplits.filter(split => split.expenseId === expense.id);
+    const included = new Set(splits.map(split => split.participantId));
+    setSelectedExpenseForDetail({ expense, splits, excludedParticipants: eventParticipants.filter(p => !included.has(p.id)) });
+    setShowExpenseDetailModal(true);
+  };
+
+  const renderModernExpenses = () => {
+    const filteredExpenses = getFilteredAndSortedExpenses();
+    return (
+      <ModernExpensesView
+        strings={ms}
+        barRef={edExpenseBarRef}
+        listRef={edExpensesRef}
+        expenses={filteredExpenses}
+        total={eventExpenses.length}
+        currency={event?.currency || 'ARS'}
+        editable={isEditable}
+        hasParticipants={eventParticipants.length > 0}
+        nameOf={(id) => eventParticipants.find(p => p.id === id)?.name}
+        splitCountOf={(id) => eventSplits.filter(split => split.expenseId === id).length}
+        search={searchQuery}
+        onSearch={setSearchQuery}
+        selectMode={isExpenseSelectMode}
+        selectedIds={selectedExpenseIds}
+        onStartSelect={(id) => { setIsExpenseSelectMode(true); setSelectedExpenseIds(new Set([id])); }}
+        onCancelSelect={() => { setIsExpenseSelectMode(false); setSelectedExpenseIds(new Set()); }}
+        onToggleSelect={(id) => {
+          const next = new Set(selectedExpenseIds);
+          if (next.has(id)) next.delete(id);
+          else next.add(id);
+          setSelectedExpenseIds(next);
+        }}
+        onToggleAll={() => {
+          const all = filteredExpenses.every(e => selectedExpenseIds.has(e.id));
+          setSelectedExpenseIds(all ? new Set() : new Set(filteredExpenses.map(e => e.id)));
+        }}
+        onDeleteSelected={handleRemoveSelectedExpenses}
+        onAdd={handleAddExpense}
+        onGoToParticipants={() => setActiveTab('participantes')}
+        onDetail={openExpenseDetail}
+        onReceipt={(uri) => { setSelectedImage(uri); setShowImageModal(true); }}
+        onEdit={handleEditExpense}
+        onDelete={handleDeleteExpense}
+      />
+    );
+  };
+
   const renderGastosTab = () => {
+    if (isModern) return renderModernExpenses();
     const filteredExpenses = getFilteredAndSortedExpenses();
     const allExpensesSelected = filteredExpenses.length > 0 && filteredExpenses.every(e => selectedExpenseIds.has(e.id));
     
@@ -4877,6 +4930,8 @@ export default function EventDetailScreen() {
           { ref: edInfoRef,         titleKey: 'tour.eventDetailModern.info.title',        descKey: 'tour.eventDetailModern.info.desc',        popupPosition: 'below', onBeforeShow: () => setActiveTab('resumen') },
           { ref: edEventActionsRef, titleKey: 'tour.eventDetailModern.actions.title',     descKey: 'tour.eventDetailModern.actions.desc',     popupPosition: 'below' },
           { ref: edSettlementsRef,  titleKey: 'tour.eventDetailModern.settlements.title', descKey: 'tour.eventDetailModern.settlements.desc', popupPosition: 'center', onBeforeShow: () => setActiveTab('resumen') },
+          { ref: edExpensesRef,     titleKey: 'tour.eventDetailModern.expenses.title',    descKey: 'tour.eventDetailModern.expenses.desc',    popupPosition: 'center', onBeforeShow: () => setActiveTab('gastos'), delay: 350 },
+          ...(isEditable ? [{ ref: edExpenseBarRef, titleKey: 'tour.eventDetailModern.expenseBar.title', descKey: 'tour.eventDetailModern.expenseBar.desc', popupPosition: 'above' as const }] : []),
           { ref: edOrgListRef,      titleKey: 'tour.eventDetailModern.activities.title',  descKey: 'tour.eventDetailModern.activities.desc',  popupPosition: 'center', onBeforeShow: () => setActiveTab('organizacion'), delay: 350 },
           ...(isEditable ? [{ ref: edOrgBarRef, titleKey: 'tour.eventDetailModern.activityBar.title', descKey: 'tour.eventDetailModern.activityBar.desc', popupPosition: 'above' as const }] : []),
         ]}
@@ -5263,6 +5318,20 @@ export default function EventDetailScreen() {
       )}
 
       {isModern && (
+        <ExpenseDetailDialog
+          strings={ms}
+          visible={showExpenseDetailModal}
+          detail={selectedExpenseForDetail}
+          participants={eventParticipants}
+          currency={event?.currency || 'ARS'}
+          editable={isEditable}
+          onEdit={(expense) => { setShowExpenseDetailModal(false); handleEditExpense(expense); }}
+          onReceipt={(uri) => { setSelectedImage(uri); setShowImageModal(true); }}
+          onClose={() => setShowExpenseDetailModal(false)}
+        />
+      )}
+
+      {isModern && (
         <SummaryDialogs
           strings={ms}
           close={{
@@ -5316,7 +5385,7 @@ export default function EventDetailScreen() {
 
       {/* Modal de Detalle del Gasto */}
       <Modal
-        visible={showExpenseDetailModal}
+        visible={showExpenseDetailModal && !isModern}
         animationType="slide"
         presentationStyle="pageSheet"
         onRequestClose={() => setShowExpenseDetailModal(false)}

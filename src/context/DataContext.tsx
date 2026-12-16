@@ -1058,39 +1058,46 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   const getActivityTemplates = useCallback(async (userId: string) => {
     try {
-      return await databaseService.getActivityTemplates(userId);
+      // Con cuentas vinculadas, las bajadas de la nube pueden quedar bajo el id de Supabase
+      const ids = [...new Set([userId, user?.supabaseUserId].filter(Boolean) as string[])];
+      const lists = await Promise.all(ids.map(id => databaseService.getActivityTemplates(id)));
+      return [...new Map(lists.flat().map(t => [t.id, t])).values()]
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
     } catch (error) {
       console.error('❌ Error getting activity templates:', error);
       return [];
     }
-  }, []);
+  }, [user?.supabaseUserId]);
 
   const addActivityTemplate = useCallback(async (template: ActivityTemplate) => {
     try {
       await databaseService.createActivityTemplate(template);
+      backgroundPush();
     } catch (error) {
       console.error('❌ Error creating activity template:', error);
       throw error;
     }
-  }, []);
+  }, [backgroundPush]);
 
   const updateActivityTemplate = useCallback(async (templateId: string, updates: Partial<ActivityTemplate>) => {
     try {
       await databaseService.updateActivityTemplate(templateId, updates);
+      backgroundPush();
     } catch (error) {
       console.error('❌ Error updating activity template:', error);
       throw error;
     }
-  }, []);
+  }, [backgroundPush]);
 
   const deleteActivityTemplate = useCallback(async (templateId: string) => {
     try {
       await databaseService.deleteActivityTemplate(templateId);
+      backgroundPush();
     } catch (error) {
       console.error('❌ Error deleting activity template:', error);
       throw error;
     }
-  }, []);
+  }, [backgroundPush]);
 
   // Payment methods
   const createPayment = useCallback(async (payment: Payment) => {

@@ -14,7 +14,9 @@
 
 - **Diseño nuevo (en prueba, solo desarrollo)**: flag en `src/design/designFlag.ts`; incluye Inicio, Perfil, Amigos (aprobado) y alta/edición de evento, carga de gastos, evento express y acceso (login, registro, recuperar contraseña) con sus tours, barra superior y carteles. En Play Store sigue el clásico hasta marcar cada área como aprobada.
 
-- **Diseño nuevo, detalle del evento** (flag `eventDetail`): pestañas Resumen y Organización. Participantes y Gastos siguen con el clásico.
+- **Diseño nuevo, detalle del evento** (flag `eventDetail`): pestañas Resumen, Gastos y Organización, con el detalle del gasto en un popup. Participantes sigue con el clásico.
+- **Plantillas de actividades compartidas entre app y web** (requiere `supabase/13-activity-templates.sql` en DEV y PROD).
+- **Carga y edición de gastos** (diseño nuevo): filtro por nombre en quién pagó y en división (desde 6 participantes); la categoría pasa debajo del comprobante.
 - **Íconos en actividades** (diseño nuevo): automático según el título y se puede elegir al crear o editar.
 
 > ⚠️ **Antes de publicar:** ejecutar `supabase/12-add-activity-icon.sql` en DEV y en PRODUCCIÓN. Sin la columna, el ícono elegido queda solo en el equipo (el resto sincroniza igual).

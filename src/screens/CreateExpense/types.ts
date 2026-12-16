@@ -57,6 +57,23 @@ export const CATEGORY_CONFIGS: CategoryConfig[] = [
   { key: 'otros', label: 'Otros', icon: 'dots-horizontal' }
 ];
 
+const CATEGORY_ICONS = {
+  comida: 'food',
+  transporte: 'car',
+  alojamiento: 'home',
+  entretenimiento: 'gamepad-variant',
+  compras: 'shopping',
+  salud: 'medical-bag',
+  educacion: 'school',
+  otros: 'dots-horizontal',
+} as const;
+
+export const categoryIcon = (category?: string) =>
+  CATEGORY_ICONS[category as keyof typeof CATEGORY_ICONS] || CATEGORY_ICONS.otros;
+
+export const categoryColor = (category?: string) =>
+  CATEGORY_COLORS[category as CategoryKey] || CATEGORY_COLORS.otros;
+
 export const CATEGORY_COLORS: Record<CategoryKey, string> = {
   comida: '#FF6B6B',
   transporte: '#4ECDC4',

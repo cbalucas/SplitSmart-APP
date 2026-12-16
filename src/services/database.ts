@@ -1946,6 +1946,28 @@ class DatabaseService implements IDatabaseService {
   async deleteActivityTemplate(templateId: string): Promise<void> {
     if (!this.db) throw new Error('Database not initialized');
     await this.db.runAsync(`DELETE FROM activity_templates WHERE id = ?`, [templateId]);
+    await this._recordDeletion('activity_templates', templateId);
+  }
+
+  async saveActivityTemplate(template: ActivityTemplate): Promise<void> {
+    if (!this.db) throw new Error('Database not initialized');
+    const now = new Date().toISOString();
+    await this.db.runAsync(
+      `INSERT OR REPLACE INTO activity_templates (id, user_id, name, tasks, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [template.id, template.userId, template.name, JSON.stringify(template.tasks || []), template.createdAt || now, template.updatedAt || now]
+    );
+  }
+
+  async removeActivityTemplate(templateId: string): Promise<void> {
+    if (!this.db) throw new Error('Database not initialized');
+    await this.db.runAsync(`DELETE FROM activity_templates WHERE id = ?`, [templateId]);
+  }
+
+  async getDeletedActivityTemplateIds(): Promise<string[]> {
+    if (!this.db) return [];
+    const rows = await this.db.getAllAsync(`SELECT record_id FROM deletions WHERE table_name = 'activity_templates'`) as any[];
+    return rows.map((row) => row.record_id);
   }
 
   // Participants CRUD

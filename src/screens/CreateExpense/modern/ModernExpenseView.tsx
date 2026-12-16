@@ -42,8 +42,6 @@ interface Props {
 
   participants: Participant[];
   payerOptions: Participant[];
-  payerQuery: string;
-  onPayerQuery: (value: string) => void;
   onPayer: (participantId: string) => void;
   multiple: boolean;
   onToggleMultiple: (value: boolean) => void;
@@ -78,8 +76,12 @@ interface Props {
   };
 }
 
-/** Con más participantes que esto se ofrece buscar */
-const SEARCH_FROM = 9;
+/** Desde esta cantidad de participantes se ofrece filtrar por nombre */
+const FILTER_FROM = 6;
+
+/** Sin mayúsculas ni acentos: "angel" encuentra a "Ángel" */
+const fold = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+const matches = (name: string, query: string) => fold(name).includes(fold(query));
 
 export const ModernExpenseView: React.FC<Props> = (props) => {
   const { theme } = useTheme();
@@ -88,6 +90,8 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
   const { labels, form, errors, totalAmount } = props;
   const foreign = props.currency !== props.eventCurrency;
 
+  const [payerFilter, setPayerFilter] = React.useState('');
+  const [splitFilter, setSplitFilter] = React.useState('');
   const scrollRef = React.useRef<ScrollView>(null);
   const amountRef = React.useRef<View>(null);
   const payerRef = React.useRef<View>(null);
@@ -145,6 +149,33 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
     { key: 'percentage', label: labels.participantsCard.splitTypePercentage, icon: 'percent' },
     { key: 'fixed', label: labels.participantsCard.splitTypeFixed, icon: 'cash' },
   ];
+
+  const filterBox = (value: string, onChange: (value: string) => void) => (
+    <View style={[styles.filter, { borderColor: theme.colors.outline }]}>
+      <MaterialCommunityIcons name="magnify" size={20} color={theme.colors.onSurfaceVariant} />
+      <TextInput
+        style={[styles.body, styles.filterInput, { color: theme.colors.onSurface }]}
+        value={value}
+        onChangeText={onChange}
+        placeholder={labels.payerCard.searchPlaceholder}
+        placeholderTextColor={theme.colors.onSurfaceVariant}
+        autoCorrect={false}
+      />
+      {value ? (
+        <TouchableOpacity onPress={() => onChange('')} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }} accessibilityRole="button" accessibilityLabel={s.clearFilter}>
+          <MaterialCommunityIcons name="close-circle" size={18} color={theme.colors.onSurfaceVariant} />
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+  const noMatches = <Text style={[styles.detail, { color: theme.colors.onSurfaceVariant }]}>{s.noMatches}</Text>;
+
+  // Al que ya está elegido como pagador se lo sigue viendo aunque no coincida
+  const payerList = props.payerOptions.filter(p => matches(p.name, payerFilter) || p.id === form.payerId);
+  const multiList = props.participants
+    .filter(p => props.multiPayers.some(item => item.participantId === p.id) && matches(p.name, payerFilter))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const splitList = props.splitParticipants.filter(p => matches(p.name, splitFilter));
 
   const scrollTo = (y: number) => () => scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
   const tourSteps: TourStep[] = [
@@ -206,27 +237,15 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
           <DateChips value={form.date} labels={{ today: s.today, yesterday: s.yesterday, other: s.otherDate }} onChange={props.onDate} onPickOther={props.onPickDate} />
         </View>
 
-        <Group title={s.category}>
-          <View style={[styles.block, styles.grid]}>
-            {CATEGORY_CONFIGS.map(category => (
-              <TouchableOpacity key={category.key} style={[styles.tile, choice(form.category === category.key)]} onPress={() => props.onCategory(category.key)} accessibilityRole="button" accessibilityState={{ selected: form.category === category.key }}>
-                <MaterialCommunityIcons name={category.icon as IconName} size={22} color={categoryColor[category.key]} />
-                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileText, { color: theme.colors.onSurface }]}>{labels.categories[category.key]}</Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </Group>
-
         <View ref={payerRef} collapsable={false} onLayout={event => { positions.current.payer = event.nativeEvent.layout.y; }}>
           <Group title={s.whoPaid}>
             <Row icon="account-multiple-outline" label={labels.multiplePayersCard.toggleLabel} hint={labels.multiplePayersCard.toggleSubtitle} checked={props.multiple} onPress={() => props.onToggleMultiple(!props.multiple)} />
             {!props.multiple ? (
               <View style={styles.block}>
-                {props.participants.length >= SEARCH_FROM ? (
-                  <TextInput style={[styles.search, inputColors]} value={props.payerQuery} onChangeText={props.onPayerQuery} placeholder={labels.payerCard.searchPlaceholder} placeholderTextColor={theme.colors.onSurfaceVariant} />
-                ) : null}
+                {props.payerOptions.length >= FILTER_FROM ? filterBox(payerFilter, setPayerFilter) : null}
+                {payerList.length === 0 && payerFilter ? noMatches : null}
                 <View style={styles.wrap}>
-                  {props.payerOptions.map(participant => {
+                  {payerList.map(participant => {
                     const active = form.payerId === participant.id;
                     return (
                       <TouchableOpacity key={participant.id} style={[styles.person, choice(active)]} onPress={() => props.onPayer(participant.id)} accessibilityRole="button" accessibilityState={{ selected: active }}>
@@ -246,7 +265,9 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
                     ? labels.multiplePayersCard.sumOk
                     : labels.multiplePayersCard.sumMismatch.replace('{sum}', formatMoney(props.multiSum)).replace('{remaining}', formatMoney(Math.abs(totalAmount - props.multiSum)))
                 ) : null}
-                {props.participants.map(participant => {
+                {props.multiPayers.length >= FILTER_FROM ? filterBox(payerFilter, setPayerFilter) : null}
+                {multiList.length === 0 && payerFilter ? noMatches : null}
+                {multiList.map(participant => {
                   const payer = props.multiPayers.find(item => item.participantId === participant.id);
                   if (!payer) return null;
                   return (
@@ -281,7 +302,10 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
 
               {form.splits.length > 0 && form.splitType !== 'equal' ? banner(splitOk, splitMessage) : null}
 
-              {props.splitParticipants.map(participant => {
+              {props.splitParticipants.length >= FILTER_FROM ? filterBox(splitFilter, setSplitFilter) : null}
+              {splitList.length === 0 && splitFilter ? noMatches : null}
+
+              {splitList.map(participant => {
                 const split = form.splits.find(item => item.participantId === participant.id);
                 const secondary = !!participant.parentParticipantId;
                 return (
@@ -334,6 +358,17 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
           ) : (
             <Row icon="camera-plus-outline" label={labels.receiptCard.attachButton} onPress={props.onAttachReceipt} />
           )}
+        </Group>
+
+        <Group title={s.category}>
+          <View style={[styles.block, styles.grid]}>
+            {CATEGORY_CONFIGS.map(category => (
+              <TouchableOpacity key={category.key} style={[styles.tile, choice(form.category === category.key)]} onPress={() => props.onCategory(category.key)} accessibilityRole="button" accessibilityState={{ selected: form.category === category.key }}>
+                <MaterialCommunityIcons name={category.icon as IconName} size={22} color={categoryColor[category.key]} />
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tileText, { color: theme.colors.onSurface }]}>{labels.categories[category.key]}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
         </Group>
       </ScrollView>
 
@@ -388,7 +423,8 @@ const styles = StyleSheet.create({
   tileText: { ...type.detail, fontWeight: '700', flexShrink: 1 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, minHeight: 40, maxWidth: '100%' },
-  search: { borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, minHeight: 44, ...type.body },
+  filter: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 22, paddingHorizontal: 12, minHeight: 44 },
+  filterInput: { flex: 1, paddingVertical: 6, minWidth: 0 },
   personRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
   secondary: { paddingLeft: 24 },
   check: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },

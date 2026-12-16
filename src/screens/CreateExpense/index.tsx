@@ -45,6 +45,7 @@ import {
   CategoryConfig,
   CATEGORY_CONFIGS,
   CATEGORY_COLORS,
+  categoryIcon,
   MultiPayer
 } from './types';
 import { createStyles } from './styles';
@@ -1152,19 +1153,7 @@ const CreateExpenseScreen: React.FC = () => {
     });
   };
 
-  const getCategoryIcon = (category: string): string => {
-    const icons = {
-      comida: 'food',
-      transporte: 'car',
-      alojamiento: 'home',
-      entretenimiento: 'gamepad-variant',
-      compras: 'shopping',
-      salud: 'medical-bag',
-      educacion: 'school',
-      otros: 'dots-horizontal'
-    };
-    return icons[category as keyof typeof icons] || 'dots-horizontal';
-  };
+  const getCategoryIcon = (category: string): string => categoryIcon(category);
 
   const getCategoryColor = (category: CategoryKey): string => {
     return CATEGORY_COLORS[category] || '#5F27CD';
@@ -1254,8 +1243,6 @@ const CreateExpenseScreen: React.FC = () => {
           onCalculator={() => setShowCalculator(true)}
           participants={eventParticipants}
           payerOptions={sortedParticipantsForPayer}
-          payerQuery={payerSearchQuery}
-          onPayerQuery={setPayerSearchQuery}
           onPayer={id => handleInputChange('payerId', id)}
           multiple={isMultiplePayers}
           onToggleMultiple={handleToggleMultiplePayers}

@@ -48,6 +48,10 @@ export interface IDatabaseService {
   createActivityTemplate(template: ActivityTemplate): Promise<void>;
   updateActivityTemplate(templateId: string, updates: Partial<ActivityTemplate>): Promise<void>;
   deleteActivityTemplate(templateId: string): Promise<void>;
+  // Usados por la sincronización de plantillas (ver templateSync.ts)
+  saveActivityTemplate(template: ActivityTemplate): Promise<void>;
+  removeActivityTemplate(templateId: string): Promise<void>;
+  getDeletedActivityTemplateIds(): Promise<string[]>;
 
   // ─── Participants ─────────────────────────────────────────────────────────
   createParticipant(participant: Participant): Promise<void>;

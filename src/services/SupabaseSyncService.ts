@@ -24,6 +24,7 @@ import { DEMO_USER_ID } from '../constants/demoUser';
 const isDemoUserId = (id?: string | null) => id === DEMO_USER_ID;
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { syncActivityTemplates } from './templateSync';
 import { supabase } from './supabase';
 import { ReceiptStorageService } from './ReceiptStorageService';
 import { IDatabaseService } from './IDatabaseService';
@@ -114,6 +115,7 @@ export class SupabaseSyncService implements ISyncService {
 
       // ── 0.1 Propagar eliminaciones locales (tombstones) a Supabase ────────
       await this._pushDeletions();
+      await this._syncTemplates(userId, session.user);
 
       // ── 0.5 Asegurar que el usuario existe en public.users ────────────────
       // events.creator_id → users.id (FK). Si la fila del usuario no existe en
@@ -620,6 +622,7 @@ export class SupabaseSyncService implements ISyncService {
       }
 
       let pulled = 0;
+      await this._syncTemplates(userId, session.user);
 
       // La reconciliación borra lo local que no venga de la nube: un resultado vacío
       // por error de consulta haría borrar datos, así que se aborta el pull.
@@ -1251,6 +1254,28 @@ export class SupabaseSyncService implements ISyncService {
     return deleted;
   }
 
+  /** Plantillas de actividades: van aparte y nunca frenan el resto de la sincronización. */
+  private async _syncTemplates(userId: string, sessionUser: { id: string; email?: string | null }): Promise<void> {
+    try {
+      const isWeb = Platform.OS === 'web';
+      const db = isWeb ? this.getWebDb() : this.getDb();
+      if (!db) return;
+      const localIds = await this._localOwnerIds(db, isWeb, userId, sessionUser.email);
+      await syncActivityTemplates({
+        local: this.databaseService,
+        cloud: {
+          fetch: async () => await supabase.from('activity_templates').select('*').eq('user_id', sessionUser.id),
+          upsert: async (rows) => await supabase.from('activity_templates').upsert(rows, { onConflict: 'id' }),
+        },
+        storage: AsyncStorage,
+        cloudUserId: sessionUser.id,
+        ownerIds: [sessionUser.id, userId, ...localIds],
+      });
+    } catch (e) {
+      console.warn('⚠️ Sync de plantillas:', (e as any)?.message);
+    }
+  }
+
   /**
    * Sube actividades. Si la nube todavía no tiene la columna "icon"
    * (falta correr supabase/12-add-activity-icon.sql), sube el resto sin ella para no
@@ -1647,6 +1672,7 @@ export class SupabaseSyncService implements ISyncService {
 
       // ── 0.1 Propagar eliminaciones locales (tombstones) a Supabase ────────
       await this._pushDeletions();
+      await this._syncTemplates(userId, session.user);
 
       // ── 0.2 Sellos remotos (updated_at) para la guarda LWW, todo en paralelo ─
       const stamps = await this._prefetchRemoteStamps(db);
@@ -2060,6 +2086,7 @@ export class SupabaseSyncService implements ISyncService {
       }
 
       let pulled = 0;
+      await this._syncTemplates(userId, session.user);
 
       // ── 0. Reintentar registro de colaborador (editor Y viewer) ───────────
       // Ver comentario equivalente en pull() nativo: sin esta fila el colaborador
