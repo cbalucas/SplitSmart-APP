@@ -213,7 +213,7 @@ export const ModernParticipantsView: React.FC<Props> = props => {
                     </View>
                     {row.returned > 0 ? (
                       <View style={styles.amountLine}>
-                        <MaterialCommunityIcons name="arrow-up-circle-outline" size={16} color={theme.colors.success} />
+                        <MaterialCommunityIcons name="arrow-up-circle-outline" size={16} color={theme.colors.error} />
                         <Text style={[styles.detail, { color: muted }]}>{strings.returned} ${formatMoney(row.returned)}</Text>
                       </View>
                     ) : null}

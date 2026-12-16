@@ -36,3 +36,12 @@ describe('phone', () => {
     expect(isCurrentUser({ phone: '+5493519999999' }, 'u1', { phone: '3511234567', email: 'a@x.com' })).toBe(false);
   });
 });
+
+describe('formatPhone', () => {
+  it('muestra el código de país entre paréntesis, sin el 9 argentino', () => {
+    const { formatPhone } = require('../src/utils/phone');
+    expect(formatPhone('+543516175809')).toBe('(+54) 3516175809');
+    expect(formatPhone('+5493516175809')).toBe('(+54) 3516175809');
+    expect(formatPhone('3516175809')).toBe('3516175809');
+  });
+});

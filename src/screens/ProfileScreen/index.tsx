@@ -40,6 +40,7 @@ import { createStyles } from './styles';
 import { PROFILE_KEYS, NOTIFICATION_KEYS, getLanguageDisplayName, getUserInitials } from './language';
 import { showAlert } from '../../services/alertService';
 import { selfParticipantId } from '../../utils/selfParticipant';
+import { linkSelfParticipant } from '../../utils/linkSelfParticipant';
 import { fetchVersionInfo, isNewerVersion, RemoteVersionInfo } from '../../services/UpdateService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import TutorialOverlay from '../../components/TutorialOverlay';
@@ -304,7 +305,7 @@ const ProfileScreen: React.FC = () => {
     if (!user?.id) return;
     const checkLinkedFriend = async () => {
       try {
-        const linked = await getParticipantByUserId(user.id);
+        const linked = await linkSelfParticipant(databaseService as any, user);
         if (!linked) {
           showAlert({
             type: 'info',
@@ -679,7 +680,18 @@ const ProfileScreen: React.FC = () => {
       const now = new Date();
       const timestamp = now.toISOString().replace(/[:.]/g, '-').replace('T', '_').split('.')[0];
       const fileName = `SplitSmart_Export_${timestamp}.json`;
-      
+
+      // En web no hay sistema de archivos: se descarga desde el navegador
+      if (Platform.OS === 'web') {
+        const url = URL.createObjectURL(new Blob([jsonData], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = fileName;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        return true;
+      }
+
       // Create temporary file
       const fileUri = `${FileSystem.documentDirectory}${fileName}`;
       await FileSystem.writeAsStringAsync(fileUri, jsonData, {
@@ -835,11 +847,23 @@ const ProfileScreen: React.FC = () => {
 
   const handleImportData = async () => {
     try {
+      // La importación escribe en SQLite: en web fallaría después de haber borrado los datos
+      if (Platform.OS === 'web') {
+        showAlert({ type: 'info', title: t('profile.importData'), message: language === 'en'
+          ? 'Importing is only available in the mobile app.'
+          : language === 'pt'
+            ? 'A importação está disponível apenas no app do celular.'
+            : 'La importación está disponible solo en la app del celular.' });
+        return;
+      }
+
       console.log('?? Starting data import process...');
       
       // Open file picker
       const result = await DocumentPicker.getDocumentAsync({
-        type: 'application/json',
+        // Sin filtro por tipo: al pasar por WhatsApp o Drive el .json suele quedar marcado
+        // como otro tipo y el selector no deja elegirlo. El contenido se valida abajo.
+        type: '*/*',
         copyToCacheDirectory: true,
       });
 
@@ -852,9 +876,7 @@ const ProfileScreen: React.FC = () => {
 
       // Read the selected file
       const fileUri = result.assets[0].uri;
-      const fileContent = await FileSystem.readAsStringAsync(fileUri, {
-        encoding: 'utf8',
-      });
+      const fileContent = await FileSystem.readAsStringAsync(fileUri, { encoding: 'utf8' });
 
       console.log('?? File content read, size:', fileContent.length, 'characters');
 

@@ -1,6 +1,7 @@
 /** Categoría sugerida para un gasto según su título. El usuario siempre puede cambiarla. */
 import { CategoryKey } from '../screens/CreateExpense/types';
 import { activityCategory } from './expenseFromActivity';
+import { autoIconPosition, keywordPosition } from '../constants/activityIcons';
 
 /**
  * Palabras propias de gastos (es, en, pt; sin acentos); el resto sale del diccionario de actividades.
@@ -15,12 +16,14 @@ const EXTRA: [CategoryKey, string[]][] = [
   ['compras', ['ropa', 'zapatilla', 'remera', 'clothes', 'roupa']],
 ];
 
-const normalize = (text: string) =>
-  ` ${text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
-
+/** Gana la palabra que aparece primero en el título, sea de la lista de arriba o de las actividades */
 export const suggestCategory = (title: string): CategoryKey => {
-  const text = normalize(title);
-  const found = EXTRA.find(([, words]) =>
-    words.some(word => text.includes(word.endsWith('.') ? ` ${word.slice(0, -1)} ` : ` ${word}`)));
-  return found ? found[0] : activityCategory({ title } as Parameters<typeof activityCategory>[0]) as CategoryKey;
+  let category: CategoryKey | undefined;
+  let position = Infinity;
+  for (const [key, words] of EXTRA) {
+    const found = keywordPosition(title, words);
+    if (found < position) { category = key; position = found; }
+  }
+  if (category && position <= autoIconPosition(title)) return category;
+  return activityCategory({ title } as Parameters<typeof activityCategory>[0]) as CategoryKey;
 };

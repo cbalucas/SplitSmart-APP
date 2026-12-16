@@ -90,6 +90,12 @@ export const parsePhone = (value: string, preferred?: Country): { country: Count
   return country ? { country, local: localPart(country, digits) } : { country: null, local: value };
 };
 
+/** Solo para mostrar: "(+54) 3516175809". Para enviar o guardar va el valor sin formato */
+export const formatPhone = (value: string): string => {
+  const { country, local } = parsePhone(value);
+  return country ? `(+${country.dial}) ${local}` : value;
+};
+
 export const buildPhone = (country: Country, local: string): string => {
   const digits = local.replace(/\D/g, '');
   return digits ? `+${country.dial}${digits}`.slice(0, MAX_DIGITS + 1) : '';

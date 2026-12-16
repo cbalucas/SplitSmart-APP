@@ -11,7 +11,8 @@ export const DEFAULT_ACTIVITY_ICON: ActivityIconName = 'clipboard-check-outline'
 /**
  * Las palabras (es, en, pt; sin acentos) se buscan al comienzo de cada palabra del título.
  * Las que terminan en "." tienen que coincidir enteras ("pan." no toma "pantalla").
- * El orden importa: gana el primer ícono que coincide.
+ * Gana la palabra que aparece primero en el título ("bebida y carbón" es bebida). Las
+ * preposiciones no están en el catálogo, así que no cuentan.
  */
 const CATALOG: { icon: ActivityIconName; keywords: string[] }[] = [
   { icon: 'ice-cream', keywords: ['helad', 'ice cream', 'sorvete'] },
@@ -48,13 +49,33 @@ export const ACTIVITY_ICONS: ActivityIconName[] = [DEFAULT_ACTIVITY_ICON, ...CAT
 const normalize = (text: string) =>
   ` ${text.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
 
-export function autoActivityIcon(title: string): ActivityIconName {
+/** Palabras de acción ("comprar carne", "alquiler de auto"): solo cuentan si no hay otra */
+const GENERIC = ['compra', 'alquiler', 'aluguel', 'pago', 'pagar', 'cobrar', 'reserva'];
+
+/** Posición en el título de la primera palabra que coincide (Infinity si ninguna) */
+export function keywordPosition(title: string, keywords: string[]): number {
   const text = normalize(title);
-  const match = CATALOG.find(item =>
-    item.keywords.some(word => text.includes(word.endsWith('.') ? ` ${word.slice(0, -1)} ` : ` ${word}`)),
-  );
-  return match ? match.icon : DEFAULT_ACTIVITY_ICON;
+  return Math.min(Infinity, ...keywords
+    .map(word => {
+      const position = text.indexOf(word.endsWith('.') ? ` ${word.slice(0, -1)} ` : ` ${word}`);
+      if (position < 0) return Infinity;
+      return GENERIC.includes(word) ? position + 10000 : position;
+    }));
 }
+
+function firstMatch(title: string) {
+  let best = { icon: DEFAULT_ACTIVITY_ICON, position: Infinity };
+  for (const item of CATALOG) {
+    const position = keywordPosition(title, item.keywords);
+    if (position < best.position) best = { icon: item.icon, position };
+  }
+  return best;
+}
+
+export const autoActivityIcon = (title: string): ActivityIconName => firstMatch(title).icon;
+
+/** Posición de la palabra que decidió el ícono automático */
+export const autoIconPosition = (title: string): number => firstMatch(title).position;
 
 /** El ícono elegido por el usuario o, si no eligió, el que corresponde al título */
 export const activityIcon = (activity: { icon?: string | null; title: string }): ActivityIconName =>

@@ -11,6 +11,7 @@ import TutorialOverlay, { TourStep } from '../../../components/TutorialOverlay';
 import { type } from '../../../design/typography';
 import { modernStrings } from './strings';
 import { COMING_SOON } from './comingSoon';
+import { formatPhone } from '../../../utils/phone';
 
 type AutoLogout = UserProfileData['autoLogout'];
 type Currency = UserProfileData['preferredCurrency'];
@@ -278,8 +279,16 @@ export const ModernProfileView: React.FC<Props> = (props) => {
             <View style={{ flex: 1 }}>
               <Text numberOfLines={1} style={[styles.name, { color: theme.colors.onSurface }]}>{profile.name || '—'}</Text>
               {profile.username ? <Text numberOfLines={1} style={{ color: theme.colors.primary }}>@{profile.username}</Text> : null}
-              <Text numberOfLines={1} style={[styles.email, { color: theme.colors.onSurfaceVariant }]}>{profile.email}</Text>
-              {profile.phone ? <Text numberOfLines={1} style={[styles.email, { color: theme.colors.onSurfaceVariant }]}>{profile.phone}</Text> : null}
+              {([
+                ['email-outline', profile.email],
+                ['phone-outline', profile.phone ? formatPhone(profile.phone) : ''],
+                ['bank-outline', profile.alias_cbu],
+              ] as const).map(([icon, value]) => value ? (
+                <View key={icon} style={styles.detailRow}>
+                  <MaterialCommunityIcons name={icon} size={14} color={theme.colors.onSurfaceVariant} />
+                  <Text numberOfLines={1} style={[styles.detail, { color: theme.colors.onSurfaceVariant }]}>{value}</Text>
+                </View>
+              ) : null)}
             </View>
             <TouchableOpacity onPress={props.onEditProfile} style={styles.editButton} accessibilityLabel={t('profile.personalInfo')}>
               <MaterialCommunityIcons name="pencil" size={22} color={theme.colors.primary} />
@@ -466,7 +475,8 @@ const styles = StyleSheet.create({
   avatarText: { ...type.title },
   camera: { position: 'absolute', right: -2, bottom: -2, width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   name: { ...type.title },
-  email: { ...type.detail, marginTop: 2 },
+  detailRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
+  detail: { ...type.detail, flexShrink: 1 },
   editButton: { padding: 8 },
   stats: { flexDirection: 'row', borderTopWidth: 1, paddingVertical: 10, paddingHorizontal: 4 },
   stat: { flex: 1, alignItems: 'center' },

@@ -27,16 +27,13 @@ export const isActivityLoaded = (activity: Activity, expenses: Expense[]) =>
   expenses.some(expense => sameTitle(expense.description) === sameTitle(activity.title));
 
 /**
- * Ícono de un gasto: el de la actividad con su mismo nombre, si es de la misma categoría
- * (un chopp en vez de la hamburguesa de Comida). Si no, el de la categoría.
+ * Ícono de un gasto, según su título. Manda el que se eligió a mano en la actividad del mismo
+ * nombre; si el título no se reconoce, va el de la categoría.
  */
 export function expenseIcon(expense: Pick<Expense, 'description' | 'category'>, activities: Activity[]): ActivityIconName {
   const activity = activities.find(item => sameTitle(item.title) === sameTitle(expense.description));
-  if (activity && activityCategory(activity) === (expense.category || 'otros')) {
-    const icon = activityIcon(activity);
-    if (icon !== DEFAULT_ACTIVITY_ICON) return icon;
-  }
-  return categoryIcon(expense.category);
+  const icon = activityIcon({ title: expense.description, icon: activity?.icon });
+  return icon !== DEFAULT_ACTIVITY_ICON ? icon : categoryIcon(expense.category);
 }
 
 export function expenseFromActivity(

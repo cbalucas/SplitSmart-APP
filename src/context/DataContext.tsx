@@ -13,6 +13,7 @@ import { isCurrentUser } from '../utils/phone';
 import { generateId } from '../utils/uuid';
 import { describeSyncError } from '../utils/syncErrors';
 import { selfParticipantId } from '../utils/selfParticipant';
+import { linkSelfParticipant } from '../utils/linkSelfParticipant';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 /**
@@ -320,9 +321,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!user?.id || !syncUserId || selfEnsuredForRef.current === user.id) return;
     selfEnsuredForRef.current = user.id;
     try {
-      const existing =
-        (await databaseService.getParticipantByUserId(user.id)) ||
-        (syncUserId !== user.id ? await databaseService.getParticipantByUserId(syncUserId) : null);
+      const existing = await linkSelfParticipant(databaseService as any, {
+        id: user.id,
+        email: user.email,
+        supabaseUserId: syncUserId,
+      });
       if (existing) return;
       const nowIso = new Date().toISOString();
       await databaseService.createParticipant({
@@ -1364,13 +1367,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
               `INSERT OR REPLACE INTO events (
                 id, name, description, start_date, location, currency, 
                 total_amount, status, type, category, creator_id, 
-                closed_at, completed_at, is_locked, created_at, updated_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                closed_at, completed_at, is_locked, created_at, updated_at,
+                is_express, is_shared, shared_role, share_id, closing_comment
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               [
                 eventData.id, eventData.name, eventData.description, eventData.start_date,
                 eventData.location, eventData.currency, eventData.total_amount, eventData.status,
                 eventData.type, eventData.category, eventData.creator_id, eventData.closed_at,
-                eventData.completed_at, eventData.is_locked, eventData.created_at, eventData.updated_at
+                eventData.completed_at, eventData.is_locked, eventData.created_at, eventData.updated_at,
+                event.isExpress || event.is_express ? 1 : 0,
+                event.isShared || event.is_shared ? 1 : 0,
+                event.sharedRole || event.shared_role || null,
+                event.shareId || event.share_id || null,
+                event.closingComment || event.closing_comment || null
               ]
             );
           } catch (eventError: any) {
@@ -1380,6 +1389,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
         }
       }
       
+      // Los vínculos con usuarios solo se restauran si el usuario viene en el archivo (clave foránea)
+      const importedUserIds = new Set((data.users || []).map((u: any) => u.id));
+      const userRef = (id: any) => (importedUserIds.has(id) ? id : null);
+
       // 3. Participants
       if (data.participants && data.participants.length > 0) {
         console.log(`ðŸ“¥ Importing ${data.participants.length} participants...`);
@@ -1400,12 +1413,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
             
             await (databaseService as any).db.runAsync(
               `INSERT OR REPLACE INTO participants (
-                id, name, email, phone, alias_cbu, avatar, is_active, participant_type, created_at, updated_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                id, name, email, phone, alias_cbu, avatar, is_active, participant_type, created_at, updated_at,
+                user_id, created_by_user_id, is_public, times_used, last_used_at
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               [
                 participantData.id, participantData.name, participantData.email, participantData.phone,
                 participantData.alias_cbu, participantData.avatar, participantData.is_active, participantData.participant_type, 
-                participantData.created_at, participantData.updated_at
+                participantData.created_at, participantData.updated_at,
+                userRef(participant.userId || participant.user_id),
+                userRef(participant.createdByUserId || participant.created_by_user_id),
+                participant.isPublic || participant.is_public ? 1 : 0,
+                participant.timesUsed || participant.times_used || 0,
+                participant.lastUsedAt || participant.last_used_at || null
               ]
             );
           } catch (participantError: any) {
@@ -1431,9 +1450,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
             await (databaseService as any).db.runAsync(
               `INSERT OR REPLACE INTO event_participants (
-                id, event_id, participant_id, role, balance, joined_at
-              ) VALUES (?, ?, ?, ?, ?, ?)`,
-              [epData.id, epData.event_id, epData.participant_id, epData.role, epData.balance, epData.joined_at]
+                id, event_id, participant_id, role, balance, joined_at, parent_participant_id
+              ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              [epData.id, epData.event_id, epData.participant_id, epData.role, epData.balance, epData.joined_at,
+                ep.parentParticipantId || ep.parent_participant_id || null]
             );
           } catch (epError: any) {
             console.error(`âŒ Error importing event participant ${ep.id}:`, epError);
@@ -1465,14 +1485,24 @@ export function DataProvider({ children }: { children: ReactNode }) {
             await (databaseService as any).db.runAsync(
               `INSERT OR REPLACE INTO expenses (
                 id, event_id, description, amount, currency, date, category, payer_id, 
-                receipt_image, is_active, created_at, updated_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                receipt_image, is_active, created_at, updated_at, original_amount, conversion_rate
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               [
                 expenseData.id, expenseData.event_id, expenseData.description, expenseData.amount,
                 expenseData.currency, expenseData.date, expenseData.category, expenseData.payer_id, 
-                expenseData.receipt_image, expenseData.is_active, expenseData.created_at, expenseData.updated_at
+                expenseData.receipt_image, expenseData.is_active, expenseData.created_at, expenseData.updated_at,
+                expense.originalAmount ?? expense.original_amount ?? null,
+                expense.conversionRate ?? expense.conversion_rate ?? 1
               ]
             );
+
+            for (const payer of expense.payers || []) {
+              await (databaseService as any).db.runAsync(
+                `INSERT OR REPLACE INTO expense_payers (id, expense_id, participant_id, amount, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?)`,
+                [generateId(), expenseData.id, payer.participantId, payer.amount, expenseData.created_at, expenseData.updated_at]
+              );
+            }
           } catch (expenseError: any) {
             console.error(`âŒ Error importing expense ${expense.id}:`, expenseError);
             throw new Error(`Failed to import expense ${expense.description || expense.id}: ${expenseError.message}`);
