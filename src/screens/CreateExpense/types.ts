@@ -54,7 +54,7 @@ export const CATEGORY_CONFIGS: CategoryConfig[] = [
   { key: 'compras', label: 'Compras', icon: 'shopping' },
   { key: 'salud', label: 'Salud', icon: 'medical-bag' },
   { key: 'educacion', label: 'Educación', icon: 'school' },
-  { key: 'otros', label: 'Otros', icon: 'dots-horizontal' }
+  { key: 'otros', label: 'Otros', icon: 'tag-outline' }
 ];
 
 const CATEGORY_ICONS = {
@@ -65,7 +65,7 @@ const CATEGORY_ICONS = {
   compras: 'shopping',
   salud: 'medical-bag',
   educacion: 'school',
-  otros: 'dots-horizontal',
+  otros: 'tag-outline',
 } as const;
 
 export const categoryIcon = (category?: string) =>

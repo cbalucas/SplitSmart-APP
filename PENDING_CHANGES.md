@@ -17,6 +17,8 @@
 - **Diseño nuevo, detalle del evento** (flag `eventDetail`): pestañas Resumen, Gastos y Organización, con el detalle del gasto en un popup. Participantes sigue con el clásico.
 - **Plantillas de actividades compartidas entre app y web** (requiere `supabase/13-activity-templates.sql` en DEV y PROD).
 - **Carga y edición de gastos** (diseño nuevo): filtro por nombre en quién pagó y en división (desde 6 participantes); la categoría pasa debajo del comprobante.
+- **Gastos desde Organización** (diseño nuevo): carga actividades como gastos, sin monto, con quién pagó y el ícono de la actividad.
+- **Tarjetas de gasto** (diseño nuevo): muestran quiénes no participan; "Otros" tiene ícono de etiqueta.
 - **Íconos en actividades** (diseño nuevo): automático según el título y se puede elegir al crear o editar.
 
 > ⚠️ **Antes de publicar:** ejecutar `supabase/12-add-activity-icon.sql` en DEV y en PRODUCCIÓN. Sin la columna, el ícono elegido queda solo en el equipo (el resto sincroniza igual).

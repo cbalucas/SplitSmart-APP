@@ -8,7 +8,8 @@ import { EventMenu } from '../../Home/modern/EventMenu';
 import { ModernDetailStrings } from './strings';
 import { Expense } from '../../../types';
 import { formatMoney } from '../../../utils/amount';
-import { categoryIcon, categoryColor } from '../../CreateExpense/types';
+import { categoryColor } from '../../CreateExpense/types';
+import type { ActivityIconName } from '../../../constants/activityIcons';
 
 export const EXPENSES_COLOR = '#FF9800';
 
@@ -24,8 +25,9 @@ interface Props {
   editable: boolean;
   hasParticipants: boolean;
   nameOf: (participantId: string) => string | undefined;
-  /** Entre cuántos se divide */
-  splitCountOf: (expenseId: string) => number;
+  iconOf: (expense: Expense) => ActivityIconName;
+  /** Entre cuántos se divide y quiénes quedaron afuera */
+  splitOf: (expenseId: string) => { count: number; excluded: string[] };
   search: string;
   onSearch: (value: string) => void;
 
@@ -38,6 +40,8 @@ interface Props {
   onDeleteSelected: () => void;
 
   onAdd: () => void;
+  /** Sin actividades en Organización no se ofrece */
+  onFromOrganization?: () => void;
   onGoToParticipants: () => void;
   onDetail: (expense: Expense) => void;
   onReceipt: (uri: string) => void;
@@ -152,6 +156,7 @@ export const ModernExpensesView: React.FC<Props> = props => {
           ) : expenses.map(expense => {
             const selected = selectedIds.has(expense.id);
             const color = categoryColor(expense.category);
+            const { count, excluded } = props.splitOf(expense.id);
             return (
               <TouchableOpacity
                 key={expense.id}
@@ -170,17 +175,19 @@ export const ModernExpensesView: React.FC<Props> = props => {
                   />
                 ) : null}
                 <View style={[styles.itemIcon, { backgroundColor: color }]}>
-                  <MaterialCommunityIcons name={categoryIcon(expense.category)} size={20} color="#1F1F1F" />
+                  <MaterialCommunityIcons name={props.iconOf(expense)} size={20} color="#1F1F1F" />
                 </View>
                 <View style={styles.itemText}>
                   <View style={styles.row}>
                     <Text numberOfLines={2} style={[styles.bodyBold, styles.flex, { color: text }]}>{expense.description}</Text>
-                    <Text style={[styles.bodyBold, { color: text }]}>${formatMoney(expense.amount)}</Text>
+                    <Text style={[styles.bodyBold, { color: expense.amount > 0 ? text : EXPENSES_COLOR }]}>
+                      {expense.amount > 0 ? `$${formatMoney(expense.amount)}` : strings.missingAmount}
+                    </Text>
                   </View>
                   <Text numberOfLines={1} style={[styles.detail, { color: muted }]}>{paidBy(expense)}</Text>
                   <View style={styles.row}>
                     <Text style={[styles.detail, styles.flex, { color: muted }]}>
-                      {new Date(expense.date).toLocaleDateString()} · {strings.splitAmong.replace('{n}', String(props.splitCountOf(expense.id)))}
+                      {excluded.length === 0 ? strings.splitEveryone : strings.splitAmong.replace('{n}', String(count))}
                     </Text>
                     {expense.originalAmount != null && expense.currency !== currency ? (
                       <Text style={[styles.detail, { color: muted }]}>{expense.currency} {formatMoney(expense.originalAmount)}</Text>
@@ -196,6 +203,14 @@ export const ModernExpensesView: React.FC<Props> = props => {
                       </TouchableOpacity>
                     ) : null}
                   </View>
+                  {excluded.length > 0 ? (
+                    <View style={styles.excluded}>
+                      <MaterialCommunityIcons name="account-off-outline" size={14} color={theme.colors.error} />
+                      <Text style={[styles.detail, styles.flex, { color: theme.colors.error }]}>
+                        {strings.notIncluded.replace('{names}', excluded.join(', '))}
+                      </Text>
+                    </View>
+                  ) : null}
                 </View>
                 {editable && !selectMode ? (
                   <TouchableOpacity
@@ -232,6 +247,13 @@ export const ModernExpensesView: React.FC<Props> = props => {
               </TouchableOpacity>
             </>
           ) : (
+            <>
+            {props.onFromOrganization && props.hasParticipants ? (
+              <TouchableOpacity style={[styles.button, styles.buttonSide, { borderColor: theme.colors.outline }]} onPress={props.onFromOrganization} accessibilityRole="button">
+                <MaterialCommunityIcons name="clipboard-arrow-down-outline" size={20} color={EXPENSES_COLOR} />
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.bodyBold, styles.shrink, { color: text }]}>{strings.fromOrganization}</Text>
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
               style={[styles.button, styles.buttonMain, { backgroundColor: EXPENSES_COLOR, opacity: props.hasParticipants ? 1 : 0.45 }]}
               onPress={props.onAdd}
@@ -242,6 +264,7 @@ export const ModernExpensesView: React.FC<Props> = props => {
               <MaterialCommunityIcons name="plus" size={20} color="#1F1F1F" />
               <Text numberOfLines={1} style={[styles.bodyBold, { color: '#1F1F1F' }]}>{strings.addExpense}</Text>
             </TouchableOpacity>
+            </>
           )}
         </View>
       ) : null}
@@ -281,10 +304,12 @@ const styles = StyleSheet.create({
   itemText: { flex: 1, gap: 3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   flex: { flex: 1 },
+  excluded: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
   bar: { flexDirection: 'row', gap: 10, paddingHorizontal: 16, paddingTop: 8 },
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 24, minHeight: 48, paddingHorizontal: 8 },
   buttonSide: { flex: 1, borderWidth: 1 },
-  buttonMain: { flex: 2 },
+  buttonMain: { flex: 1.3 },
+  shrink: { flexShrink: 1 },
   section: { ...type.section },
   body: { ...type.body },
   bodyBold: { ...type.body, fontWeight: '700' },

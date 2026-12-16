@@ -48,6 +48,8 @@ import { EventMenu } from '../Home/modern/EventMenu';
 import { ModernTabBar, Notice, StatusNotice } from './modern/ModernShell';
 import { ModernExpensesView } from './modern/ModernExpensesView';
 import { ExpenseDetailDialog } from './modern/ExpenseDetailDialog';
+import { ActivityExpensesDialog, ActivitySelection } from './modern/ActivityExpensesDialog';
+import { expenseFromActivity, expenseIcon } from '../../utils/expenseFromActivity';
 import { ModernSummaryView, SummaryAction } from './modern/ModernSummaryView';
 import { modernStrings } from './modern/strings';
 import { ModernOrganizationView } from './modern/ModernOrganizationView';
@@ -151,6 +153,8 @@ export default function EventDetailScreen() {
   const edExpenseFiltersRef = useRef<View>(null);
   const edExpensesRef = useRef<View>(null);
   const edExpenseBarRef = useRef<View>(null);
+  const [showActivityExpenses, setShowActivityExpenses] = useState(false);
+  const [isAddingFromActivities, setIsAddingFromActivities] = useState(false);
   const edParticipantActionsRef = useRef<View>(null);
   const edEventActionsRef = useRef<View>(null);
   const edOrgBarRef = useRef<View>(null);
@@ -1952,6 +1956,24 @@ export default function EventDetailScreen() {
     setShowExpenseDetailModal(true);
   };
 
+  const addExpensesFromActivities = async (selection: ActivitySelection[]) => {
+    setIsAddingFromActivities(true);
+    try {
+      for (const { activity, payerIds } of selection) {
+        const { expense, splits } = expenseFromActivity(activity, payerIds, eventParticipants, eventId, event?.currency || 'ARS');
+        await addExpense(expense, splits);
+      }
+      setShowActivityExpenses(false);
+    } catch (error) {
+      console.error('Error adding expenses from activities:', error);
+      setShowActivityExpenses(false);
+      showAlert({ type: 'error', title: t('common.error'), message: ms.fromOrganizationError });
+    } finally {
+      await loadEventData();
+      setIsAddingFromActivities(false);
+    }
+  };
+
   const renderModernExpenses = () => {
     const filteredExpenses = getFilteredAndSortedExpenses();
     return (
@@ -1965,7 +1987,14 @@ export default function EventDetailScreen() {
         editable={isEditable}
         hasParticipants={eventParticipants.length > 0}
         nameOf={(id) => eventParticipants.find(p => p.id === id)?.name}
-        splitCountOf={(id) => eventSplits.filter(split => split.expenseId === id).length}
+        iconOf={(expense) => expenseIcon(expense, eventActivities)}
+        splitOf={(id) => {
+          const included = new Set(eventSplits.filter(split => split.expenseId === id).map(split => split.participantId));
+          return {
+            count: included.size,
+            excluded: eventParticipants.filter(p => !included.has(p.id)).map(p => p.name).sort((a, b) => a.localeCompare(b)),
+          };
+        }}
         search={searchQuery}
         onSearch={setSearchQuery}
         selectMode={isExpenseSelectMode}
@@ -1984,6 +2013,7 @@ export default function EventDetailScreen() {
         }}
         onDeleteSelected={handleRemoveSelectedExpenses}
         onAdd={handleAddExpense}
+        onFromOrganization={eventActivities.length > 0 ? () => setShowActivityExpenses(true) : undefined}
         onGoToParticipants={() => setActiveTab('participantes')}
         onDetail={openExpenseDetail}
         onReceipt={(uri) => { setSelectedImage(uri); setShowImageModal(true); }}
@@ -5318,11 +5348,25 @@ export default function EventDetailScreen() {
       )}
 
       {isModern && (
+        <ActivityExpensesDialog
+          strings={ms}
+          visible={showActivityExpenses}
+          activities={eventActivities}
+          expenses={eventExpenses}
+          participants={eventParticipants}
+          saving={isAddingFromActivities}
+          onAdd={addExpensesFromActivities}
+          onClose={() => setShowActivityExpenses(false)}
+        />
+      )}
+
+      {isModern && (
         <ExpenseDetailDialog
           strings={ms}
           visible={showExpenseDetailModal}
           detail={selectedExpenseForDetail}
           participants={eventParticipants}
+          activities={eventActivities}
           currency={event?.currency || 'ARS'}
           editable={isEditable}
           onEdit={(expense) => { setShowExpenseDetailModal(false); handleEditExpense(expense); }}

@@ -420,7 +420,7 @@ const CreateExpenseScreen: React.FC = () => {
                 const payer = expense.payers!.find(mp => mp.participantId === p.id);
                 return {
                   participantId: p.id,
-                  amount: payer ? payer.amount.toString() : '',
+                  amount: payer?.amount ? payer.amount.toString() : '',
                   isSelected: !!payer
                 };
               }));
@@ -433,7 +433,7 @@ const CreateExpenseScreen: React.FC = () => {
 
             setFormData({
               description: expense.description,
-              amount: expense.amount.toString(),
+              amount: expense.amount ? expense.amount.toString() : '',
               date: new Date(expense.date),
               category: expense.category as any,
               payerId: expense.payerId,

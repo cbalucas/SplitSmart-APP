@@ -6,9 +6,10 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { type } from '../../../design/typography';
 import ReceiptImage from '../../../components/ReceiptImage';
-import { Expense, Participant, Split } from '../../../types';
+import { Activity, Expense, Participant, Split } from '../../../types';
 import { formatMoney } from '../../../utils/amount';
-import { categoryIcon, categoryColor } from '../../CreateExpense/types';
+import { categoryColor } from '../../CreateExpense/types';
+import { expenseIcon } from '../../../utils/expenseFromActivity';
 import { createExpenseLanguage } from '../../CreateExpense/language';
 import { EXPENSES_COLOR } from './ModernExpensesView';
 import { ModernDetailStrings } from './strings';
@@ -18,6 +19,7 @@ interface Props {
   visible: boolean;
   detail: { expense: Expense; splits: Split[]; excludedParticipants: Participant[] } | null;
   participants: Participant[];
+  activities: Activity[];
   currency: string;
   editable: boolean;
   onEdit: (expense: Expense) => void;
@@ -25,7 +27,7 @@ interface Props {
   onClose: () => void;
 }
 
-export const ExpenseDetailDialog: React.FC<Props> = ({ strings, visible, detail, participants, currency, editable, onEdit, onReceipt, onClose }) => {
+export const ExpenseDetailDialog: React.FC<Props> = ({ strings, visible, detail, participants, activities, currency, editable, onEdit, onReceipt, onClose }) => {
   const { theme } = useTheme();
   const { t, language } = useLanguage();
   if (!detail) return null;
@@ -65,7 +67,7 @@ export const ExpenseDetailDialog: React.FC<Props> = ({ strings, visible, detail,
         <View style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: line }]}>
           <View style={styles.header}>
             <View style={[styles.icon, { backgroundColor: categoryColor(expense.category) }]}>
-              <MaterialCommunityIcons name={categoryIcon(expense.category)} size={22} color="#1F1F1F" />
+              <MaterialCommunityIcons name={expenseIcon(expense, activities)} size={22} color="#1F1F1F" />
             </View>
             <View style={styles.flex}>
               <Text numberOfLines={2} style={[styles.title, { color: text }]}>{expense.description}</Text>
