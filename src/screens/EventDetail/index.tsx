@@ -2434,6 +2434,11 @@ export default function EventDetailScreen() {
           return e.payerId === participant.id ? sum + e.amount : sum;
         }, 0);
         const owed = eventSplits.filter(split => split.participantId === participant.id).reduce((sum, split) => sum + split.amount, 0);
+        // Pagos de deudas marcados, sin contar los que quedan dentro del mismo grupo
+        const group = new Set([participant.id, ...dependents.map(d => d.participant.id)]);
+        const settled = dbSettlements.filter((x: any) => x.isPaid && group.has(x.fromParticipantId) !== group.has(x.toParticipantId));
+        const returned = settled.filter((x: any) => group.has(x.fromParticipantId)).reduce((sum: number, x: any) => sum + x.amount, 0);
+        const collected = settled.filter((x: any) => group.has(x.toParticipantId)).reduce((sum: number, x: any) => sum + x.amount, 0);
         const pending = dbSettlements.filter((x: any) => !x.isPaid && x.fromParticipantId === participant.id);
         const forgiven = pending
           .filter((x: any) => (assignmentMap[x.fromParticipantId] || x.fromParticipantId) === x.toParticipantId)
@@ -2445,6 +2450,8 @@ export default function EventDetailScreen() {
           participant,
           paid,
           owed,
+          returned,
+          collected,
           effectiveOwed: Math.max(0, owed - forgiven - absorbed),
           forgiven,
           consolidated: assignmentMap[participant.id] !== undefined,

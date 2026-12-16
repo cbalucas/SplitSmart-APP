@@ -1,5 +1,5 @@
 ﻿# Script para generar APK de SplitSmart
-# Uso: .\build-apk.ps1 [-Copia]
+# Uso: .\build-apk.ps1 [-Copia]   (sin -Copia, pregunta si hacer la copia)
 param([switch]$Copia)
 
 Write-Host "`n════════════════════════════════════════" -ForegroundColor Cyan
@@ -10,6 +10,15 @@ Write-Host "══════════════════════�
 $copiaDir = "C:\Users\cbalu\Dropbox\VsCode\SplitSmart APK"
 # $copiaDir = "C:\APPs\SplitSmart-APP\app_aab_apk\apk" # Ruta alternativa para pruebas locales y se guarda en SplitSmart
 # ─────────────────────────────────────────────────────────────────────────────
+
+# Sin -Copia en la llamada: preguntar
+if (-not $PSBoundParameters.ContainsKey('Copia')) {
+    do {
+        $respuesta = "$(Read-Host "¿Crear copia de backup del APK? (S/N)")".Trim()
+    } while ($respuesta -notmatch '^[SsNn]$')
+    $Copia = $respuesta -match '^[Ss]$'
+    Write-Host ""
+}
 
 # Leer versión actual
 $appJson = Get-Content "app.json" | ConvertFrom-Json

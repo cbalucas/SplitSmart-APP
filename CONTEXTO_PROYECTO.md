@@ -31,6 +31,9 @@ Sos un asistente de programación que va a continuar el trabajo en **SplitSmart*
 - Compartir eventos por **QR o código corto** con roles `editor` (puede escribir gastos/actividades, no gestiona participantes ni config del evento) y `viewer` (solo lectura total).
 - Sincronización **Last-Write-Wins (LWW)** por `updated_at` entre local y Supabase, con manejo de tombstones (borrados) y reconciliación de eliminaciones remotas en el pull.
 - Tours guiados (onboarding) en las pantallas principales.
+- (2.1.0) Diseño nuevo en toda la app: las vistas están en `screens/*/modern/`; el clásico sigue en el código, sin usarse, hasta borrarlo.
+- (2.1.0) Funciones en prueba: `src/design/featureFlags.ts`, visibles en Perfil → Desarrollo solo para el usuario de desarrollo.
+- (2.1.0) Mensajes de WhatsApp traducidos, aviso de pago a quien cobra, teléfonos con país (`utils/phone.ts`; el 9 argentino se agrega solo al abrir WhatsApp).
 - Calculadora integrada al cargar gastos, validación de nombres en tiempo real, selección múltiple para borrar, etc.
 
 ## 4. Arquitectura de sincronización (crítico, leer antes de tocar sync)
@@ -54,7 +57,7 @@ Todo el detalle está en `PENDING_CHANGES.md`. Resumen:
 
 ## 6. Deuda técnica / problemas conocidos
 - Archivos enormes: `EventDetail/index.tsx` (~5.800 líneas), `database.ts` (~4.800), `ProfileScreen/index.tsx` (~3.600). Candidatos a dividir.
-- Los scripts de `test/*.js` no usan Jest; `npm test` no ejecuta pruebas reales. No hay tests automatizados de cálculo/sync.
+- Hay pruebas Jest en `__tests__/` (`npm test`). Dos de `googleLink.test.tsx` fallan de forma intermitente.
 - Posibles duplicados sin confirmar: `components/Button/index.tsx` y `components/Card/index.tsx` (los imports resuelven a `Button.tsx`/`Card.tsx`). (`CHANGELOG.md.bak` ya fue eliminado.) `services/SyncService.ts` NO es duplicado: es `LocalOnlySyncService`, el fallback de `SyncFactory`.
 - `CHANGELOG.md` ya incluye 1.10.0–1.10.6 (1.10.0–1.10.4 consolidadas).
 - Escrituras web no marcan `sync_status` de forma uniforme (mitigado con la guarda LWW; ver §4).
@@ -77,3 +80,8 @@ Todo el detalle está en `PENDING_CHANGES.md`. Resumen:
 - Confirmar y borrar los archivos duplicados de §6.
 - Agregar pruebas automatizadas (Jest) para `calculations.ts`, `ConsolidationService` y `passwordHash`.
 - Evaluar partir los archivos gigantes.
+
+## Posibles cambios futuros (sin fecha, nada urgente)
+- **Importar amigos desde contactos**: completar nombre, teléfono, email y foto con el selector de contactos del sistema (solo app). Requiere compilación nueva, sumarlo a la política de privacidad y revisar antes las reglas de permisos de contactos de Google Play.
+- **Fotos de amigos entre dispositivos**: hoy se sincronizaría la ruta del archivo y no la imagen (visto en el código, sin probar en dos equipos).
+- **Borrar el diseño clásico**, una vez estable la 2.1.0.

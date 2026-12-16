@@ -54,6 +54,7 @@ import { amountProps, formatAmount, formatMoney } from '../../utils/amount';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDesign } from '../../design/designFlag';
 import { ModernExpenseView } from './modern/ModernExpenseView';
+import { suggestCategory } from '../../utils/suggestCategory';
 
 const CreateExpenseScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -431,6 +432,10 @@ const CreateExpenseScreen: React.FC = () => {
             // Detectar tipo de división desde los splits cargados
             const loadedSplitType = ((expenseSplits[0]?.type as 'equal' | 'percentage' | 'fixed') || 'equal');
 
+            // Al editar se respeta la categoría guardada si no es la que saldría del título
+            categoryChosen.current = !!expense.category && expense.category !== 'otros'
+              && expense.category !== suggestCategory(expense.description);
+
             setFormData({
               description: expense.description,
               amount: expense.amount ? expense.amount.toString() : '',
@@ -686,6 +691,9 @@ const CreateExpenseScreen: React.FC = () => {
   };
 
   // Handlers
+  // La categoría sigue al título hasta que el usuario elige una
+  const categoryChosen = useRef(false);
+
   const handleInputChange = (field: keyof ExpenseFormData, value: any) => {
     let processedValue = value;
     
@@ -694,8 +702,10 @@ const CreateExpenseScreen: React.FC = () => {
       processedValue = formatCurrency(value);
     }
     
-    setFormData(prev => ({ ...prev, [field]: processedValue }));
-    
+    if (field === 'category') categoryChosen.current = true;
+    const automatic = field === 'description' && !categoryChosen.current ? { category: suggestCategory(value) } : null;
+    setFormData(prev => ({ ...prev, [field]: processedValue, ...automatic }));
+
     // Limpiar error del campo
     if (errors[field.toString()]) {
       const newErrors = { ...errors };

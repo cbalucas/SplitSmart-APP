@@ -17,13 +17,15 @@ App móvil (y web) para dividir gastos entre grupos de personas: viajes, asados,
 - Calculadora integrada, comprobantes con foto y categorías.
 - **Participantes representados**: una persona que lleva a otras (ej. su familia) y paga/cobra por ellas.
 - **Evento Express (Splitty ⚡)**: asistente tipo chat para crear un evento completo en pocos pasos.
-- **Organización**: lista de tareas del evento con asignados y plantillas reutilizables.
+- **Organización**: lista de tareas del evento con asignados, íconos y plantillas compartidas entre app y web; las actividades se pueden cargar como gastos.
+- Teléfonos con selector de país (bandera o nombre).
 
 **Liquidaciones**
 - Se recalculan solas al crear, editar o borrar gastos o participantes; el algoritmo minimiza la cantidad de transferencias.
 - Marcar pagos como realizados, adjuntar comprobante y deshacer en lote.
 - Consolidación y condonación de deudas (alguien paga por otro).
-- Resumen para compartir por WhatsApp.
+- Compartir por WhatsApp el resumen, el detalle o la organización, en el idioma elegido; si el alias es un link de pago, sale tocable.
+- Aviso por WhatsApp a quien cobra al marcar un pago (opcional, se activa en Perfil; el envío lo confirma la persona).
 
 **Cuentas y seguridad**
 - Cuenta local (usuario/contraseña), **Google** (OAuth con Supabase), **biometría** y usuario **Demo** con datos de ejemplo.
@@ -57,7 +59,8 @@ src/
 ├── services/      database.ts (SQLite) · IndexedDBDatabaseService.ts (web)
 │                  SupabaseSyncService.ts · SharedEventService.ts · calculations.ts
 │                  ConsolidationService.ts · UpdateService.ts
-├── utils/         uuid, passwordHash, loginThrottle
+├── utils/         uuid, passwordHash, loginThrottle, phone, paymentLink, amount
+├── design/        diseño por área (designFlag) y funciones en prueba (featureFlags)
 ├── localization/  es / en
 └── types/         modelos y navegación
 supabase/          esquema, RLS y migraciones SQL
@@ -93,15 +96,17 @@ Ejecutar en el SQL Editor siguiendo el prefijo numérico de `supabase/` (detalle
 npm run android | ios            # ejecutar en dispositivo/emulador (requiere prebuild)
 npm run build:apk:dev            # APK de preview (EAS)
 npm run build:apk:prod           # APK de producción (EAS)
+.\build-all.ps1                   # pregunta qué generar (APK, AAB o ambos)
 .\build-apk.ps1 | .\build-aab.ps1  # builds locales con Gradle
 npm run lint
+npm test                          # Jest
 npx tsc --noEmit                 # chequeo de tipos (debe dar 0 errores)
 ```
 
 ## 🔖 Versionado y releases
 1. Registrar cada cambio en `PENDING_CHANGES.md`.
 2. Antes de un build: `.\versiones.ps1` (mueve lo pendiente a `CHANGELOG.md` e incrementa versión en `app.json`, `package.json`, `build.gradle` y `latest-version.json`).
-3. Generar el build con los scripts `build-*.ps1`.
+3. Generar el build con los scripts `build-*.ps1`. **`build-aab.ps1` y `build-all.ps1 -AAB` actualizan `latest-version.json` y hacen push al terminar.**
 
 Detalle en [`VERSIONING.md`](./VERSIONING.md).
 

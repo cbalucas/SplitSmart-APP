@@ -13,8 +13,8 @@
 - **Plantillas de actividades**: se comparten entre la app y la web.
 
 ### ✨ Mejoras
-- **Gastos**: filtro por nombre cuando son muchos participantes y las tarjetas muestran quién no participa.
-- **Participantes**: cada tarjeta muestra lo que pagó y lo que le toca a cada uno, con el detalle de sus dependientes.
+- **Gastos**: filtro por nombre cuando son muchos participantes y las tarjetas muestran quién no participa; la categoría se elige sola según el título.
+- **Participantes**: cada tarjeta muestra lo que gastó y lo que le toca a cada uno, lo que ya pagó o cobró y el detalle de sus dependientes.
 - **Perfil**: las preferencias son botones más claros.
 - **Inicio de sesión**: al tocar el avatar de tu cuenta se inicia sesión, igual que con el botón.
 

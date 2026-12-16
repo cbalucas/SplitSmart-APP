@@ -1,5 +1,5 @@
 # Script para generar AAB de SplitSmart - Listo para Google Play Store
-# Uso: .\build-aab.ps1 [-Copia]
+# Uso: .\build-aab.ps1 [-Copia]   (sin -Copia, pregunta si hacer la copia)
 param([switch]$Copia, [switch]$NuevoKeystore)
 
 Write-Host "`n════════════════════════════════════════" -ForegroundColor Cyan
@@ -43,6 +43,15 @@ if ($urlDev -and ($urlDev -eq $urlBuild)) {
 $resp = Read-Host "Es la base de PRODUCCION? (s/n)"
 if ($resp -notmatch '^[sSyY]') { Write-Host "Cancelado." -ForegroundColor Yellow; exit 1 }
 Write-Host ""
+
+# Sin -Copia en la llamada: preguntar
+if (-not $PSBoundParameters.ContainsKey('Copia')) {
+    do {
+        $respuesta = "$(Read-Host "Crear copia de backup del AAB? (S/N)")".Trim()
+    } while ($respuesta -notmatch '^[SsNn]$')
+    $Copia = $respuesta -match '^[Ss]$'
+    Write-Host ""
+}
 
 
 # ─── Directorio de copia (backup) ────────────────────────────────────────────
@@ -165,10 +174,17 @@ Write-Host "Esto puede tardar 5-10 minutos la primera vez.`n" -ForegroundColor G
 
 Push-Location android
 # Modo produccion: Expo NO lee .env.development, solo .env (base de PRODUCCION)
-$env:NODE_ENV = 'production'
-.\gradlew.bat bundleRelease --no-daemon
-$buildResult = $LASTEXITCODE
-Pop-Location
+# Al terminar se restaura el valor anterior: si queda en 'production', el siguiente
+# "expo start" en esta misma terminal usaria la base de PRODUCCION
+$previousNodeEnv = $env:NODE_ENV
+try {
+    $env:NODE_ENV = 'production'
+    .\gradlew.bat bundleRelease --no-daemon
+    $buildResult = $LASTEXITCODE
+} finally {
+    $env:NODE_ENV = $previousNodeEnv
+    Pop-Location
+}
 
 # ─── Resultado ───────────────────────────────────────────────────────────────
 if ($buildResult -eq 0) {

@@ -1,6 +1,7 @@
 ﻿# Script unificado para generar APK y/o AAB de SplitSmart
 # Uso:
-#   .\build-all.ps1 -APK              -> Solo genera APK
+#   .\build-all.ps1                   -> Pregunta qué generar y si hacer copia
+#   .\build-all.ps1 -APK             -> Solo genera APK
 #   .\build-all.ps1 -AAB              -> Solo genera AAB (Google Play)
 #   .\build-all.ps1 -APK -AAB         -> Genera ambos
 #   .\build-all.ps1 -APK -AAB -Copia  -> Genera ambos + copia de backup en Dropbox
@@ -10,18 +11,31 @@ param(
     [switch]$Copia
 )
 
-# ─── Validar que se pasó al menos un modo ────────────────────────────────────
+# ─── Sin opciones: preguntar qué se quiere hacer ─────────────────────────────
 if (-not $APK -and -not $AAB) {
     Write-Host "`n════════════════════════════════════════" -ForegroundColor Cyan
     Write-Host "  BUILD DE SPLITSMART" -ForegroundColor Green
-    Write-Host "════════════════════════════════════════" -ForegroundColor Cyan
-    Write-Host "`nError: Debes indicar al menos un tipo de build.`n" -ForegroundColor Red
-    Write-Host "Uso:" -ForegroundColor Yellow
-    Write-Host "  .\build-all.ps1 -APK              # Solo genera APK" -ForegroundColor White
-    Write-Host "  .\build-all.ps1 -AAB              # Solo genera AAB (Google Play)" -ForegroundColor White
-    Write-Host "  .\build-all.ps1 -APK -AAB         # Genera ambos" -ForegroundColor White
-    Write-Host "  .\build-all.ps1 -APK -AAB -Copia  # Genera ambos + copia de backup`n" -ForegroundColor White
-    exit 1
+    Write-Host "════════════════════════════════════════`n" -ForegroundColor Cyan
+
+    Write-Host "¿Qué querés generar?" -ForegroundColor Yellow
+    Write-Host "  [1] AAB (Google Play)" -ForegroundColor White
+    Write-Host "  [2] APK" -ForegroundColor White
+    Write-Host "  [3] Ambos" -ForegroundColor White
+    Write-Host "  [0] Cancelar" -ForegroundColor White
+    do {
+        $opcion = "$(Read-Host "`nElegí [1/2/3/0]")".Trim()
+    } while ($opcion -notmatch '^[0-3]$')
+
+    if ($opcion -eq '0') { Write-Host "Cancelado." -ForegroundColor Yellow; exit 0 }
+    $AAB = $opcion -in '1', '3'
+    $APK = $opcion -in '2', '3'
+
+    if (-not $Copia) {
+        do {
+            $respuesta = "$(Read-Host "`n¿Crear copia de backup de lo generado? (S/N)")".Trim()
+        } while ($respuesta -notmatch '^[SsNn]$')
+        $Copia = $respuesta -match '^[Ss]$'
+    }
 }
 
 $tiposBuild = @()

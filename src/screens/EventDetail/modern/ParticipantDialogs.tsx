@@ -170,12 +170,12 @@ export const ParticipantDialogs: React.FC<Props> = ({ strings, info, edit, renam
     ['email-outline', person.email],
   ] as const).filter(([, value]) => !!value) : [];
 
-  // La cuenta completa: pagó − le toca ± lo ya transferido o consolidado = saldo
+  // La cuenta completa: pagó − le toca + devolvió − cobró ± consolidado = saldo
   const members = row && person
     ? [{ id: person.id, name: person.name, share: row.owed }, ...row.dependents.map(d => ({ id: d.participant.id, name: `↳ ${d.participant.name}`, share: d.owed }))]
     : [];
   const share = members.reduce((sum, m) => sum + m.share, 0);
-  const adjustment = row ? row.balance - (row.paid - share) : 0;
+  const adjustment = row ? row.balance - (row.paid - share) - row.returned + row.collected : 0;
   const balance = row?.balance ?? 0;
   const resultColor = balance > 0.01 ? theme.colors.success : balance < -0.01 ? theme.colors.error : text;
 
@@ -227,6 +227,13 @@ export const ParticipantDialogs: React.FC<Props> = ({ strings, info, edit, renam
             ))}
             {members.length > 1 ? line_(strings.shareTotal, `$${formatMoney(share)}`, true) : null}
           </View>
+
+          {row.returned > 0 || row.collected > 0 ? (
+            <View style={[styles.group, { borderTopColor: line }]}>
+              {row.returned > 0 ? line_(strings.returned, `$${formatMoney(row.returned)}`) : null}
+              {row.collected > 0 ? line_(strings.collected, `$${formatMoney(row.collected)}`) : null}
+            </View>
+          ) : null}
 
           {Math.abs(adjustment) > 0.01 ? (
             <View style={[styles.group, { borderTopColor: line }]}>

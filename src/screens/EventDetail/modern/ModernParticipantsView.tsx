@@ -16,6 +16,9 @@ export interface ParticipantRow {
   participant: Participant;
   paid: number;
   owed: number;
+  /** Pagos de deudas ya marcados, del titular y sus dependientes: lo que devolvió y lo que cobró */
+  returned: number;
+  collected: number;
   /** Lo que todavía le toca, descontando lo consolidado */
   effectiveOwed: number;
   forgiven: number;
@@ -208,6 +211,18 @@ export const ModernParticipantsView: React.FC<Props> = props => {
                       <MaterialCommunityIcons name="account-outline" size={16} color={PARTICIPANTS_COLOR} />
                       <Text style={[styles.detail, { color: muted }]}>{strings.perPerson} ${formatMoney(row.effectiveOwed)}</Text>
                     </View>
+                    {row.returned > 0 ? (
+                      <View style={styles.amountLine}>
+                        <MaterialCommunityIcons name="arrow-up-circle-outline" size={16} color={theme.colors.success} />
+                        <Text style={[styles.detail, { color: muted }]}>{strings.returned} ${formatMoney(row.returned)}</Text>
+                      </View>
+                    ) : null}
+                    {row.collected > 0 ? (
+                      <View style={styles.amountLine}>
+                        <MaterialCommunityIcons name="arrow-down-circle-outline" size={16} color={theme.colors.success} />
+                        <Text style={[styles.detail, { color: muted }]}>{strings.collected} ${formatMoney(row.collected)}</Text>
+                      </View>
+                    ) : null}
                     {participant.alias_cbu ? (
                       <Text numberOfLines={1} style={[styles.detail, { color: muted }]}>{strings.alias}: {participant.alias_cbu}</Text>
                     ) : null}

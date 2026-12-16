@@ -46,9 +46,14 @@ SplitSmart es la forma más inteligente y segura de gestionar gastos compartidos
 • Amigos permanentes y participantes temporales por evento
 • Balances individuales claros y detallados
 
+📤 Compartir
+• Enviá por WhatsApp el resumen, el detalle o las tareas del evento
+• Avisale a quien cobra cuando marcás un pago
+• Convertí las tareas del evento en gastos
+
 📋 Eventos y grupos
 • Organizá los gastos por eventos: viajes, cenas, convivencias
-• Estados: activo, completado y archivado
+• Estados: activo, bloqueado y cerrado
 • Adjuntá fotos de comprobantes a cada gasto
 
 💱 Multi-moneda
@@ -99,6 +104,11 @@ Going on a trip? Sharing a dinner? Living with roommates? SplitSmart lets you tr
 
 💱 Multi-currency
 • Support for ARS, USD, EUR, BRL and more
+
+📤 Sharing
+• Send the summary, the detail or the event tasks on WhatsApp
+• Let whoever gets paid know when you mark a payment
+• Turn event tasks into expenses
 
 🔒 You decide where your data lives
 • Not signed in: your data stays only on your device (local database, works offline)
