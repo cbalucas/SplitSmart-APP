@@ -9,6 +9,7 @@ import { Participant } from '../../../types';
 import { formatMoney } from '../../../utils/amount';
 import { ModernDetailStrings } from './strings';
 import { ParticipantAvatar, ParticipantRow, PARTICIPANTS_COLOR, signedMoney } from './ModernParticipantsView';
+import { PhoneInput } from '../../../components/PhoneInput';
 
 interface DialogProps {
   visible: boolean;
@@ -107,13 +108,10 @@ const EditDialog: React.FC<EditProps & { strings: ModernDetailStrings }> = ({ st
     >
       <Field label={t('eventDetail.labelName')} value={name} onChangeText={setName} placeholder={t('eventDetail.placeholderName')} />
       <Field label={t('eventDetail.labelCbu')} value={alias} onChangeText={setAlias} placeholder={t('eventDetail.placeholderCbu')} />
-      <Field
+      <PhoneInput
         label={t('eventDetail.labelPhone')}
         value={phone}
-        keyboardType="phone-pad"
-        placeholder={t('eventDetail.placeholderPhone')}
-        // Solo dígitos, con un "+" opcional al principio
-        onChangeText={value => setPhone((value.startsWith('+') ? '+' : '') + value.replace(/\D/g, '').slice(0, 16))}
+        onChange={setPhone}
       />
       <TouchableOpacity style={styles.check} onPress={() => setToFriend(value => !value)} accessibilityRole="checkbox" accessibilityState={{ checked: toFriend }}>
         <MaterialCommunityIcons name={toFriend ? 'checkbox-marked' : 'checkbox-blank-outline'} size={22} color={toFriend ? PARTICIPANTS_COLOR : theme.colors.onSurfaceVariant} />

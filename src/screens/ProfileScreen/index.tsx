@@ -48,6 +48,7 @@ import { ModernProfileView } from './modern/ModernProfileView';
 
 import Constants from 'expo-constants';
 import changelog from '../../constants/changelog.json';
+import { PhoneInput } from '../../components/PhoneInput';
 type ChangelogVersion = { version: string; date: string; sections: { title: string; items: string[] }[] };
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const appVersion: string = require('../../../app.json').expo?.version ?? require('../../../app.json').version ?? '0.0.0';
@@ -1298,6 +1299,7 @@ const ProfileScreen: React.FC = () => {
           errorScreens={ERROR_SCREENS}
           autoLogoutOptions={getAutoLogoutOptions()}
           autoAddSelf={autoAddSelfParticipant}
+          onTogglePaymentNotice={() => updateNotificationSetting('paymentReceived', !profileData.notifications.paymentReceived)}
           chatModeAdvanced={chatModeAdvanced}
           biometricEnabled={biometricEnabled}
           autoLogin={autoLogin}
@@ -1515,17 +1517,10 @@ const ProfileScreen: React.FC = () => {
                 required={true}
                 error={submittedOnce && !profileData.email?.trim() ? t('profile.email') : ''}
               />
-              <Input
+              <PhoneInput
                 label={`${t('profile.phone')} (${t('optional')})`}
                 value={profileData.phone}
-                onChangeText={(value) => {
-                  const startsWithPlus = value.startsWith('+');
-                  let digits = value.replace(/\D/g, '');
-                  if (digits.length > 16) digits = digits.slice(0, 16);
-                  const filtered = startsWithPlus ? '+' + digits : digits;
-                  setProfileData(prev => ({ ...prev, phone: filtered }));
-                }}
-                keyboardType="phone-pad"
+                onChange={phone => setProfileData(prev => ({ ...prev, phone }))}
                 containerStyle={styles.editInput}
               />
               <Input
@@ -1801,7 +1796,20 @@ const ProfileScreen: React.FC = () => {
                 <Text numberOfLines={2} style={styles.infoNavCardTitle}>{t('profile.autoAddSelf')}</Text>
               </TouchableOpacity>
             </View>
-            <View style={{ flex: 1 }} />
+            <View style={{ flex: 1, height: 82 }}>
+              <TouchableOpacity
+                style={[styles.infoNavCard, { borderTopColor: profileData.notifications.paymentReceived ? theme.colors.primary : theme.colors.outline }]}
+                onPress={() => updateNotificationSetting('paymentReceived', !profileData.notifications.paymentReceived)}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                  <MaterialCommunityIcons name="cash-check" size={20} color={profileData.notifications.paymentReceived ? theme.colors.primary : theme.colors.slate} />
+                  <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '700', color: profileData.notifications.paymentReceived ? theme.colors.primary : theme.colors.slate }}>
+                    {profileData.notifications.paymentReceived ? t('profile.stateOn') : t('profile.stateOff')}
+                  </Text>
+                </View>
+                <Text numberOfLines={2} style={styles.infoNavCardTitle}>{t('notifications.paymentReceived')}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </ProfileSection>
         </View>
@@ -1972,23 +1980,6 @@ const ProfileScreen: React.FC = () => {
         </View>
         )}
 
-        {/* Próximamente */}
-        {!isEditing && (
-        <View ref={pfComingSoonRef} collapsable={false}
-          onLayout={(e) => { const y = e.nativeEvent.layout.y; setPfSectionY(p => ({ ...p, comingSoon: y })); }}>
-        <ProfileSection title={t('profile.comingSoon')} icon="rocket-launch" onPress={closeAutoLogoutDropdown} collapsible isOpen={openSection === 'comingSoon'} onToggle={() => toggleSection('comingSoon')}>
-          {/* Notificaciones de Pago */}
-          <View style={[styles.statCardWide, { borderLeftColor: '#4CAF50' }]}>
-            <MaterialCommunityIcons name="cash-check" size={24} color="#4CAF50" />
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.statCardNumber, { color: theme.colors.onSurface, fontSize: 14 }]}>{t('notifications.paymentReceived')}</Text>
-              <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant, textAlign: 'left' }]}>{t('notifications.paymentReceivedDesc')}</Text>
-            </View>
-            <MaterialCommunityIcons name="rocket-launch" size={18} color={theme.colors.onSurfaceVariant} />
-          </View>
-        </ProfileSection>
-        </View>
-        )}
       </ScrollView>
       </KeyboardAvoidingView>
       )}
@@ -2803,7 +2794,6 @@ const ProfileScreen: React.FC = () => {
           { ref: pfDataBackupRef,   titleKey: 'tour.profile.dataBackup.title',   descKey: 'tour.profile.dataBackup.desc',   popupPosition: 'above', onBeforeShow: scrollToSection('dataBackup') },
           { ref: pfInfoRef,         titleKey: 'tour.profile.info.title',         descKey: 'tour.profile.info.desc',         popupPosition: 'above', onBeforeShow: scrollToSection('info') },
           { ref: pfErrorGuideRef,   titleKey: 'tour.profile.errorGuide.title',   descKey: 'tour.profile.errorGuide.desc',   popupPosition: 'above', onBeforeShow: scrollToSection('errorGuide') },
-          { ref: pfComingSoonRef,   titleKey: 'tour.profile.comingSoon.title',   descKey: 'tour.profile.comingSoon.desc',   popupPosition: 'above', onBeforeShow: scrollToSection('comingSoon') },
         ]}
         currentStep={pfTourStep}
         onNext={handlePfTourNext}

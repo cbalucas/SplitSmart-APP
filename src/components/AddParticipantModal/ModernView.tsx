@@ -6,6 +6,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { type } from '../../design/typography';
 import { Participant } from '../../types';
+import { PhoneInput } from '../PhoneInput';
 
 const ACCENT = '#2196F3';
 
@@ -175,7 +176,7 @@ export const ModernAddParticipantView: React.FC<Props> = props => {
                 </TouchableOpacity>
                 {more ? (
                   <>
-                    {field(t('addParticipant.phoneLabel'), form.phone, value => props.onForm({ phone: (value.startsWith('+') ? '+' : '') + value.replace(/\D/g, '').slice(0, 16) }), { placeholder: t('addParticipant.phonePlaceholder'), keyboardType: 'phone-pad' })}
+                    <PhoneInput label={t('addParticipant.phoneLabel')} value={form.phone} onChange={phone => props.onForm({ phone })} />
                     {field(t('addParticipant.emailLabel'), form.email, value => props.onForm({ email: value.toLowerCase().replace(/\s/g, '') }), { placeholder: t('addParticipant.emailPlaceholder'), keyboardType: 'email-address', autoCapitalize: 'none' })}
                   </>
                 ) : null}

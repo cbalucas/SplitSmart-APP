@@ -412,14 +412,6 @@ class DatabaseService implements IDatabaseService {
         console.error('❌ Error migrating events table status constraint:', error);
       }
 
-      // Migration: Actualizar usuarios existentes - cambiar default notifications_payment_received a 0
-      try {
-        const result = await this.db.runAsync('UPDATE users SET notifications_payment_received = 0 WHERE notifications_payment_received = 1');
-        console.log('✅ Updated', result.changes, 'existing users notification preferences to default OFF');
-      } catch (error: any) {
-        console.log('⚠️ Error updating notification preferences:', error);
-      }
-
       // Migration: Add event_status column to settlements table
       try {
         // Check if event_status column exists

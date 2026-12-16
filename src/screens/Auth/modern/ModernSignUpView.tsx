@@ -10,6 +10,7 @@ import { type } from '../../../design/typography';
 import type { signUpLanguage } from '../language';
 import { AuthFooter } from './parts';
 import { modernStrings } from './strings';
+import { PhoneInput } from '../../../components/PhoneInput';
 
 interface Form {
   name: string;
@@ -101,15 +102,12 @@ export const ModernSignUpView: React.FC<Props> = (props) => {
                   </View>
                 ) : null}
               </View>
-              <Input
+              <PhoneInput
                 label={labels.form.phoneLabel}
                 required
                 value={form.phone}
-                onChangeText={props.onPhone}
-                placeholder={s.phoneHint}
-                keyboardType="phone-pad"
+                onChange={props.onPhone}
                 error={hasError('phone') ? labels.errors.phoneRequired : undefined}
-                icon="phone-outline"
               />
               <Input
                 label={labels.form.emailLabel}

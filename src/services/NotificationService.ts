@@ -1,4 +1,7 @@
-import { Linking, Alert } from 'react-native';
+import { Linking, Alert, Platform } from 'react-native';
+import { formatMoney } from '../utils/amount';
+import { whatsappNumber } from '../utils/phone';
+import { PLAY_STORE_URL } from './UpdateService';
 
 interface PaymentNotificationData {
   payerName: string;
@@ -6,6 +9,8 @@ interface PaymentNotificationData {
   eventName: string;
   recipientPhone: string;
   receiptImage?: string;
+  /** Traductor del idioma elegido */
+  t: (key: string) => string;
 }
 
 class NotificationService {
@@ -24,10 +29,15 @@ class NotificationService {
   
   // Abrir WhatsApp directamente (Opción 1)
   private openWhatsApp(phone: string, message: string) {
-    const cleanPhone = phone.replace(/[^0-9]/g, '');
+    const cleanPhone = whatsappNumber(phone);
     const url = `whatsapp://send?phone=${cleanPhone}&text=${encodeURIComponent(message)}`;
     const webUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(message)}`;
     
+    if (Platform.OS === 'web') {
+      Linking.openURL(webUrl);
+      return;
+    }
+
     Linking.canOpenURL(url)
       .then((supported) => {
         if (supported) {
@@ -42,26 +52,27 @@ class NotificationService {
   // Notificar pago recibido (liquidación) - Abre WhatsApp directamente
   async notifyPaymentReceived(data: PaymentNotificationData) {
     try {
+      const { t } = data;
       if (!data.recipientPhone) {
         Alert.alert(
-          "⚠️ Notificación no enviada",
-          "No se puede hacer el envío, debido que el acreedor no posee número de teléfono cargado.",
-          [{ text: "Entendido", style: "default" }]
+          t('notification.notSentTitle'),
+          t('notification.noPhone'),
+          [{ text: t('ok'), style: "default" }]
         );
         console.log('No phone number provided for payment notification');
         return;
       }
 
       // Construir mensaje con el nuevo diseño
-      let whatsappMessage = `💰 *SplitSmart - Has recibido un pago:* 💰\n🎊 *Evento:* ${data.eventName}\n━━━━━━━\n💵 *Monto:* $${data.amount}\n💸 *De:* ${data.payerName}`;
-      
+      let whatsappMessage = `💰 *SplitSmart - ${t('notification.paymentTitle')}:* 💰\n🎊 *${t('notification.event')}:* ${data.eventName}\n━━━━━━━\n💵 *${t('notification.amount')}:* $${formatMoney(data.amount)}\n💸 *${t('notification.from')}:* ${data.payerName}`;
+
       // Agregar línea de comprobante solo si existe
       if (data.receiptImage) {
-        whatsappMessage += `\n🧾 *Comprobante:* Enviado`;
+        whatsappMessage += `\n🧾 *${t('notification.receipt')}:* ${t('notification.receiptSent')}`;
       }
-      
-      whatsappMessage += `\n━━━━━━━\n\n*Realizado con SplitSmart.*\n_Descarga tu app_`;
-      
+
+      whatsappMessage += `\n━━━━━━━\n\n*${t('eventDetail.shareSignature')}*\n_${t('eventDetail.shareDownload')}_\n${PLAY_STORE_URL}`;
+
       // Abrir WhatsApp directamente (Opción 1)
       this.openWhatsApp(data.recipientPhone, whatsappMessage);
       

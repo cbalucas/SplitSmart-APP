@@ -47,6 +47,7 @@ interface Props {
   onAutoLogoutChange: (value: AutoLogout) => void;
   onToggleAutoAddSelf: () => void;
   onToggleChatMode: () => void;
+  onTogglePaymentNotice: () => void;
   onToggleBiometric: () => void;
   onToggleAutoLogin: () => void;
   onToggleSkipPassword: () => void;
@@ -361,6 +362,7 @@ export const ModernProfileView: React.FC<Props> = (props) => {
           <Row icon="currency-usd" label={t('profile.currency')} value={profile.preferredCurrency} onPress={() => setSheet('currency')} />
           <Row icon="account-check" label={t('profile.autoAddSelf')} hint={s.autoAddSelfHint} checked={props.autoAddSelf} onPress={props.onToggleAutoAddSelf} />
           <Row icon="robot-happy-outline" label={t('profile.chatModeAdvanced')} hint={s.chatHint} checked={props.chatModeAdvanced} onPress={props.onToggleChatMode} />
+          <Row icon="cash-check" label={t('notifications.paymentReceived')} hint={t('notifications.paymentReceivedDesc')} checked={profile.notifications.paymentReceived} onPress={props.onTogglePaymentNotice} />
         </Group>
 
         </View>

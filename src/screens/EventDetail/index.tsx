@@ -52,12 +52,15 @@ import { ModernParticipantsView, ParticipantRow } from './modern/ModernParticipa
 import { ParticipantDialogs } from './modern/ParticipantDialogs';
 import { ActivityExpensesDialog, ActivitySelection } from './modern/ActivityExpensesDialog';
 import { expenseFromActivity, expenseIcon } from '../../utils/expenseFromActivity';
+import { PLAY_STORE_URL } from '../../services/UpdateService';
+import { paymentLink } from '../../utils/paymentLink';
 import { ModernSummaryView, SummaryAction } from './modern/ModernSummaryView';
 import { modernStrings } from './modern/strings';
 import { ModernOrganizationView } from './modern/ModernOrganizationView';
 import { ActivityDialogs } from './modern/ActivityDialogs';
 import { ShareDialog, ShareSelection } from './modern/ShareDialog';
 import { SummaryDialogs } from './modern/SummaryDialogs';
+import { PhoneInput } from '../../components/PhoneInput';
 
 export default function EventDetailScreen() {
   const navigation = useNavigation();
@@ -88,6 +91,7 @@ export default function EventDetailScreen() {
     participants,
     getPaymentsByEvent,
     createPayment,
+    notifyPaymentReceived,
     updatePayment,
     createShareLink,
     refreshShareLink,
@@ -1092,6 +1096,8 @@ export default function EventDetailScreen() {
         
         await loadEventData();
         syncNow();
+        const notice = isPaid ? getDisplaySettlements().find(s => s.id === settlementId) : undefined;
+        if (notice) await notifyPaymentReceived({ ...notice, eventId });
         return;
       }
 
@@ -1123,6 +1129,8 @@ export default function EventDetailScreen() {
       
       await loadEventData();
       syncNow();
+      const paid = isPaid ? dbSettlements.find(s => s.id === settlementId) : undefined;
+      if (paid) await notifyPaymentReceived({ ...paid, eventId });
     } catch (error) {
       console.error('Error toggling settlement paid:', error);
       showAlert({ type: 'error', title: t('common.error'), message: t('message.paymentStateError') });
@@ -1285,7 +1293,7 @@ export default function EventDetailScreen() {
   /** Abre WhatsApp con el texto; si no se puede, lo deja en el portapapeles */
   const sendToWhatsApp = (body: string, label: string) => {
     if (!body) return;
-    const message = `${body}\n*Realizado con SplitSmart.*\n_Descarga tu app_`;
+    const message = `${body}\n*${t('eventDetail.shareSignature')}*\n_${t('eventDetail.shareDownload')}_\n${PLAY_STORE_URL}`;
 
     const encodedMessage = encodeURIComponent(message);
     const whatsappUrl = Platform.OS === 'web'
@@ -1323,6 +1331,12 @@ export default function EventDetailScreen() {
     sendToWhatsApp([accountMessage, organization ? buildOrganizationMessage() : ''].filter(Boolean).join('\n\n'), label);
   };
 
+  /** Un link de pago va solo en su renglón y sin formato, para que se pueda tocar */
+  const paymentLine = (alias: string): string => {
+    const url = paymentLink(alias);
+    return url ? `💳 ${t('eventDetail.sharePayLink')}:\n${url}\n` : `💳 Alias => *${alias}*\n`;
+  };
+
   const buildSummaryMessage = (): string => {
     if (!event) return '';
 
@@ -1342,14 +1356,14 @@ export default function EventDetailScreen() {
       message += `━━━━━━━\n`;
     }
     
-    message += `💰 *Total gastado:* ${event.currency} $${totalAmount.toFixed(2)}\n`;
+    message += `💰 *${t('eventDetail.shareTotalSpent')}:* ${event.currency} $${formatCurrency(totalAmount)}\n`;
     message += `👥 *${t('eventDetail.shareParticipantsLabel')}:* ${participantCount}\n`;
     message += `━━━━━━━\n`;
 
     // Representados: antes de las liquidaciones, formato resumido (nombre => cantidad)
     const secondaries = eventParticipants.filter((p: any) => p.parentParticipantId);
     if (secondaries.length > 0) {
-      message += `👨‍👦 *Representados*\n`;
+      message += `👨‍👦 *${t('eventDetail.shareRepresented')}*\n`;
       primaryParticipants.forEach(primary => {
         const mySecondaries = secondaries.filter((s: any) => s.parentParticipantId === primary.id);
         if (mySecondaries.length > 0) {
@@ -1387,7 +1401,7 @@ export default function EventDetailScreen() {
         const cbuAlias = recipient?.alias_cbu || t('eventDetail.shareNoCbu');
         
         message += `_${recipientName}_\n`;
-        message += `💳 Alias => *${cbuAlias}*\n`;
+        message += paymentLine(cbuAlias);
         (settlementsForRecipient as Settlement[]).forEach((settlement: Settlement) => {
           const paymentStatus = settlement.isPaid ? ' ✅' : ' ⏳';
           const receiptIcon = settlement.receiptImage ? ' 📎' : '';
@@ -1410,10 +1424,10 @@ export default function EventDetailScreen() {
   const buildOrganizationMessage = (): string => {
     if (!event) return '';
 
-    let message = `📋 ${t('organization.shareTitle')} - ${event.name.toUpperCase()}\n`;
+    let message = `📋 *${t('organization.shareTitle')} - ${event.name}*\n`;
     message += `━━━━━━━\n`;
     if (event.startDate) {
-      message += `📅 ${new Date(event.startDate).toLocaleDateString()}\n`;
+      message += `📅 ${new Date(event.startDate).toLocaleDateString(language)}\n`;
     }
     if (event.location) {
       message += `📍 ${event.location}\n`;
@@ -1424,7 +1438,7 @@ export default function EventDetailScreen() {
       message += `${t('organization.empty')}\n`;
     } else {
       eventActivities.forEach((activity) => {
-        message += `✅ *${activity.title}*\n`;
+        message += `📋 *${activity.title}*\n`;
         if (activity.description) {
           message += `   _${activity.description}_\n`;
         }
@@ -1432,7 +1446,7 @@ export default function EventDetailScreen() {
           .map((pid) => getParticipantById(pid)?.name)
           .filter(Boolean);
         if (names.length > 0) {
-          message += `   👥 ${names.join(', ')}\n`;
+          message += `   👤 ${names.join(', ')}\n`;
         } else {
           message += `   👤 ${t('organization.unassigned')}\n`;
         }
@@ -1452,7 +1466,7 @@ export default function EventDetailScreen() {
     // Usar los settlements que se están mostrando actualmente (originales o consolidados)
     const currentSettlements = getDisplaySettlements();
     
-    let message = `🎉 ${t('eventDetail.shareSummaryLabel')} - ${event.name.toUpperCase()}\n`;
+    let message = `🎉 *${t('eventDetail.shareEventLabel')} - ${event.name}*\n`;
     message += `━━━━━━━\n`;
     
     // Agregar advertencia si el evento está editable
@@ -1461,7 +1475,7 @@ export default function EventDetailScreen() {
       message += `━━━━━━━\n`;
     }
     
-    message += `📅 ${new Date(event.startDate).toLocaleDateString('es-AR')}\n`;
+    message += `📅 ${new Date(event.startDate).toLocaleDateString(language)}\n`;
     message += `💵 $${formatCurrency(totalAmount)} ${event.currency}\n`;
     message += `📊 ${t('eventDetail.shareStatusLabel')} ${isClosed ? t('events.archived') : isLocked ? t('events.locked') : t('events.active')}\n`;
     message += `━━━━━━━\n`;
@@ -1475,7 +1489,7 @@ export default function EventDetailScreen() {
     // Representados: después de participantes, formato lista con viñetas
     const secondariesFull = eventParticipants.filter((p: any) => p.parentParticipantId);
     if (secondariesFull.length > 0) {
-      message += `👨‍👦 *Representados*\n`;
+      message += `👨‍👦 *${t('eventDetail.shareRepresented')}*\n`;
       primaryParticipantsFull.forEach(primary => {
         const mySecondariesFull = secondariesFull.filter((s: any) => s.parentParticipantId === primary.id);
         if (mySecondariesFull.length > 0) {
@@ -1517,7 +1531,7 @@ export default function EventDetailScreen() {
         const cbuAlias = recipient?.alias_cbu || t('eventDetail.shareNoCbu');
         
         message += `_${recipientName}_\n`;
-        message += `💳 Alias => *${cbuAlias}*\n`;
+        message += paymentLine(cbuAlias);
         (settlementsForRecipient as Settlement[]).forEach((settlement: Settlement) => {
           const paymentStatus = settlement.isPaid ? ' ✅' : ' ⏳';
           const receiptIcon = settlement.receiptImage ? ' 📎' : '';
@@ -6281,32 +6295,12 @@ const EditParticipantModalContent: React.FC<{
             />
           </View>
 
-          <View style={{ marginBottom: 16 }}>
-            <Text style={{ fontSize: 14, fontWeight: '500', marginBottom: 6, color: theme.colors.onSurface }}>{t('eventDetail.labelPhone')}</Text>
-            <TextInput
-              style={{
-                backgroundColor: theme.colors.surface,
-                borderWidth: 1,
-                borderColor: theme.colors.outline,
-                borderRadius: 8,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
-                fontSize: 16,
-                color: theme.colors.onSurface
-              }}
-              placeholder={t('eventDetail.placeholderPhone')}
-              placeholderTextColor={theme.colors.onSurfaceVariant}
-              value={phone}
-              onChangeText={(text) => {
-                const startsWithPlus = text.startsWith('+');
-                let digits = text.replace(/\D/g, '');
-                if (digits.length > 16) digits = digits.slice(0, 16);
-                const filtered = startsWithPlus ? '+' + digits : digits;
-                setPhone(filtered);
-              }}
-              keyboardType="phone-pad"
-            />
-          </View>
+          <PhoneInput
+            label={t('eventDetail.labelPhone')}
+            value={phone}
+            onChange={setPhone}
+            containerStyle={{ marginBottom: 16 }}
+          />
 
           {convertToFriend && (
             <View style={{ marginBottom: 16 }}>

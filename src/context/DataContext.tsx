@@ -8,6 +8,8 @@ import { ReceiptStorageService } from '../services/ReceiptStorageService';
 import { supabase } from '../services/supabase';
 import { notificationService } from '../services/NotificationService';
 import { useAuth } from './AuthContext';
+import { useLanguage } from './LanguageContext';
+import { isCurrentUser } from '../utils/phone';
 import { generateId } from '../utils/uuid';
 import { describeSyncError } from '../utils/syncErrors';
 import { selfParticipantId } from '../utils/selfParticipant';
@@ -79,6 +81,7 @@ interface DataContextValue {
   deleteActivityTemplate: (templateId: string) => Promise<void>;
   // Payment methods
   createPayment: (payment: Payment) => Promise<void>;
+  notifyPaymentReceived: (notice: PaymentNotice) => Promise<void>;
   updatePayment: (paymentId: string, updates: Partial<Payment>) => Promise<void>;
   getPaymentsByEvent: (eventId: string) => Promise<Payment[]>;
   // Participant management
@@ -158,6 +161,7 @@ const DataContext = createContext<DataContextValue>({
   updateActivityTemplate: async () => {},
   deleteActivityTemplate: async () => {},
   createPayment: async () => {},
+  notifyPaymentReceived: async () => {},
   updatePayment: async () => {},
   getPaymentsByEvent: async () => [],
   addSecondaryParticipant: async () => '',
@@ -171,8 +175,17 @@ const DataContext = createContext<DataContextValue>({
   importData: async () => false
 });
 
+export interface PaymentNotice {
+  eventId: string;
+  fromParticipantId: string;
+  toParticipantId: string;
+  amount: number;
+  receiptImage?: string | null;
+}
+
 export function DataProvider({ children }: { children: ReactNode }) {
   const { user, isOnlineUser } = useAuth();
+  const { t } = useLanguage();
   const [events, setEvents] = useState<Event[]>([]);
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -1104,64 +1117,39 @@ export function DataProvider({ children }: { children: ReactNode }) {
     try {
       await databaseService.createPayment(payment);
       console.log('âœ… Payment created successfully');
-      // Enviar notificaciÃ³n WhatsApp al acreedor (quien recibe el pago)
-      try {
-        console.log('ðŸ”” Checking payment notification for recipient:', payment.toParticipantId);
-        
-        const recipient = await databaseService.getParticipantById(payment.toParticipantId);
-        const payer = await databaseService.getParticipantById(payment.fromParticipantId);
-        const event = await databaseService.getEventById(payment.eventId);
-        
-        console.log('ðŸ‘¤ Recipient:', recipient?.name, 'Phone:', recipient?.phone);
-        console.log('ðŸ‘¤ Payer:', payer?.name);
-        console.log('ðŸ“… Event:', event?.name);
-        
-        if (recipient && payer && event) {
-          // Verificar si el usuario ACTUAL (no el recipient) tiene notificaciones activadas
-          // La notificaciÃ³n se envÃ­a si el usuario actual quiere recibir notificaciones de pagos
-          let shouldNotify = false;
-          
-          try {
-            // Obtener el perfil del usuario que estÃ¡ logueado actualmente
-            const currentUserId = user?.id || 'demo-user';
-            const currentUserProfile = await databaseService.getUserProfile(currentUserId);
-            console.log('ðŸ”” Current user profile notification setting:', currentUserProfile?.notifications_payment_received);
-            console.log('ðŸ‘¤ Logged user ID:', currentUserId);
-            shouldNotify = currentUserProfile?.notifications_payment_received === 1;
-          } catch (profileError: any) {
-            console.log('âš ï¸ Could not get logged user profile, assuming no notifications');
-            shouldNotify = false;
-          }
-          
-          if (shouldNotify) {
-            if (recipient.phone) {
-              console.log('ðŸ“² Sending WhatsApp notification...');
-              await notificationService.notifyPaymentReceived({
-                payerName: payer.name,
-                amount: payment.amount,
-                eventName: event.name,
-                recipientPhone: recipient.phone,
-                receiptImage: payment.receiptImage
-              });
-              console.log('âœ… WhatsApp notification sent successfully');
-            } else {
-              console.log('âš ï¸ Recipient has no phone number for WhatsApp notification');
-            }
-          } else {
-            console.log('ðŸ”• Recipient notifications disabled or not applicable');
-          }
-        } else {
-          console.log('âŒ Missing data for notification - Recipient:', !!recipient, 'Payer:', !!payer, 'Event:', !!event);
-        }
-      } catch (notificationError: any) {
-        console.log('âš ï¸ Payment notification failed:', notificationError);
-        // No fallar si la notificaciÃ³n falla
-      }
     } catch (error) {
       console.error('âŒ Error creating payment:', error);
       throw error;
     }
   }, []);
+
+  /** Avisa por WhatsApp a quien cobra, si el check del perfil está activo y tiene teléfono */
+  const notifyPaymentReceived = useCallback(async (notice: PaymentNotice) => {
+    try {
+      const profile = await databaseService.getUserProfile(user?.id || 'demo-user');
+      if (profile?.notifications_payment_received !== 1) return;
+
+      const recipient = await databaseService.getParticipantById(notice.toParticipantId);
+      if (!recipient?.phone) return;
+      // Si cobra quien está usando la app, no se manda un aviso a sí mismo
+      if (isCurrentUser(recipient, user?.id || 'demo-user', profile)) return;
+      const payer = await databaseService.getParticipantById(notice.fromParticipantId);
+      const event = await databaseService.getEventById(notice.eventId);
+      if (!payer || !event) return;
+
+      await notificationService.notifyPaymentReceived({
+        payerName: payer.name,
+        amount: notice.amount,
+        eventName: event.name,
+        recipientPhone: recipient.phone,
+        receiptImage: notice.receiptImage ?? undefined,
+        t,
+      });
+    } catch (error) {
+      // El pago ya quedó guardado: el aviso no puede hacerlo fallar
+      console.warn('Payment notification failed:', error);
+    }
+  }, [t, user]);
 
   const updatePayment = useCallback(async (paymentId: string, updates: Partial<Payment>) => {
     try {
@@ -1933,6 +1921,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       updateActivityTemplate,
       deleteActivityTemplate,
       createPayment,
+      notifyPaymentReceived,
       updatePayment,
       getPaymentsByEvent,
       removeParticipantFromEvent,

@@ -19,6 +19,7 @@ import { RootStackParamList } from '../../types/navigation';
 import { showAlert } from '../../services/alertService';
 import { generateId } from '../../utils/uuid';
 import { selfParticipantId } from '../../utils/selfParticipant';
+import { PhoneInput } from '../../components/PhoneInput';
 
 interface SignUpFormData {
   name: string;
@@ -438,15 +439,12 @@ export default function SignUpScreen() {
 
                     <View style={styles.inputSpacer} />
 
-                    <Input
+                    <PhoneInput
                       label={t.form.phoneLabel}
                       required
                       value={formData.phone}
-                      onChangeText={handlePhone}
-                      placeholder={t.form.phonePlaceholder}
-                      keyboardType="phone-pad"
+                      onChange={handlePhone}
                       error={hasFieldError('phone') ? t.errors.phoneRequired : undefined}
-                      icon="phone-outline"
                     />
 
                     <View style={styles.inputSpacer} />

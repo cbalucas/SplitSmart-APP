@@ -2,7 +2,7 @@ import { Linking, Platform } from 'react-native';
 import { showAlert } from './alertService';
 
 const PACKAGE_ID = 'com.cbalucas.splitsmart';
-const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${PACKAGE_ID}`;
+export const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${PACKAGE_ID}`;
 const FALLBACK_VERSION_URL =
   'https://raw.githubusercontent.com/cbalucas/SplitSmart-APP/main/latest-version.json';
 

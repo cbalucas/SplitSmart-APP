@@ -29,6 +29,7 @@ import Avatar from '../Avatar';
 import { showAlert } from '../../services/alertService';
 import { generateId } from '../../utils/uuid';
 import { ModernAddParticipantView } from './ModernView';
+import { PhoneInput } from '../PhoneInput';
 
 interface AddParticipantModalProps {
   visible: boolean;
@@ -922,23 +923,12 @@ const AddParticipantModal: React.FC<AddParticipantModalProps> = ({
 
             {isContactExpanded && (
               <>
-                <View style={styles.inputGroup}>
-                  <Text style={styles.inputLabel}>{t('addParticipant.phoneLabel')}</Text>
-                  <TextInput
-                    style={styles.input}
-                    placeholder={t('addParticipant.phonePlaceholder')}
-                    placeholderTextColor={theme.colors.onSurfaceVariant}
-                    value={newParticipant.phone}
-                    onChangeText={(text) => {
-                      const startsWithPlus = text.startsWith('+');
-                      let digits = text.replace(/\D/g, '');
-                      if (digits.length > 16) digits = digits.slice(0, 16);
-                      const filtered = startsWithPlus ? '+' + digits : digits;
-                      setNewParticipant(prev => ({ ...prev, phone: filtered }));
-                    }}
-                    keyboardType="phone-pad"
-                  />
-                </View>
+                <PhoneInput
+                  label={t('addParticipant.phoneLabel')}
+                  value={newParticipant.phone}
+                  onChange={phone => setNewParticipant(prev => ({ ...prev, phone }))}
+                  containerStyle={styles.inputGroup}
+                />
 
                 <View style={[styles.inputGroup, { marginBottom: 0 }]}>
                   <Text style={styles.inputLabel}>{t('addParticipant.emailLabel')}</Text>

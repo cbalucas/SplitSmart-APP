@@ -12,6 +12,7 @@ import { type } from '../../../design/typography';
 import { ManageFriendsLanguage } from '../language';
 import { NewFriendData } from '../types';
 import { modernStrings } from './strings';
+import { PhoneInput } from '../../../components/PhoneInput';
 
 export type FriendFilter = 'all' | 'own' | 'public' | 'private';
 
@@ -270,17 +271,10 @@ export const ModernFriendsView: React.FC<Props> = (props) => {
               placeholder={t.form.cbuPlaceholder}
               icon="bank-outline"
             />
-            <Input
+            <PhoneInput
               label={`${t.form.phoneLabel} ${t.form.optional}`}
               value={form.phone}
-              onChangeText={text => {
-                // Solo dígitos (máximo 16) y un + inicial
-                const digits = text.replace(/\D/g, '').slice(0, 16);
-                setForm(prev => ({ ...prev, phone: text.startsWith('+') ? '+' + digits : digits }));
-              }}
-              placeholder={t.form.phonePlaceholder}
-              icon="phone-outline"
-              type="phone"
+              onChange={phone => setForm(prev => ({ ...prev, phone }))}
             />
             <Input
               label={`${t.form.emailLabel} ${t.form.optional}`}

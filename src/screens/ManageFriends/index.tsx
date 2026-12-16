@@ -31,6 +31,7 @@ import TutorialOverlay from '../../components/TutorialOverlay';
 import { useDesign } from '../../design/designFlag';
 import { ModernFriendsView } from './modern/ModernFriendsView';
 import { modernStrings } from './modern/strings';
+import { PhoneInput } from '../../components/PhoneInput';
 
 interface NameValidation {
   isValid: boolean;
@@ -712,19 +713,10 @@ const ManageFriendsScreen: React.FC = () => {
               </View>
 
               {/* Teléfono */}
-              <Input
+              <PhoneInput
                 label={`${t.form.phoneLabel} ${t.form.optional}`}
                 value={newFriend.phone}
-                onChangeText={(text) => {
-                  const startsWithPlus = text.startsWith('+');
-                  let digits = text.replace(/\D/g, '');
-                  if (digits.length > 16) digits = digits.slice(0, 16);
-                  const filtered = startsWithPlus ? '+' + digits : digits;
-                  setNewFriend(prev => ({ ...prev, phone: filtered }));
-                }}
-                placeholder={t.form.phonePlaceholder}
-                icon="phone-outline"
-                type="phone"
+                onChange={phone => setNewFriend(prev => ({ ...prev, phone }))}
                 containerStyle={styles.inputGroup}
               />
 
