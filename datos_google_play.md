@@ -211,7 +211,7 @@ Respuestas para el cuestionario de Google Play:
 
 - **Usar Prueba Interna primero:** Subir el AAB a "Prueba interna" en Play Console y enviárselo a amigos para validar que todo funcione antes del lanzamiento público.
 - **Derechos de autor:** La app usa solo íconos y recursos propios. No usa imágenes de terceros ni marcas registradas externas.
-- **Versión a subir:** ver `app.json` (`expo.version` / `android.versionCode`). Hoy: 2.0.4 (versionCode 36), lista para generar el AAB. Generar con `build-aab.ps1`.
+- **Versión a subir:** ver `app.json` (`expo.version` / `android.versionCode`). Hoy: 2.1.0 (versionCode 37), lista para generar el AAB. Generar con `build-aab.ps1`.
 - **Keystore:** Guardar backup del archivo `android/app/splitsmart-release-key.keystore` en un lugar seguro (nube/email). Sin él no se pueden publicar actualizaciones.
 
 ---
@@ -240,6 +240,25 @@ Fuentes: blog "Google Play adaptive quality standards" (18/11/2026) y la tabla d
 | Guía oficial de publicación | https://support.google.com/googleplay/android-developer/answer/9859152 |
 | Requisitos de calidad de Play Store | https://developer.android.com/docs/quality-guidelines/core-app-quality |
 
+
+---
+
+## Novedades de la versión 2.1.0 (máx. 250 caracteres por idioma)
+
+**Español (es-419):**
+```
+Versión 2.1: diseño nuevo en toda la app, compartir renovado por WhatsApp, aviso de pago a quien cobra, teléfonos con país, actividades que se cargan como gastos y varias correcciones.
+```
+
+**English (en-US):**
+```
+Version 2.1: a new design across the app, better WhatsApp sharing, payment notices, phone numbers with country picker, activities you can add as expenses and several fixes.
+```
+
+**Português (pt-BR):**
+```
+Versão 2.1: novo design em todo o app, compartilhamento melhorado no WhatsApp, aviso de pagamento, telefones com país, atividades que viram despesas e várias correções.
+```
 
 ---
 

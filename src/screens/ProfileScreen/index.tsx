@@ -43,7 +43,8 @@ import { selfParticipantId } from '../../utils/selfParticipant';
 import { fetchVersionInfo, isNewerVersion, RemoteVersionInfo } from '../../services/UpdateService';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import TutorialOverlay from '../../components/TutorialOverlay';
-import { DESIGN_SWITCH_AVAILABLE, useDesign, useDesignSwitch } from '../../design/designFlag';
+import { useDesign } from '../../design/designFlag';
+import { DeveloperSection } from '../../components/DeveloperSection';
 import { ModernProfileView } from './modern/ModernProfileView';
 
 import Constants from 'expo-constants';
@@ -217,7 +218,6 @@ const ProfileScreen: React.FC = () => {
 
   const [isEditing, setIsEditing] = useState(false);
   const isModern = useDesign('profile');
-  const [designSwitch, setDesignSwitch] = useDesignSwitch();
   const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [openSection, setOpenSection] = useState<string | null>(null);
 
@@ -1278,12 +1278,7 @@ const ProfileScreen: React.FC = () => {
       />
       </View>
 
-      {DESIGN_SWITCH_AVAILABLE && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 4 }}>
-          <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>🧪 Diseño nuevo</Text>
-          <Switch value={designSwitch} onValueChange={setDesignSwitch} />
-        </View>
-      )}
+      <DeveloperSection />
 
       {/* Para editar los datos personales ambos diseños usan el formulario clásico */}
       {isModern && !isEditing ? (

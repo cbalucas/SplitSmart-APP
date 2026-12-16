@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, Image, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Image, TouchableOpacity, StyleSheet } from 'react-native';
 import { useTheme } from '../../../context/ThemeContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { Input } from '../../../components';
@@ -45,13 +45,21 @@ export const ModernLoginView: React.FC<Props> = (props) => {
 
         {user ? (
           <View style={styles.user}>
-            {user.avatar ? (
-              <Image source={{ uri: user.avatar }} style={styles.avatar} />
-            ) : (
-              <View style={[styles.avatar, { backgroundColor: theme.colors.primary }]}>
-                <Text style={[styles.initial, { color: theme.colors.onPrimary }]}>{user.name.charAt(0).toUpperCase()}</Text>
-              </View>
-            )}
+            {/* Tocar el avatar es lo mismo que "Iniciar sesión" */}
+            <TouchableOpacity
+              onPress={props.onLogin}
+              disabled={props.loading || locked}
+              accessibilityRole="button"
+              accessibilityLabel={labels.form.loginButton}
+            >
+              {user.avatar ? (
+                <Image source={{ uri: user.avatar }} style={styles.avatar} />
+              ) : (
+                <View style={[styles.avatar, { backgroundColor: theme.colors.primary }]}>
+                  <Text style={[styles.initial, { color: theme.colors.onPrimary }]}>{user.name.charAt(0).toUpperCase()}</Text>
+                </View>
+              )}
+            </TouchableOpacity>
             <Text style={[styles.detail, { color: theme.colors.onSurfaceVariant }]}>{labels.form.welcomeBack}</Text>
             <Text numberOfLines={1} style={[styles.name, { color: theme.colors.onSurface }]}>{user.name}</Text>
             <Text style={[styles.detail, { color: theme.colors.onSurfaceVariant }]}>@{user.username}</Text>

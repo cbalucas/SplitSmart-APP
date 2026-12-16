@@ -1,5 +1,40 @@
 [
   {
+    "version": "2.1.0",
+    "date": "16 de diciembre de 2026",
+    "sections": [
+      {
+        "title": "🚀 Novedades",
+        "items": [
+          "Diseño nuevo: toda la app se renovó, más clara y fácil de usar, con nuevos tours guiados.",
+          "Compartir: elegís qué mandar por WhatsApp (resumen, detalle u organización), en tu idioma y con los links de pago tocables.",
+          "Organización: las actividades tienen ícono y se pueden cargar como gastos en un paso.",
+          "Aviso de pago: al marcar un pago podés avisarle por WhatsApp a quien cobra (se activa en Perfil).",
+          "Teléfonos: ahora elegís el país por bandera o nombre.",
+          "Plantillas de actividades: se comparten entre la app y la web."
+        ]
+      },
+      {
+        "title": "✨ Mejoras",
+        "items": [
+          "Gastos: filtro por nombre cuando son muchos participantes y las tarjetas muestran quién no participa.",
+          "Participantes: cada tarjeta muestra lo que pagó y lo que le toca a cada uno, con el detalle de sus dependientes.",
+          "Perfil: las preferencias son botones más claros."
+        ]
+      },
+      {
+        "title": "🔧 Correcciones",
+        "items": [
+          "Amigos que no aparecían: en cuentas locales vinculadas con la nube.",
+          "Montos: la coma o el punto son el decimal (antes \"12,5\" se guardaba como 125).",
+          "Varios pagadores: se puede guardar con uno solo y se conserva la selección.",
+          "Alta y edición de evento: el botón atrás avisa antes de perder datos.",
+          "Modo oscuro: se leen los grises de botones, eventos cerrados y menú."
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.0.4",
     "date": "14 de diciembre de 2026",
     "sections": [
