@@ -4,7 +4,7 @@
  * USE_THEMED_SPLITTY: true  → muestra el bot temático según el idioma del usuario
  *                     false → siempre muestra el bot genérico
  */
-export const USE_THEMED_SPLITTY = true;
+export const USE_THEMED_SPLITTY = false;
 
 // Las imágenes deben pre-cargarse con require() estático (limitación de React Native / Metro)
 const SPLITTY_IMAGES = {

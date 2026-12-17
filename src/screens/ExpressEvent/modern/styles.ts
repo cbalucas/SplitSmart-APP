@@ -11,8 +11,8 @@ export const createModernStyles = (theme: Theme): ReturnType<typeof createStyles
 
   return {
     ...base,
-    botAvatar: { ...base.botAvatar, width: 36, height: 36 } as ViewStyle,
-    botImage: { width: 36, height: 36, resizeMode: 'contain' } as ImageStyle,
+    botAvatar: { ...base.botAvatar, width: 46, height: 46 } as ViewStyle,
+    botImage: { width: 46, height: 46, resizeMode: 'contain' } as ImageStyle,
     bubbleBot: { ...base.bubbleBot, ...bubble, borderBottomLeftRadius: 4, maxWidth: '84%' } as ViewStyle,
     bubbleUser: { ...base.bubbleUser, ...bubble, borderWidth: 0, borderBottomRightRadius: 4 } as ViewStyle,
     bubbleSummary: { ...base.bubbleSummary, ...bubble, backgroundColor: theme.colors.surface, borderTopWidth: 1, borderTopColor: theme.colors.outlineVariant } as ViewStyle,

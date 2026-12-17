@@ -1,9 +1,9 @@
 # Script para generar APK de DEV (flavor staging) de SplitSmart
 # La app DEV tiene packageId com.cbalucas.splitsmart.staging → no pisa la producción
-# El ícono tiene fondo azul para distinguirla visualmente
+# Se llama "SplitSmart DEV" y tiene su propio ícono (carpeta dev-res)
 #
 # Uso:
-#   .\build-apk-dev.ps1          -> Genera APK DEV
+#   .\build-apk-dev.ps1          -> Genera APK DEV (pregunta si hacer la copia)
 #   .\build-apk-dev.ps1 -Copia   -> Genera APK DEV + copia de backup en Dropbox
 param(
     [switch]$Copia
@@ -25,6 +25,21 @@ Write-Host "  packageId   : com.cbalucas.splitsmart.staging`n" -ForegroundColor 
 
 # ─── Ruta de backup (Dropbox) ────────────────────────────────────────────────
 $copiaDirAPK = "C:\Users\cbalu\Dropbox\VsCode\SplitSmart APK"
+
+# Sin -Copia en la llamada: preguntar
+if (-not $PSBoundParameters.ContainsKey('Copia')) {
+    do {
+        $respuesta = "$(Read-Host "Crear copia de backup del APK? (S/N)")".Trim()
+    } while ($respuesta -notmatch '^[SsNn]$')
+    $Copia = $respuesta -match '^[Ss]$'
+    Write-Host ""
+}
+
+# ─── Nombre e ícono de la app DEV (solo flavor staging) ──────────────────────
+# android/ no está en git: el original vive en dev-res y se copia en cada build
+$stagingRes = "android\app\src\staging\res"
+New-Item -ItemType Directory -Force -Path $stagingRes | Out-Null
+Copy-Item -Path "dev-res\*" -Destination $stagingRes -Recurse -Force
 
 # ─── Sincronizar android/app/build.gradle con app.json ───────────────────────
 Write-Host "⚙️  Sincronizando build.gradle..." -ForegroundColor Yellow

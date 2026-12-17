@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   emptyText: { ...type.body, textAlign: 'center', marginTop: 8 },
   bar: { flexDirection: 'row', alignItems: 'flex-end', borderTopWidth: 1, paddingHorizontal: 8, paddingVertical: 8 },
   barItem: { flex: 1, alignItems: 'center', gap: 3 },
-  barImage: { width: 32, height: 32, resizeMode: 'contain' },
+  barImage: { width: 42, height: 42, resizeMode: 'contain' },
   createIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   createText: { fontWeight: '700' },
 });
