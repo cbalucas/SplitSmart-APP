@@ -317,9 +317,7 @@ export class SupabaseSyncService implements ISyncService {
           updated_at: p.updated_at || new Date().toISOString(),
         }));
 
-        const { error: pError } = await supabase
-          .from('participants')
-          .upsert(participantsToUpsert, { onConflict: 'id' });
+        const { error: pError } = await this._upsertParticipants(participantsToUpsert);
 
         if (!pError) {
           await this._markSynced(db, 'participants', uniquePendingParticipants.map(p => p.id));
@@ -1550,6 +1548,24 @@ export class SupabaseSyncService implements ISyncService {
     return localIds.has(v) ? userId : null;
   }
 
+  // ─── Helper: subir participantes ──────────────────────────────────────────
+  // Un participante puede quedar vinculado a una cuenta que no existe en este servidor
+  // (cuenta eliminada, o datos que vienen de otra base). Una sola fila así hacía rechazar
+  // el lote entero y el evento no se podía compartir: se sube de a una, sin ese vínculo.
+  private async _upsertParticipants(rows: any[]): Promise<{ error: any }> {
+    const upload = async (batch: any[]) => await supabase.from('participants').upsert(batch, { onConflict: 'id' });
+    const badLink = (error: any) => /participants_user_id_fkey/.test(error?.message || '');
+
+    const { error } = await upload(rows);
+    if (!badLink(error)) return { error };
+    for (const row of rows) {
+      let result = await upload([row]);
+      if (badLink(result.error)) result = await upload([{ ...row, user_id: null }]);
+      if (result.error) return { error: result.error };
+    }
+    return { error: null };
+  }
+
   // ─── Helper: adoptar registros huérfanos (sin dueño válido) ───────────────
   private async _adoptOrphanRecords(db: any, userId: string): Promise<void> {
     try {
@@ -1641,7 +1657,7 @@ export class SupabaseSyncService implements ISyncService {
         created_at: p.created_at || new Date().toISOString(),
         updated_at: p.updated_at || new Date().toISOString(),
       }));
-      const { error } = await supabase.from('participants').upsert(toUpsert, { onConflict: 'id' });
+      const { error } = await this._upsertParticipants(toUpsert);
       if (error) return { pushed: 0, error: `participants: ${error.message}` };
       this._ledgerAdd(ledger, 'participants', friends);
       return { pushed: friends.length };
@@ -1849,7 +1865,7 @@ export class SupabaseSyncService implements ISyncService {
           created_at: p.created_at || new Date().toISOString(),
           updated_at: p.updated_at || new Date().toISOString(),
         }));
-        const { error } = await supabase.from('participants').upsert(participantsToUpsert, { onConflict: 'id' });
+        const { error } = await this._upsertParticipants(participantsToUpsert);
         if (!error) { pushed += relevantParticipants.length; this._ledgerAdd(ledger, 'participants', relevantParticipants); }
         else {
           if (!criticalError) criticalError = `participants: ${error.message}`;

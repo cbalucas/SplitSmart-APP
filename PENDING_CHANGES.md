@@ -6,18 +6,17 @@
 
 ---
 
-## 🗂️ Versión en desarrollo: v2.1.2
+## 🗂️ Versión en desarrollo: v2.1.3
 
-> Cambios realizados después del build de v2.1.1
+> Cambios realizados después del build de v2.1.2
 
-### 🛠️ Desarrollo (no va en las notas para usuarios)
-
-- Los scripts de build preguntan el ambiente (PROD / DEV), lo aplican con `build-env.ps1` y verifican qué base quedó en el archivo. `build-apk-dev.ps1` compila siempre contra DEV (antes usaba producción).
+_(ninguno aún)_
 
 ### ⏳ Pendiente
 
 - La exportación no incluye actividades de Organización, plantillas, preferencias ni imágenes.
-- Probar en un dispositivo una importación completa y los íconos de temporada.
+- Probar en un dispositivo: importación completa, íconos de temporada, códigos para compartir y dejar de compartir con dos cuentas.
+- Los íconos de temporada y el de DEV no usan las últimas imágenes originales.
 
 > Pendiente para más adelante: borrar las pantallas del diseño clásico, que quedaron sin uso.
 

@@ -44,6 +44,7 @@ import { getSplittyImage } from '../../constants/splitty';
 import TutorialOverlay, { TourStep } from '../../components/TutorialOverlay';
 import { useDesign } from '../../design/designFlag';
 import { ModernHomeView } from './modern/ModernHomeView';
+import type { EventShareCodes } from '../../utils/shareCodes';
 import { modernStrings } from './modern/strings';
 
 const HomeScreen: React.FC = () => {
@@ -51,7 +52,7 @@ const HomeScreen: React.FC = () => {
   const { theme } = useTheme();
   const { language } = useLanguage();
   const { user, isOnlineUser } = useAuth();
-  const { events: dbEvents, loading: dbLoading, refreshData, getEventParticipants, getExpensesByEvent, updateEvent, deleteEvent, importSharedEvent } = useData();
+  const { events: dbEvents, loading: dbLoading, refreshData, getEventParticipants, getExpensesByEvent, updateEvent, deleteEvent, importSharedEvent, getMyShareCodes, stopSharingEvent } = useData();
   const insets = useSafeAreaInsets();
   const isModern = useDesign('home');
   const modernShell = useDesign('shell');
@@ -364,7 +365,18 @@ const HomeScreen: React.FC = () => {
   }, [isModern]);
 
   // Refresh
+  // Códigos para compartir: viven en la nube, se releen al volver a Inicio y al actualizar
+  const [shareCodes, setShareCodes] = useState<Record<string, EventShareCodes>>({});
+  const loadShareCodes = useCallback(() => {
+    if (!isOnlineUser) { setShareCodes({}); return; }
+    getMyShareCodes()
+      .then(setShareCodes)
+      .catch(err => console.warn('⚠️ No se pudieron leer los códigos:', err?.message));
+  }, [isOnlineUser, getMyShareCodes]);
+  useFocusEffect(loadShareCodes);
+
   const onRefresh = useCallback(async () => {
+    loadShareCodes();
     setRefreshing(true);
     try {
       await refreshData();
@@ -763,6 +775,8 @@ const HomeScreen: React.FC = () => {
         {isModern ? (
           <ModernHomeView
             events={filteredEvents as any}
+            shareCodes={shareCodes}
+            onStopSharing={async (eventId, roles) => { await stopSharingEvent(eventId, roles); loadShareCodes(); }}
             counts={{
               all: eventsWithAmounts.length,
               active: Number(metrics[0]?.value ?? 0),

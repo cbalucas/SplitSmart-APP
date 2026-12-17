@@ -405,7 +405,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const resumeGoogleSession = async (dbUser: any): Promise<void> => {
     // Las cuentas de la nube son las vinculadas o las creadas con Google (id UUID)
     if (dbUser.id === DEMO_USER_ID || (!dbUser.supabase_user_id && !UUID_RE.test(dbUser.id))) return;
-    if (!isNativeGoogleSignInAvailable()) return;
+    if (Platform.OS === 'web') return;
     const email = String(dbUser.email).toLowerCase();
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -413,15 +413,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setIsOnlineUser(true);
         return;
       }
-      let idToken = await silentGoogleSignIn(email);
-      if (!idToken) {
-        const picked = await nativeGoogleSignIn();
-        // Otra cuenta de Google entraría como otro usuario: se descarta
-        if (picked.email?.toLowerCase() !== email) throw new Error('google_account_mismatch');
-        idToken = picked.idToken;
+      // Primero la cuenta recordada en el teléfono: no muestra nada
+      const idToken = await silentGoogleSignIn(email);
+      if (idToken) {
+        const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
+        if (!error) return;
+        console.warn('⚠️ Falló el reingreso silencioso de Google:', error.message);
       }
-      const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
-      if (error) throw error;
+      // Si no, el mismo camino que "Continuar con Google"
+      if (!(await connectGoogle(email))) throw new Error('CANCELLED');
       // onAuthStateChange ('SIGNED_IN') deja al usuario en línea
     } catch (e: any) {
       console.warn('⚠️ No se pudo recuperar la sesión de Google:', e?.message || e);
@@ -791,6 +791,75 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   };
 
+  /**
+   * Conecta con Google en la app (selector nativo, o el navegador si el nativo falla).
+   * Devuelve false si el usuario cancela.
+   */
+  const connectGoogle = async (expectedEmail?: string): Promise<boolean> => {
+    // En nativo (Android/iOS): usar el SELECTOR NATIVO de cuentas si está
+    // disponible. Obtiene un idToken de Google y lo intercambia con Supabase
+    // sin abrir el navegador (experiencia in-app).
+    if (isNativeGoogleSignInAvailable()) {
+      try {
+        const { idToken, email } = await nativeGoogleSignIn();
+        // Desde el avatar, otra cuenta de Google entraría como otro usuario: se descarta
+        if (expectedEmail && email?.toLowerCase() !== expectedEmail) throw new Error('google_account_mismatch');
+        const { error: idTokenError } = await supabase.auth.signInWithIdToken({
+          provider: 'google',
+          token: idToken,
+        });
+        if (idTokenError) throw idTokenError;
+        // onAuthStateChange ('SIGNED_IN') se encarga de crear el usuario local
+        return true;
+      } catch (nativeErr: any) {
+        if (nativeErr?.code === 'CANCELLED') {
+          console.log('ℹ️ Login con Google cancelado por el usuario');
+          return false;
+        }
+        if (nativeErr?.message === 'google_account_mismatch') throw nativeErr;
+        // Si el flujo nativo falla por config/entorno, caemos al navegador
+        console.warn('⚠️ Login nativo de Google falló, usando navegador:', nativeErr?.message);
+      }
+    }
+
+    // Fallback: expo-web-browser + expo-linking (flujo OAuth por navegador)
+    // Forzamos el scheme nativo (splitsmart://) en vez del prefijo exp:// que
+    // usa el dev server de Metro, para que el redirect coincida con la
+    // Redirect URL registrada en Supabase (splitsmart://auth/callback).
+    const redirectTo = Linking.createURL('auth/callback', { scheme: 'splitsmart' });
+    console.log('🔗 Google OAuth redirect URI:', redirectTo);
+
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo,
+        skipBrowserRedirect: true,
+        // Con la cuenta ya sabida, Google la propone sin hacer elegir
+        queryParams: expectedEmail ? { login_hint: expectedEmail } : undefined,
+      },
+    });
+    if (error || !data.url) throw error || new Error('No OAuth URL returned');
+
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (result.type === 'success') {
+      // El navegador vuelve a splitsmart://auth/callback?code=XXX
+      // exchangeCodeForSession() espera SOLO el código, no la URL completa.
+      const { queryParams } = Linking.parse(result.url);
+      const code = queryParams?.code as string | undefined;
+      if (!code) {
+        throw new Error('No se recibió el código de autorización de Google');
+      }
+      const { error: sessionError } = await supabase.auth.exchangeCodeForSession(code);
+      if (sessionError) throw sessionError;
+      // onAuthStateChange ('SIGNED_IN') se encarga de crear el usuario local
+      return true;
+    } else if (result.type === 'cancel' || result.type === 'dismiss') {
+      // El usuario cerró el navegador sin completar el login: no es un error real
+      console.log('ℹ️ Login con Google cancelado por el usuario');
+    }
+    return false;
+  };
+
   // Login con Google via Supabase OAuth
   const loginWithGoogle = async (): Promise<void> => {
     setLoading(true);
@@ -806,59 +875,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // En nativo (Android/iOS): usar el SELECTOR NATIVO de cuentas si está
-      // disponible. Obtiene un idToken de Google y lo intercambia con Supabase
-      // sin abrir el navegador (experiencia in-app).
-      if (isNativeGoogleSignInAvailable()) {
-        try {
-          const { idToken } = await nativeGoogleSignIn();
-          const { error: idTokenError } = await supabase.auth.signInWithIdToken({
-            provider: 'google',
-            token: idToken,
-          });
-          if (idTokenError) throw idTokenError;
-          // onAuthStateChange ('SIGNED_IN') se encarga de crear el usuario local
-          return;
-        } catch (nativeErr: any) {
-          if (nativeErr?.code === 'CANCELLED') {
-            console.log('ℹ️ Login con Google cancelado por el usuario');
-            return;
-          }
-          // Si el flujo nativo falla por config/entorno, caemos al navegador
-          console.warn('⚠️ Login nativo de Google falló, usando navegador:', nativeErr?.message);
-        }
-      }
-
-      // Fallback: expo-web-browser + expo-linking (flujo OAuth por navegador)
-      // Forzamos el scheme nativo (splitsmart://) en vez del prefijo exp:// que
-      // usa el dev server de Metro, para que el redirect coincida con la
-      // Redirect URL registrada en Supabase (splitsmart://auth/callback).
-      const redirectTo = Linking.createURL('auth/callback', { scheme: 'splitsmart' });
-      console.log('🔗 Google OAuth redirect URI:', redirectTo);
-
-      const { data, error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo, skipBrowserRedirect: true },
-      });
-      if (error || !data.url) throw error || new Error('No OAuth URL returned');
-
-      const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-      if (result.type === 'success') {
-        // El navegador vuelve a splitsmart://auth/callback?code=XXX
-        // exchangeCodeForSession() espera SOLO el código, no la URL completa.
-        const { queryParams } = Linking.parse(result.url);
-        const code = queryParams?.code as string | undefined;
-        if (!code) {
-          throw new Error('No se recibió el código de autorización de Google');
-        }
-        const { error: sessionError } = await supabase.auth.exchangeCodeForSession(code);
-        if (sessionError) throw sessionError;
-        // onAuthStateChange ('SIGNED_IN') se encarga de crear el usuario local
-      } else if (result.type === 'cancel' || result.type === 'dismiss') {
-        // El usuario cerró el navegador sin completar el login: no es un error real
-        console.log('ℹ️ Login con Google cancelado por el usuario');
-        return;
-      }
+      await connectGoogle();
     } catch (err: any) {
       console.error('❌ Google sign-in error:', err);
       throw err;

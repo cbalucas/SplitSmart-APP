@@ -6,6 +6,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useLanguage } from '../../../context/LanguageContext';
 import { type } from '../../../design/typography';
 import { ModernDetailStrings } from './strings';
+import { modernStrings as codeStrings } from '../../Home/modern/strings';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -26,12 +27,16 @@ interface Props {
   canInvite: boolean;
   onSend: (selection: ShareSelection) => void;
   onInvite: () => void;
+  /** Sin códigos generados la opción queda deshabilitada */
+  hasCodes: boolean;
+  onViewCodes: () => void;
   onClose: () => void;
 }
 
-export const ShareDialog: React.FC<Props> = ({ visible, strings, eventName, hasActivities, canInvite, onSend, onInvite, onClose }) => {
+export const ShareDialog: React.FC<Props> = ({ visible, strings, eventName, hasActivities, canInvite, onSend, onInvite, hasCodes, onViewCodes, onClose }) => {
   const { theme } = useTheme();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
+  const codes = codeStrings[language] ?? codeStrings.es;
   const [account, setAccount] = useState<ShareSelection['account']>('summary');
   const [organization, setOrganization] = useState(false);
 
@@ -112,6 +117,25 @@ export const ShareDialog: React.FC<Props> = ({ visible, strings, eventName, hasA
             <MaterialCommunityIcons name="chevron-right" size={22} color={muted} />
           </TouchableOpacity>
 
+          {canInvite ? (
+            <TouchableOpacity
+              style={[styles.view, { opacity: hasCodes ? 1 : 0.45 }]}
+              onPress={onViewCodes}
+              disabled={!hasCodes}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !hasCodes }}
+            >
+              <View style={[styles.inviteIcon, { backgroundColor: theme.colors.violet + '22' }]}>
+                <MaterialCommunityIcons name="eye-outline" size={20} color={theme.colors.violet} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.bodyBold, { color: text }]}>{codes.viewQr}</Text>
+                <Text style={[styles.detail, { color: muted }]}>{hasCodes ? codes.viewQrHint : codes.noQr}</Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={22} color={muted} />
+            </TouchableOpacity>
+          ) : null}
+
           <TouchableOpacity style={[styles.button, styles.close, { borderColor: theme.colors.outline }]} onPress={onClose} accessibilityRole="button">
             <Text style={[styles.bodyBold, { color: text }]}>{t('common.close')}</Text>
           </TouchableOpacity>
@@ -130,6 +154,7 @@ const styles = StyleSheet.create({
   button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 24, minHeight: 48, marginTop: 6 },
   close: { borderWidth: 1 },
   invite: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, paddingTop: 12, marginTop: 8, minHeight: 56 },
+  view: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56 },
   inviteIcon: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   bodyBold: { ...type.body, fontWeight: '700' },
   detail: { ...type.detail },

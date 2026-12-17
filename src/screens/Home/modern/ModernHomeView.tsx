@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, FlatList, ScrollView, RefreshControl, TouchableOpacity, Image, StyleSheet } from 'react-native';
+import { View, Text, FlatList, ScrollView, RefreshControl, TouchableOpacity, Image, StyleSheet, Linking } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -11,12 +11,18 @@ import { getSplittyImage } from '../../../constants/splitty';
 import type { EventData } from '../../../components/EventCard';
 import { modernStrings } from './strings';
 import { EventMenu, MenuAction } from './EventMenu';
+import { locationLabel, mapsUrl } from '../../../utils/mapsLink';
+import { ShareCodeDialog } from './ShareCodeDialog';
+import type { EventShareCodes } from '../../../utils/shareCodes';
 
 export type StatusFilter = 'active' | 'locked' | 'archived' | null;
 
 /** Solo presentación: los datos y las acciones son los de la pantalla clásica. */
 interface Props {
   events: EventData[];
+  /** Códigos vigentes por id de evento. */
+  shareCodes: Record<string, EventShareCodes>;
+  onStopSharing: (eventId: string, roles: ('editor' | 'viewer')[]) => Promise<void>;
   counts: { all: number; active: number; locked: number; archived: number };
   labels: { searchPlaceholder: string; active: string; locked: string; archived: string; noEvents: string; noResults: string; createFirst: string; tryOther: string };
   searchQuery: string;
@@ -77,10 +83,14 @@ export const ModernHomeView: React.FC<Props> = (props) => {
 
   const [menuEvent, setMenuEvent] = React.useState<EventData | null>(null);
   const openMenu = setMenuEvent;
+  const [codeEvent, setCodeEvent] = React.useState<EventData | null>(null);
 
   const menuActions = (event: EventData): MenuAction[] => [
     { icon: 'open-in-new', color: tone.blue, label: s.open, onPress: () => props.onOpen(event) },
     { icon: 'pencil-outline', color: tone.violet, label: s.edit, onPress: () => props.onEdit(event) },
+    ...(props.shareCodes[event.id]
+      ? [{ icon: 'qrcode' as const, color: tone.green, label: s.shareCode, onPress: () => setCodeEvent(event) }]
+      : []),
     {
       icon: 'trash-can-outline',
       color: tone.red,
@@ -101,6 +111,7 @@ export const ModernHomeView: React.FC<Props> = (props) => {
   const renderEvent = ({ item }: { item: EventData }) => {
     const pending = item.pendingSettlementAmount ?? 0;
     const settlements = item.settlementCount ?? 0;
+    const codes = props.shareCodes[item.id];
     return (
       <TouchableOpacity
         style={[styles.card, { backgroundColor: theme.colors.surface, borderColor: theme.colors.outlineVariant }]}
@@ -126,7 +137,17 @@ export const ModernHomeView: React.FC<Props> = (props) => {
           <View style={styles.row}>
             <View style={styles.metaRow}>
               {meta('calendar-month-outline', tone.blue, shortDate(item.startDate))}
-              {item.location ? meta('map-marker-outline', tone.red, item.location, true) : null}
+              {item.location ? (
+                <TouchableOpacity
+                  style={styles.shrink}
+                  onPress={() => Linking.openURL(mapsUrl(item.location!))}
+                  hitSlop={{ top: 8, bottom: 8 }}
+                  accessibilityRole="link"
+                  accessibilityLabel={s.mapLink}
+                >
+                  {meta('map-marker-outline', tone.red, locationLabel(item.location, s.mapLink), true)}
+                </TouchableOpacity>
+              ) : null}
             </View>
             <Text style={[styles.total, { color: theme.colors.onSurface }]}>{money(item.totalAmount, item.currency)}</Text>
           </View>
@@ -140,6 +161,19 @@ export const ModernHomeView: React.FC<Props> = (props) => {
               {settlements > 0
                 ? meta('scale-balance', item.paidSettlementCount === settlements ? tone.green : tone.orange, `${item.paidSettlementCount ?? 0}/${settlements}`)
                 : null}
+              {codes ? (
+                <TouchableOpacity
+                  style={[styles.codeBadge, { borderColor: tone.green }]}
+                  onPress={() => setCodeEvent(item)}
+                  hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+                  accessibilityRole="button"
+                  accessibilityLabel={s.shareCode}
+                >
+                  <MaterialCommunityIcons name="qrcode" size={14} color={tone.green} />
+                  {codes.viewer ? <MaterialCommunityIcons name="eye-outline" size={14} color={tone.green} /> : null}
+                  {codes.editor ? <MaterialCommunityIcons name="pencil-outline" size={14} color={tone.green} /> : null}
+                </TouchableOpacity>
+              ) : null}
               {item.isShared ? (
                 <Text style={[styles.badge, { color: theme.colors.violet, borderColor: theme.colors.violet }]}>
                   {item.sharedRole === 'editor' ? s.editor : s.viewer}
@@ -223,10 +257,18 @@ export const ModernHomeView: React.FC<Props> = (props) => {
       <EventMenu
         visible={!!menuEvent}
         title={menuEvent?.name ?? ''}
-        subtitle={menuEvent ? [shortDate(menuEvent.startDate), menuEvent.location, money(menuEvent.totalAmount, menuEvent.currency)].filter(Boolean).join(' · ') : ''}
+        subtitle={menuEvent ? [shortDate(menuEvent.startDate), locationLabel(menuEvent.location ?? '', s.mapLink), money(menuEvent.totalAmount, menuEvent.currency)].filter(Boolean).join(' · ') : ''}
         closeLabel={s.cancel}
         actions={menuEvent ? menuActions(menuEvent) : []}
         onClose={() => setMenuEvent(null)}
+      />
+
+      <ShareCodeDialog
+        visible={!!codeEvent}
+        eventName={codeEvent?.name ?? ''}
+        codes={codeEvent ? props.shareCodes[codeEvent.id] : undefined}
+        onClose={() => setCodeEvent(null)}
+        onStopSharing={roles => props.onStopSharing(codeEvent!.id, roles)}
       />
 
       <TutorialOverlay
@@ -259,6 +301,7 @@ const styles = StyleSheet.create({
   detail: { ...type.detail },
   shrink: { flexShrink: 1 },
   total: { ...type.highlight },
+  codeBadge: { flexDirection: 'row', alignItems: 'center', gap: 3, borderWidth: 1, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 2 },
   badge: { ...type.detail, fontWeight: '700', borderWidth: 1, borderRadius: 6, paddingHorizontal: 6 },
   pending: { ...type.detail, fontWeight: '700' },
   empty: { alignItems: 'center', paddingHorizontal: 32, paddingTop: 48 },

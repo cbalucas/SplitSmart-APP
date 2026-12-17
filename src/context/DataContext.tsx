@@ -1,4 +1,5 @@
 import type { ImportProgressFn } from '../services/importProgress';
+import { EventShareCodes, groupShareCodes } from '../utils/shareCodes';
 ﻿import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import { AppState, AppStateStatus, Platform } from 'react-native';
 import { Event, Participant, Expense, EventParticipant, Split, Payment, Activity, ActivityTemplate } from '../types';
@@ -48,6 +49,10 @@ interface DataContextValue {
   importSharedEvent: (payload: any, role: 'editor' | 'viewer', shareId?: string, ownerName?: string, ownerId?: string, onProgress?: ImportProgressFn) => Promise<Event>;
   /** Sube un snapshot del evento a Supabase. Retorna el share_id (UUID para QR) y el código corto legible. Requiere usuario online. */
   createShareLink: (eventId: string, role: 'editor' | 'viewer') => Promise<{ shareId: string; shortCode: string }>;
+  /** Códigos vigentes de los eventos que compartió el usuario, por evento. Vacío sin sesión en la nube. */
+  getMyShareCodes: () => Promise<Record<string, EventShareCodes>>;
+  /** Anula los códigos de esos permisos y quita el acceso a quienes entraron con ellos. */
+  stopSharingEvent: (eventId: string, roles: ('editor' | 'viewer')[]) => Promise<void>;
   /** Actualiza el snapshot en Supabase con los datos actuales del evento. */
   refreshShareLink: (shareId: string, eventId: string, role: 'editor' | 'viewer') => Promise<void>;
   // Participant methods
@@ -125,6 +130,8 @@ const DataContext = createContext<DataContextValue>({
   deleteEvent: async () => {},
   importSharedEvent: async () => { throw new Error('Not implemented'); },
   createShareLink: async () => { throw new Error('Not implemented'); },
+  getMyShareCodes: async () => ({}),
+  stopSharingEvent: async () => { throw new Error('Not implemented'); },
   refreshShareLink: async () => { throw new Error('Not implemented'); },
   addParticipant: async () => {},
   addParticipantToEvent: async () => {},
@@ -1869,14 +1876,29 @@ export function DataProvider({ children }: { children: ReactNode }) {
     if (!syncUserId || !syncService.isEnabled) throw notSynced('NO_SYNC');
     const result = await syncService.push(syncUserId);
     if (!result.success) throw notSynced(result.error);
-    // 2) Verificar que no quede nada pendiente localmente.
-    const left = await countPending();
+    // 2) Verificar que no quede nada pendiente localmente. En web no sirve: el push sube
+    // todo (no solo lo pendiente) y nunca quita la marca, así que alcanza con que haya salido bien.
+    const left = Platform.OS === 'web' ? 0 : await countPending();
     if (left > 0) throw notSynced(`PENDING:${left}`);
     // 3) Verificar que el evento realmente está en la nube.
     const { data, error } = await supabase.from('events').select('id').eq('id', eventId).maybeSingle();
     if (error) throw notSynced(error.message);
     if (!data) throw notSynced('NOT_IN_CLOUD');
   }, [syncUserId]);
+
+  const getMyShareCodes = useCallback(async (): Promise<Record<string, EventShareCodes>> => {
+    const SharedEventService = (await import('../services/SharedEventService')).default;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user?.id) return {};
+    return groupShareCodes(await SharedEventService.getMyShareCodes(session.user.id));
+  }, []);
+
+  const stopSharingEvent = useCallback(async (eventId: string, roles: ('editor' | 'viewer')[]): Promise<void> => {
+    const SharedEventService = (await import('../services/SharedEventService')).default;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user?.id) throw new Error('REQUIRES_ONLINE');
+    await SharedEventService.stopSharing(eventId, session.user.id, roles);
+  }, []);
 
   const createShareLink = useCallback(async (eventId: string, role: 'editor' | 'viewer'): Promise<{ shareId: string; shortCode: string }> => {
     const SharedEventService = (await import('../services/SharedEventService')).default;
@@ -1888,11 +1910,18 @@ export function DataProvider({ children }: { children: ReactNode }) {
     // Regla: no se puede compartir un evento que no esté sincronizado.
     await ensureEventSyncedForShare(eventId);
     const snapshot = await buildShareSnapshot(eventId, role);
+    // Si ya hay un código vigente con ese permiso se reutiliza, con los datos actualizados
+    const existing = (await getMyShareCodes())[eventId]?.[role];
+    if (existing) {
+      await SharedEventService.refreshShare(existing.shareId, snapshot as any);
+      await databaseService.saveEventShare(existing.shareId, eventId, 'sent', role);
+      return { shareId: existing.shareId, shortCode: existing.shortCode };
+    }
     const { shareId, shortCode } = await SharedEventService.createShare(snapshot as any, ownerId, user?.name || 'SplitSmart');
     // Guardar registro local
     await databaseService.saveEventShare(shareId, eventId, 'sent', role);
     return { shareId, shortCode };
-  }, [user, ensureEventSyncedForShare, buildShareSnapshot]);
+  }, [user, ensureEventSyncedForShare, buildShareSnapshot, getMyShareCodes]);
 
   const refreshShareLink = useCallback(async (shareId: string, eventId: string, role: 'editor' | 'viewer'): Promise<void> => {
     const SharedEventService = (await import('../services/SharedEventService')).default;
@@ -1907,6 +1936,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
   return (
     <DataContext.Provider value={{
+      getMyShareCodes,
+      stopSharingEvent,
       events,
       participants,
       expenses,

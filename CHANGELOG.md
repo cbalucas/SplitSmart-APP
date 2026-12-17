@@ -2,6 +2,32 @@
 
 ---
 
+## [2.1.2] — 17 de diciembre de 2026
+
+### 🚀 Novedades
+- **Códigos para compartir**: cada evento conserva su código; lo ves con su QR desde la tarjeta o desde Compartir → Visualizar QR.
+- **Dejar de compartir**: anulás el código de vista, el de edición o los dos.
+- **Ubicación**: se toca para abrir Google Maps y podés pegar un enlace de Maps.
+
+### ✨ Mejoras
+- **Inicio**: la tarjeta indica si el evento tiene código para compartir.
+- **WhatsApp**: el mensaje de actividades es más compacto, con los responsables en el mismo renglón.
+
+### 🔧 Correcciones
+- **Cuenta de Google**: al tocar el avatar entra y sincroniza igual que con "Continuar con Google".
+- **Sincronización**: un participante vinculado a una cuenta que ya no existe no frena más la subida.
+- **Web**: se pueden compartir los eventos creados o editados desde la web.
+- **Editar evento**: al borrar la ubicación o la descripción, ahora queda borrada.
+
+### 🛠️ Desarrollo
+- Los scripts de build preguntan PROD o DEV y verifican qué base quedó en el archivo; `build-apk-dev.ps1` compila siempre contra DEV.
+
+### 🔢 Versiones
+- **versionCode**: 38 → 39
+- **versionName**: `"2.1.1"` → `"2.1.2"`
+
+---
+
 ## [2.1.1] — 17 de diciembre de 2026
 
 ### 🚀 Novedades

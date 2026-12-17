@@ -60,6 +60,8 @@ import { ModernOrganizationView } from './modern/ModernOrganizationView';
 import { ActivityDialogs } from './modern/ActivityDialogs';
 import { ShareDialog, ShareSelection } from './modern/ShareDialog';
 import { SummaryDialogs } from './modern/SummaryDialogs';
+import { ShareCodeDialog } from '../Home/modern/ShareCodeDialog';
+import type { EventShareCodes } from '../../utils/shareCodes';
 import { PhoneInput } from '../../components/PhoneInput';
 
 export default function EventDetailScreen() {
@@ -94,6 +96,8 @@ export default function EventDetailScreen() {
     notifyPaymentReceived,
     updatePayment,
     createShareLink,
+    getMyShareCodes,
+    stopSharingEvent,
     refreshShareLink,
     getActivitiesByEvent,
     addActivity,
@@ -1424,36 +1428,19 @@ export default function EventDetailScreen() {
   const buildOrganizationMessage = (): string => {
     if (!event) return '';
 
-    let message = `📋 *${t('organization.shareTitle')} - ${event.name}*\n`;
+    const activities = eventActivities.map((activity) => {
+      const names = (activity.assignedParticipantIds || [])
+        .map((pid) => getParticipantById(pid)?.name)
+        .filter(Boolean)
+        .join(', ');
+      const line = `👉 *${activity.title}* -> 👤 ${names || t('organization.unassigned')}`;
+      return activity.description ? `${line}\n_${activity.description}_` : line;
+    });
+
+    let message = `✅ *${t('organization.shareTitle')} - ${event.name}*\n`;
     message += `━━━━━━━\n`;
-    if (event.startDate) {
-      message += `📅 ${new Date(event.startDate).toLocaleDateString(language)}\n`;
-    }
-    if (event.location) {
-      message += `📍 ${event.location}\n`;
-    }
-    message += `━━━━━━━\n\n`;
-
-    if (eventActivities.length === 0) {
-      message += `${t('organization.empty')}\n`;
-    } else {
-      eventActivities.forEach((activity) => {
-        message += `📋 *${activity.title}*\n`;
-        if (activity.description) {
-          message += `   _${activity.description}_\n`;
-        }
-        const names = (activity.assignedParticipantIds || [])
-          .map((pid) => getParticipantById(pid)?.name)
-          .filter(Boolean);
-        if (names.length > 0) {
-          message += `   👤 ${names.join(', ')}\n`;
-        } else {
-          message += `   👤 ${t('organization.unassigned')}\n`;
-        }
-        message += `\n`;
-      });
-    }
-
+    message += `📝 ${t('organization.shareActivities')}\n\n`;
+    message += `${activities.join('\n\n') || t('organization.empty')}\n`;
     message += `━━━━━━━\n`;
     return message;
   };
@@ -2992,8 +2979,24 @@ export default function EventDetailScreen() {
       showAlert({ type: 'warning', title: t('eventDetail.qrRequiresOnlineTitle'), message: t('eventDetail.qrRequiresOnlineDesc'), buttons: [{ text: 'OK' }] });
       return;
     }
+    // Siempre se elige el permiso; si ya hay un código de ese tipo, se reutiliza
+    setShareId(null);
+    setShortCode(null);
     setShowQRModal(true);
   };
+
+  // Códigos ya generados de este evento, para "Visualizar QR"
+  const [eventCodes, setEventCodes] = useState<EventShareCodes | undefined>();
+  const [showCodes, setShowCodes] = useState(false);
+  const loadEventCodes = useCallback(() => {
+    if (!isOnlineUser) { setEventCodes(undefined); return; }
+    getMyShareCodes()
+      .then(all => setEventCodes(all[eventId]))
+      .catch(err => console.warn('⚠️ No se pudieron leer los códigos:', err?.message));
+  }, [isOnlineUser, getMyShareCodes, eventId]);
+  useEffect(() => {
+    if (showShareMenu) loadEventCodes();
+  }, [showShareMenu, loadEventCodes]);
 
   const shareOptions = [
     { key: 'summary', icon: 'whatsapp' as const, color: '#25D366', label: t('eventDetail.shareSummaryLabel'), sub: 'WhatsApp', onPress: handleShareSummary, disabled: false },
@@ -3273,7 +3276,17 @@ export default function EventDetailScreen() {
           canInvite={isOnlineUser}
           onSend={selection => runShareOption(() => handleShareSelection(selection))}
           onInvite={() => runShareOption(openQRInvite)}
+          hasCodes={!!eventCodes}
+          onViewCodes={() => runShareOption(() => setShowCodes(true))}
           onClose={() => setShowShareMenu(false)}
+        />
+
+        <ShareCodeDialog
+          visible={showCodes}
+          eventName={event.name}
+          codes={eventCodes}
+          onClose={() => setShowCodes(false)}
+          onStopSharing={async roles => { await stopSharingEvent(eventId, roles); loadEventCodes(); }}
         />
 
         <EventMenu

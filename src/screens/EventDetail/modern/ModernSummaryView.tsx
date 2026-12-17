@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, ScrollView, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Linking } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -8,6 +8,8 @@ import { formatMoney } from '../../../utils/amount';
 import { SettlementItem } from '../../../components/SettlementItem';
 import { Notice } from './ModernShell';
 import { ModernDetailStrings } from './strings';
+import { modernStrings } from '../../Home/modern/strings';
+import { locationLabel, mapsUrl } from '../../../utils/mapsLink';
 import { Event, Settlement } from '../../../types';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
@@ -90,7 +92,8 @@ interface Props {
 
 export const ModernSummaryView: React.FC<Props> = props => {
   const { theme } = useTheme();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const codeStrings = modernStrings[language] ?? modernStrings.es;
   const { strings, event, pending, paid, undoMode, selectedUndoIds } = props;
   const muted = theme.colors.onSurfaceVariant;
   const text = theme.colors.onSurface;
@@ -184,7 +187,11 @@ export const ModernSummaryView: React.FC<Props> = props => {
         {event.description ? <Text style={[styles.body, { color: text, marginBottom: 8 }]}>{event.description}</Text> : null}
         <View style={styles.facts}>
           {fact('calendar-month-outline', BLUE, new Date(event.startDate).toLocaleDateString())}
-          {event.location ? fact('map-marker-outline', RED, event.location) : null}
+          {event.location ? (
+            <TouchableOpacity onPress={() => Linking.openURL(mapsUrl(event.location!))} accessibilityRole="link">
+              {fact('map-marker-outline', RED, `${locationLabel(event.location, codeStrings.mapLink)} ↗`)}
+            </TouchableOpacity>
+          ) : null}
         </View>
         {event.closingComment ? (
           <View style={styles.comment}>

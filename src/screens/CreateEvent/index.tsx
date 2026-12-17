@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect, useRef } from 'react';
+import { mapsUrl } from '../../utils/mapsLink';
 import {
   View,
   Text,
@@ -299,10 +300,11 @@ const CreateEventScreen: React.FC = () => {
       if (isEditing && editingEventId) {
         // Actualizar evento existente
         const eventUpdates = {
+          // Vacío se manda como texto vacío: con undefined la base no lo toca y vuelve el valor anterior
           name: formData.name.trim(),
-          description: formData.description.trim() || undefined,
+          description: formData.description.trim(),
           startDate: formData.startDate!.toISOString(),
-          location: formData.location.trim() || undefined,
+          location: formData.location.trim(),
           currency: formData.currency,
           category: formData.category,
           type: formData.eventType,
@@ -448,8 +450,7 @@ const CreateEventScreen: React.FC = () => {
   };
 
   const handleOpenMaps = (address: string) => {
-    const url = `https://maps.google.com/?q=${encodeURIComponent(address)}`;
-    Linking.openURL(url);
+    Linking.openURL(mapsUrl(address));
   };
 
 

@@ -13,6 +13,7 @@
  */
 
 import { supabase } from './supabase';
+import type { ShareCode } from '../utils/shareCodes';
 
 /** Snapshot compacto del evento que se almacena en Supabase. */
 export interface SharedEventSnapshot {
@@ -198,6 +199,51 @@ const SharedEventService = {
     if (error) throw new Error(error.message);
 
     return ((data as any[]) ?? []).map(mapShareRow);
+  },
+
+  /**
+   * Códigos vigentes del usuario, del más nuevo al más viejo. Sin descargar los snapshots.
+   */
+  async getMyShareCodes(ownerSupabaseId: string): Promise<ShareCode[]> {
+    const { data, error } = await supabase
+      .from('shared_events')
+      .select('share_id, short_code, role, expires_at, event_id:event_snapshot->e->>id')
+      .eq('owner_id', ownerSupabaseId)
+      .order('created_at', { ascending: false });
+
+    if (error) throw new Error(error.message);
+
+    return ((data as any[]) ?? []).map(row => ({
+      shareId: row.share_id,
+      shortCode: row.short_code,
+      role: row.role,
+      eventId: row.event_id,
+      expiresAt: row.expires_at,
+    }));
+  },
+
+  /**
+   * Deja de compartir un evento con los permisos indicados: anula sus códigos (también los
+   * viejos) y quita a quienes entraron con ese permiso.
+   * Primero los códigos, para que nadie pueda volver a registrarse.
+   */
+  async stopSharing(eventId: string, ownerSupabaseId: string, roles: ShareCode['role'][]): Promise<void> {
+    const shares = await supabase
+      .from('shared_events')
+      .delete()
+      .eq('owner_id', ownerSupabaseId)
+      .filter('event_snapshot->e->>id', 'eq', eventId)
+      .in('role', roles);
+    if (shares.error) throw new Error(shares.error.message);
+
+    // Nunca la fila propia: un editor que compartió perdería su propio acceso
+    const collaborators = await supabase
+      .from('event_collaborators')
+      .delete()
+      .eq('event_id', eventId)
+      .in('role', roles)
+      .neq('user_id', ownerSupabaseId);
+    if (collaborators.error) throw new Error(collaborators.error.message);
   },
 
   /**
