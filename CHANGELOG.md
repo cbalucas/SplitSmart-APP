@@ -2,6 +2,36 @@
 
 ---
 
+## [2.1.1] — 17 de diciembre de 2026
+
+### 🚀 Novedades
+- **Íconos de temporada**: el ícono de la app cambia en Navidad y Año Nuevo.
+
+### ✨ Mejoras
+- **Ventanas del perfil**: todas tienen el diseño nuevo, incluidas las de moneda e idioma.
+- **Versiones**: se abren tocando la versión en el perfil y se agrupan por año.
+- **Splitty**: se ve más grande y aparece en más lugares.
+- **Gastos**: el ícono sale del título y la categoría automática usa la misma regla.
+- **Perfil**: se muestra el alias o CBU, con íconos en email, teléfono y alias.
+- **Participantes**: el ícono de "Pagó" va en rojo.
+
+### 🔧 Correcciones
+- **Cuenta de Google**: al entrar tocando el avatar, ahora también sincroniza.
+- **WhatsApp**: el detalle muestra a todos los que pagaron un gasto y cuánto puso cada uno.
+- **Importar datos**: se conservan dependientes, gastos con varios pagadores, moneda original, comentario de cierre, eventos compartidos y el vínculo de tus amigos; y se puede elegir el archivo aunque el teléfono no lo reconozca.
+- **Amigo propio**: si ya existía con tu email, se vincula en vez de dar error.
+- **Web**: exportar descarga el archivo; importar queda deshabilitado porque borraba datos.
+
+### 🛠️ Desarrollo
+- `npm start`, `web` y `android` arrancan contra DEV; `build-aab.ps1` restaura `NODE_ENV`.
+- App DEV con nombre e ícono propios; `build-apk-dev.ps1` pregunta antes de hacer la copia.
+
+### 🔢 Versiones
+- **versionCode**: 37 → 38
+- **versionName**: `"2.1.0"` → `"2.1.1"`
+
+---
+
 ## [2.1.0] — 16 de diciembre de 2026
 
 ### 🚀 Novedades
