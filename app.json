@@ -62,7 +62,8 @@
         }
       ],
       "expo-web-browser",
-      "@react-native-google-signin/google-signin"
+      "@react-native-google-signin/google-signin",
+      "./plugins/withSeasonalIcons"
     ],
     "web": {
       "bundler": "metro",

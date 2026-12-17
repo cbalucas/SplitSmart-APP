@@ -13,6 +13,7 @@ import ErrorBoundary from './src/components/ErrorBoundary';
 import InactivityGuard from './src/components/InactivityGuard';
 import LinkLocalAccountModal from './src/components/LinkLocalAccountModal';
 import EnvBadge from './src/components/EnvBadge';
+import { useSeasonalIcon } from './src/services/seasonalIcon';
 
 // Si estamos volviendo de un redirect OAuth (web), saltamos el splash
 // para que el usuario entre directo al home sin esperar 6 segundos.
@@ -25,6 +26,7 @@ const isOAuthRedirect =
 
 export default function App() {
   const [showSplash, setShowSplash] = useState(!isOAuthRedirect);
+  useSeasonalIcon();
 
   const handleSplashFinish = () => {
     setShowSplash(false);

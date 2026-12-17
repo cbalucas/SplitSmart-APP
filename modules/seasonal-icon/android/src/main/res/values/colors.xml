@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fondo de cada ícono de temporada (igual que iconBackground del ícono normal) -->
+    <color name="ic_xmas_background">#00000000</color>
+    <color name="ic_newyear_background">#00000000</color>
+</resources>

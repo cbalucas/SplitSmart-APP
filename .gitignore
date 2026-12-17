@@ -1,8 +1,8 @@
 node_modules/
 .expo/
 .expo-shared/
-android/
-ios/
+/android/
+/ios/
 web-build/
 build/
 *.log
