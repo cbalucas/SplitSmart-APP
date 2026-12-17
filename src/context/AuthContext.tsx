@@ -8,7 +8,9 @@ import { User } from '../types';
 import { DEMO_USER, DEMO_USER_ID, DEMO_CREDENTIALS } from '../constants/demoUser';
 import { databaseService } from '../services/DatabaseFactory';
 import { supabase } from '../services/supabase';
-import { isNativeGoogleSignInAvailable, nativeGoogleSignIn, nativeGoogleSignOut } from '../services/googleSignIn';
+import { isNativeGoogleSignInAvailable, nativeGoogleSignIn, nativeGoogleSignOut, silentGoogleSignIn } from '../services/googleSignIn';
+import { showAlert } from '../services/alertService';
+import { useLanguage } from './LanguageContext';
 import { getLockRemainingSeconds, registerFailedAttempt, clearFailedAttempts } from '../utils/loginThrottle';
 
 // Necesario para completar el flujo OAuth en iOS/Android
@@ -87,6 +89,7 @@ const parseAutoLogout = (value: unknown): User['autoLogout'] =>
   value === '5min' || value === '15min' || value === '30min' ? value : 'never';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { t } = useLanguage();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
@@ -394,6 +397,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
+  /**
+   * Reingreso local (avatar, usuario o huella) a una cuenta de Google: recupera la sesión en la
+   * nube para que vuelva a sincronizar. Si no se puede (sin conexión o canceló), queda el ingreso
+   * local y se avisa. No bloquea la entrada: corre después de iniciar sesión.
+   */
+  const resumeGoogleSession = async (dbUser: any): Promise<void> => {
+    // Las cuentas de la nube son las vinculadas o las creadas con Google (id UUID)
+    if (dbUser.id === DEMO_USER_ID || (!dbUser.supabase_user_id && !UUID_RE.test(dbUser.id))) return;
+    if (!isNativeGoogleSignInAvailable()) return;
+    const email = String(dbUser.email).toLowerCase();
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user?.email?.toLowerCase() === email) {
+        setIsOnlineUser(true);
+        return;
+      }
+      let idToken = await silentGoogleSignIn(email);
+      if (!idToken) {
+        const picked = await nativeGoogleSignIn();
+        // Otra cuenta de Google entraría como otro usuario: se descarta
+        if (picked.email?.toLowerCase() !== email) throw new Error('google_account_mismatch');
+        idToken = picked.idToken;
+      }
+      const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: idToken });
+      if (error) throw error;
+      // onAuthStateChange ('SIGNED_IN') deja al usuario en línea
+    } catch (e: any) {
+      console.warn('⚠️ No se pudo recuperar la sesión de Google:', e?.message || e);
+      showAlert({ type: 'warning', title: t('message.googleNotSynced'), message: t('message.googleNotSyncedDesc') });
+    }
+  };
+
   const login = async (credential: string, password: string): Promise<boolean> => {
     setLoading(true);
     
@@ -445,9 +480,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
         setUser(authenticatedUser);
         setLoading(false);
+        void resumeGoogleSession(dbUser);
         return true;
       }
-      
+
       // Validación normal con contraseña (con bloqueo temporal tras intentos fallidos)
       if ((await getLockRemainingSeconds(dbUser.id)) > 0) {
         console.log('⏳ Login bloqueado temporalmente por intentos fallidos');
@@ -486,9 +522,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
         setUser(authenticatedUser);
         setLoading(false);
+        void resumeGoogleSession(dbUser);
         return true;
       }
-      
+
       console.log('❌ Password mismatch');
       await registerFailedAttempt(dbUser.id);
       setLoading(false);
@@ -517,6 +554,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error || (data && (data as any).error)) {
       throw new Error(error?.message || (data as any)?.detail || 'delete_failed');
     }
+    await nativeGoogleSignOut().catch(() => {}); // cuenta eliminada: no se la recuerda
   };
 
   const logout = () => {
@@ -530,8 +568,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Cerrar sesión en Supabase si el usuario era online
     if (isOnlineUser) {
       supabase.auth.signOut().catch(e => console.warn('\u26a0\ufe0f Supabase signOut error:', e));
-      // También cerrar sesión del SDK nativo de Google (si aplica)
-      nativeGoogleSignOut().catch(() => {});
+      // El SDK de Google conserva la cuenta: así el avatar puede volver a entrar y sincronizar
     }
     setIsOnlineUser(false);
     setUser(null);
@@ -746,6 +783,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(_mapDbUserToUser(fullUser));
       setIsOnlineUser(false);
       console.log('✅ Biometric login successful for:', fullUser.username);
+      void resumeGoogleSession(fullUser);
       return true;
     } catch (error) {
       console.error('❌ Error in biometric login:', error);

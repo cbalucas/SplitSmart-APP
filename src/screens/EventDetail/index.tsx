@@ -1550,28 +1550,31 @@ export default function EventDetailScreen() {
     message += `📝 ${t('eventDetail.shareExpensesLabel')} (${eventExpenses.length}):\n\n`;
     
     if (eventExpenses.length > 0) {
-      // Agrupar gastos por pagador
+      // Agrupar gastos por pagador; con varios pagadores, el gasto figura en cada uno con lo que puso
       const expensesByPayer = eventExpenses.reduce((acc, expense) => {
-        const payerId = expense.payerId;
-        if (!acc[payerId]) {
-          acc[payerId] = [];
-        }
-        acc[payerId].push(expense);
+        const paid = expense.payers?.length
+          ? expense.payers.filter(p => p.amount > 0)
+          : [{ participantId: expense.payerId, amount: expense.amount }];
+        paid.forEach(({ participantId, amount }) => {
+          (acc[participantId] ??= []).push({ expense, amount });
+        });
         return acc;
-      }, {} as Record<string, typeof eventExpenses>);
+      }, {} as Record<string, { expense: (typeof eventExpenses)[number]; amount: number }[]>);
 
       // Generar mensaje agrupado por pagador
       Object.entries(expensesByPayer).forEach(([payerId, expenses]) => {
         const payer = eventParticipants.find(p => p.id === payerId);
         message += `${payer?.name}\n`;
         
-        expenses.forEach((expense) => {
+        expenses.forEach(({ expense, amount }) => {
           // Buscar splits para verificar exclusiones
           const expenseSplits = eventSplits.filter(split => split.expenseId === expense.id);
           const includedParticipantIds = expenseSplits.map(split => split.participantId);
           const excludedParticipants = eventParticipants.filter(p => !includedParticipantIds.includes(p.id));
           
-          let expenseLine = `* ${expense.description}: $${formatCurrency(expense.amount)}`;
+          let expenseLine = `* ${expense.description}: $${formatCurrency(amount)}`;
+          // Pago compartido: aclarar el total del gasto
+          if (amount !== expense.amount) expenseLine += ` / $${formatCurrency(expense.amount)}`;
           
           // Agregar exclusiones si existen
           if (excludedParticipants.length > 0 && excludedParticipants.length < eventParticipants.length) {

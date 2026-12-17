@@ -336,23 +336,24 @@ export const ModernProfileView: React.FC<Props> = (props) => {
             { backgroundColor: theme.colors.surface, borderColor: props.updateAvailable ? theme.colors.error : theme.colors.outlineVariant },
           ]}
         >
-          <View style={styles.versionCell}>
-            <TouchableOpacity onPress={props.onChangelog}>
-              <Text style={{ ...type.body, fontWeight: '700', color: theme.colors.onSurface }}>
-                {s.version} {props.appVersion}
-                {props.updateAvailable ? ` → ${props.publishedVersion}` : ''}
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.versionChip, { borderColor: versionState.color }]}
-              onPress={props.onUpdate}
-              disabled={!props.updateAvailable}
-              accessibilityRole={props.updateAvailable ? 'link' : 'text'}
-            >
-              <Text style={{ ...type.detail, flexShrink: 1, fontWeight: '800', color: versionState.color }}>{versionState.label}</Text>
-              {props.updateAvailable ? <MaterialCommunityIcons name="download" size={14} color={versionState.color} /> : null}
-            </TouchableOpacity>
-          </View>
+          {/* Todo el recuadro abre el historial; con actualización, el chip la descarga */}
+          <TouchableOpacity style={styles.versionCell} onPress={props.onChangelog} accessibilityRole="button">
+            <Text style={{ ...type.body, fontWeight: '700', color: theme.colors.onSurface }}>
+              {s.version} {props.appVersion}
+              {props.updateAvailable ? ` → ${props.publishedVersion}` : ''}
+            </Text>
+            {/* Sin actualización el chip no responde y el toque pasa al recuadro */}
+            <View pointerEvents={props.updateAvailable ? 'auto' : 'none'}>
+              <TouchableOpacity
+                style={[styles.versionChip, { borderColor: versionState.color }]}
+                onPress={props.onUpdate}
+                accessibilityRole={props.updateAvailable ? 'link' : 'text'}
+              >
+                <Text style={{ ...type.detail, flexShrink: 1, fontWeight: '800', color: versionState.color }}>{versionState.label}</Text>
+                {props.updateAvailable ? <MaterialCommunityIcons name="download" size={14} color={versionState.color} /> : null}
+              </TouchableOpacity>
+            </View>
+          </TouchableOpacity>
           {/* Sin sincronización (usuario local) no dibuja nada y la versión ocupa la fila */}
           <SyncStatusIndicator variant="full" style={{ ...styles.syncCell, borderColor: theme.colors.outlineVariant }} />
         </View>

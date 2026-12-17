@@ -65,6 +65,8 @@ function ensureConfigured(GoogleSignin: any): void {
 
 export interface NativeGoogleResult {
   idToken: string;
+  /** Email de la cuenta elegida. */
+  email?: string;
   /** Presente en algunas versiones del SDK; útil para providers que lo requieran. */
   accessToken?: string;
 }
@@ -91,6 +93,9 @@ export async function nativeGoogleSignIn(): Promise<NativeGoogleResult> {
   }
 
   try {
+    // La cuenta queda recordada al cerrar sesión (para reingresar desde el avatar), así que
+    // acá se la olvida primero: el botón de Google siempre tiene que dejar elegir.
+    await GoogleSignin.signOut().catch(() => {});
     const response = await GoogleSignin.signIn();
 
     // El SDK cambió la forma del resultado entre versiones:
@@ -108,7 +113,7 @@ export async function nativeGoogleSignIn(): Promise<NativeGoogleResult> {
       throw new Error('Google no devolvió un idToken');
     }
 
-    return { idToken };
+    return { idToken, email: data?.user?.email };
   } catch (error: any) {
     const code = error?.code;
     if (statusCodes && (code === statusCodes.SIGN_IN_CANCELLED || code === 'CANCELLED')) {
@@ -117,6 +122,24 @@ export async function nativeGoogleSignIn(): Promise<NativeGoogleResult> {
       throw err;
     }
     throw error;
+  }
+}
+
+/**
+ * Recupera sin mostrar nada el idToken de la cuenta de Google recordada en el teléfono.
+ * Devuelve null si no hay ninguna o es de otro email.
+ */
+export async function silentGoogleSignIn(email: string): Promise<string | null> {
+  const mod = getGoogleModule();
+  if (!mod || !WEB_CLIENT_ID) return null;
+  ensureConfigured(mod.GoogleSignin);
+  try {
+    const response = await mod.GoogleSignin.signInSilently();
+    const data = response?.data ?? response;
+    if (data?.user?.email?.toLowerCase() !== email.toLowerCase()) return null;
+    return data.idToken ?? null;
+  } catch {
+    return null;
   }
 }
 
