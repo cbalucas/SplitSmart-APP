@@ -1573,8 +1573,6 @@ export default function EventDetailScreen() {
           const excludedParticipants = eventParticipants.filter(p => !includedParticipantIds.includes(p.id));
           
           let expenseLine = `* ${expense.description}: $${formatCurrency(amount)}`;
-          // Pago compartido: aclarar el total del gasto
-          if (amount !== expense.amount) expenseLine += ` / $${formatCurrency(expense.amount)}`;
           
           // Agregar exclusiones si existen
           if (excludedParticipants.length > 0 && excludedParticipants.length < eventParticipants.length) {

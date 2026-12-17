@@ -45,13 +45,13 @@ import { fetchVersionInfo, isNewerVersion, RemoteVersionInfo } from '../../servi
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import TutorialOverlay from '../../components/TutorialOverlay';
 import { useDesign } from '../../design/designFlag';
+import { ChangelogDialog } from './modern/ChangelogDialog';
+import { PopupDialog, PopupBlock, PopupText, PopupRow } from '../../components/modern/PopupDialog';
 import { DeveloperSection } from '../../components/DeveloperSection';
 import { ModernProfileView } from './modern/ModernProfileView';
 
 import Constants from 'expo-constants';
-import changelog from '../../constants/changelog.json';
 import { PhoneInput } from '../../components/PhoneInput';
-type ChangelogVersion = { version: string; date: string; sections: { title: string; items: string[] }[] };
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const appVersion: string = require('../../../app.json').expo?.version ?? require('../../../app.json').version ?? '0.0.0';
 
@@ -239,9 +239,6 @@ const ProfileScreen: React.FC = () => {
   const [autoAddSelfParticipant, setAutoAddSelfParticipant] = useState(true);
   const [showAutoLogoutOptions, setShowAutoLogoutOptions] = useState(false);
   const [showChangelogModal, setShowChangelogModal] = useState(false);
-  const [expandedVersions, setExpandedVersions] = useState<Set<string>>(new Set());
-  const changelogScrollRef = useRef<ScrollView>(null);
-  const versionYOffsets = useRef<Record<string, number>>({});
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
@@ -403,21 +400,6 @@ const ProfileScreen: React.FC = () => {
       .catch(() => {});
   }, [isModern]);
 
-  const toggleVersionExpanded = (version: string) => {
-    setExpandedVersions(prev => {
-      if (prev.has(version)) {
-        return new Set<string>();
-      }
-      setTimeout(() => {
-        const y = versionYOffsets.current[version];
-        if (y !== undefined) {
-          changelogScrollRef.current?.scrollTo({ y: Math.max(0, y - 8), animated: true });
-        }
-      }, 300);
-      return new Set<string>([version]);
-    });
-  };
-
   const calculatePasswordStrength = (password: string): { score: number; label: string; color: string } => {
     if (!password) return { score: 0, label: '', color: theme.colors.onSurfaceVariant };
     let score = 0;
@@ -569,6 +551,94 @@ const ProfileScreen: React.FC = () => {
       showAlert({ type: 'error', title: t('error'), message: t('profile.message.profileSaveError') });
     }
   };
+
+  const closePasswordModal = () => {
+    setShowPasswordModal(false);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setShowCurrentPassword(false);
+    setShowNewPassword(false);
+    setShowConfirmPasswordVis(false);
+  };
+
+  const handleChangePassword = async () => {
+    if (!user?.id) {
+      showAlert({ type: 'error', title: t('error'), message: t('profile.message.userNotFound') });
+      return;
+    }
+    if (newPassword.length < 6) {
+      showAlert({ type: 'error', title: t('error'), message: t('profile.message.passwordTooShort') });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      showAlert({ type: 'error', title: t('error'), message: t('profile.message.passwordMismatch') });
+      return;
+    }
+    const isValid = await verifyUserPassword(user.id, currentPassword);
+    if (!isValid) {
+      showAlert({ type: 'error', title: t('error'), message: t('profile.message.passwordIncorrect') });
+      return;
+    }
+    try {
+      await updateUserPassword(user.id, newPassword);
+      await refreshUser();
+      closePasswordModal();
+      showAlert({ type: 'success', title: `✅ ${t('profile.passwordUpdated')}`, message: t('profile.passwordUpdateSuccess') });
+    } catch (error) {
+      showAlert({ type: 'error', title: t('error'), message: t('profile.message.passwordChangeError') });
+    }
+  };
+
+  const cancelEdit = () => {
+    closeAutoLogoutDropdown();
+    setIsEditing(false);
+    setSubmittedOnce(false);
+    // Recargar datos originales
+    loadUserProfile();
+  };
+
+  const renderProfileFields = () => (
+    <View>
+      <Input
+        label={`${t('profile.name')}`}
+        value={profileData.name}
+        onChangeText={(value) => setProfileData(prev => ({ ...prev, name: value }))}
+        containerStyle={styles.editInput}
+        required={true}
+        error={submittedOnce && !profileData.name?.trim() ? t('profile.name') : ''}
+      />
+      <Input
+        label={`${t('profile.username')}`}
+        value={profileData.username}
+        onChangeText={(value) => setProfileData(prev => ({ ...prev, username: value }))}
+        containerStyle={styles.editInput}
+        required={true}
+        error={submittedOnce && !profileData.username?.trim() ? t('profile.username') : ''}
+      />
+      <Input
+        label={`${t('profile.email')}`}
+        value={profileData.email}
+        onChangeText={(value) => setProfileData(prev => ({ ...prev, email: value.toLowerCase().replace(/\s/g, '') }))}
+        keyboardType="email-address"
+        containerStyle={styles.editInput}
+        required={true}
+        error={submittedOnce && !profileData.email?.trim() ? t('profile.email') : ''}
+      />
+      <PhoneInput
+        label={`${t('profile.phone')} (${t('optional')})`}
+        value={profileData.phone}
+        onChange={phone => setProfileData(prev => ({ ...prev, phone }))}
+        containerStyle={styles.editInput}
+      />
+      <Input
+        label={`${t('profile.cbu')} (${t('optional')})`}
+        value={profileData.alias_cbu}
+        onChangeText={(value) => setProfileData(prev => ({ ...prev, alias_cbu: value }))}
+        containerStyle={styles.editInput}
+      />
+    </View>
+  );
 
   const pickImageFromGallery = async () => {
     try {
@@ -1302,8 +1372,7 @@ const ProfileScreen: React.FC = () => {
 
       <DeveloperSection />
 
-      {/* Para editar los datos personales ambos diseños usan el formulario clásico */}
-      {isModern && !isEditing ? (
+      {isModern ? (
         <ModernProfileView
           profile={profileData}
           avatar={user?.avatar}
@@ -1509,43 +1578,7 @@ const ProfileScreen: React.FC = () => {
               icon="account-edit" 
               onPress={closeAutoLogoutDropdown}
             >
-              <Input
-                label={`${t('profile.name')}`}
-                value={profileData.name}
-                onChangeText={(value) => setProfileData(prev => ({ ...prev, name: value }))}
-                containerStyle={styles.editInput}
-                required={true}
-                error={submittedOnce && !profileData.name?.trim() ? t('profile.name') : ''}
-              />
-              <Input
-                label={`${t('profile.username')}`}
-                value={profileData.username}
-                onChangeText={(value) => setProfileData(prev => ({ ...prev, username: value }))}
-                containerStyle={styles.editInput}
-                required={true}
-                error={submittedOnce && !profileData.username?.trim() ? t('profile.username') : ''}
-              />
-              <Input
-                label={`${t('profile.email')}`}
-                value={profileData.email}
-                onChangeText={(value) => setProfileData(prev => ({ ...prev, email: value.toLowerCase().replace(/\s/g, '') }))}
-                keyboardType="email-address"
-                containerStyle={styles.editInput}
-                required={true}
-                error={submittedOnce && !profileData.email?.trim() ? t('profile.email') : ''}
-              />
-              <PhoneInput
-                label={`${t('profile.phone')} (${t('optional')})`}
-                value={profileData.phone}
-                onChange={phone => setProfileData(prev => ({ ...prev, phone }))}
-                containerStyle={styles.editInput}
-              />
-              <Input
-                label={`${t('profile.cbu')} (${t('optional')})`}
-                value={profileData.alias_cbu}
-                onChangeText={(value) => setProfileData(prev => ({ ...prev, alias_cbu: value }))}
-                containerStyle={styles.editInput}
-              />
+              {renderProfileFields()}
               
               {/* Botones de acción en el pie */}
               <View style={styles.editButtonsContainer}>
@@ -1553,13 +1586,7 @@ const ProfileScreen: React.FC = () => {
                   title={t('cancel')}
                   variant="outlined"
                   size="medium"
-                  onPress={() => {
-                    closeAutoLogoutDropdown();
-                    setIsEditing(false);
-                    setSubmittedOnce(false);
-                    // Recargar datos originales
-                    loadUserProfile();
-                  }}
+                  onPress={cancelEdit}
                   style={styles.cancelButton}
                   textStyle={styles.cancelButtonText}
                 />
@@ -2002,802 +2029,235 @@ const ProfileScreen: React.FC = () => {
       )}
 
       {/* Modal de Cambio de Contraseña */}
-      <Modal
+      <PopupDialog
         visible={showPasswordModal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setShowPasswordModal(false)}
+        title={t('profile.changePassword')}
+        icon="lock-reset"
+        onClose={closePasswordModal}
+        closeLabel={t('cancel')}
+        confirm={{
+          label: t('profile.update'),
+          disabled: confirmPassword.length > 0 && newPassword !== confirmPassword,
+          onPress: handleChangePassword,
+        }}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            {/* Header con ícono */}
-            <View style={styles.modalHeader}>
-              <View style={styles.modalHeaderIconWrap}>
-                <MaterialCommunityIcons name="lock-reset" size={22} color={theme.colors.primary} />
-              </View>
-              <Text style={styles.modalTitle}>{t('profile.changePassword')}</Text>
-            </View>
-            <View style={styles.modalDivider} />
-
-            {/* Contraseña actual */}
-            <View style={styles.modalFieldGroup}>
-              <Text style={styles.modalFieldLabel}>{t('profile.currentPassword')}</Text>
-              <View style={styles.modalPasswordRow}>
-                <TextInput
-                  style={styles.modalPasswordInput}
-                  placeholder=""
-                  placeholderTextColor={theme.colors.onSurfaceVariant}
-                  secureTextEntry={!showCurrentPassword}
-                  value={currentPassword}
-                  onChangeText={setCurrentPassword}
-                  autoFocus
-                />
-                <TouchableOpacity style={styles.modalEyeButton} onPress={() => setShowCurrentPassword(v => !v)}>
-                  <MaterialCommunityIcons name={showCurrentPassword ? 'eye-off' : 'eye'} size={22} color={theme.colors.onSurfaceVariant} />
-                </TouchableOpacity>
-              </View>
-            </View>
-
-            {/* Nueva contraseña */}
-            <View style={styles.modalFieldGroup}>
-              <Text style={styles.modalFieldLabel}>{t('profile.newPassword')}</Text>
-              <View style={styles.modalPasswordRow}>
-                <TextInput
-                  style={styles.modalPasswordInput}
-                  placeholder=""
-                  placeholderTextColor={theme.colors.onSurfaceVariant}
-                  secureTextEntry={!showNewPassword}
-                  value={newPassword}
-                  onChangeText={setNewPassword}
-                />
-                <TouchableOpacity style={styles.modalEyeButton} onPress={() => setShowNewPassword(v => !v)}>
-                  <MaterialCommunityIcons name={showNewPassword ? 'eye-off' : 'eye'} size={22} color={theme.colors.onSurfaceVariant} />
-                </TouchableOpacity>
-              </View>
-              {/* Indicador de fortaleza */}
-              {newPassword.length > 0 && (() => {
-                const ps = calculatePasswordStrength(newPassword);
-                return (
-                  <View style={styles.passwordStrengthContainer}>
-                    <View style={styles.passwordStrengthBar}>
-                      <View style={[styles.passwordStrengthFill, { width: `${(ps.score / 5) * 100}%` as any, backgroundColor: ps.color }]} />
-                    </View>
-                    <Text style={[styles.passwordStrengthText, { color: ps.color }]}>{ps.label}</Text>
-                  </View>
-                );
-              })()}
-            </View>
-
-            {/* Confirmar nueva contraseña */}
-            <View style={styles.modalFieldGroup}>
-              <Text style={styles.modalFieldLabel}>{t('profile.confirmPassword')}</Text>
-              <View style={styles.modalPasswordRow}>
-                <TextInput
-                  style={styles.modalPasswordInput}
-                  placeholder=""
-                  placeholderTextColor={theme.colors.onSurfaceVariant}
-                  secureTextEntry={!showConfirmPasswordVis}
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                />
-                <TouchableOpacity style={styles.modalEyeButton} onPress={() => setShowConfirmPasswordVis(v => !v)}>
-                  <MaterialCommunityIcons name={showConfirmPasswordVis ? 'eye-off' : 'eye'} size={22} color={theme.colors.onSurfaceVariant} />
-                </TouchableOpacity>
-              </View>
-              {confirmPassword.length > 0 && newPassword !== confirmPassword && (
-                <Text style={styles.modalPasswordMismatch}>{t('profile.message.passwordMismatch')}</Text>
-              )}
-            </View>
-            
-            <View style={styles.modalButtons}>
-              <TouchableOpacity
-                style={[styles.modalButton, styles.modalButtonCancel]}
-                onPress={() => {
-                  setShowPasswordModal(false);
-                  setCurrentPassword('');
-                  setNewPassword('');
-                  setConfirmPassword('');
-                  setShowCurrentPassword(false);
-                  setShowNewPassword(false);
-                  setShowConfirmPasswordVis(false);
-                }}
-              >
-                <Text style={styles.modalButtonTextCancel}>{t('cancel')}</Text>
-              </TouchableOpacity>
-              
-              <TouchableOpacity
-                style={[
-                  styles.modalButton,
-                  styles.modalButtonConfirm,
-                  (confirmPassword.length > 0 && newPassword !== confirmPassword) && styles.modalButtonConfirmDisabled,
-                ]}
-                disabled={confirmPassword.length > 0 && newPassword !== confirmPassword}
-                onPress={async () => {
-                  if (!user?.id) {
-                    showAlert({ type: 'error', title: t('error'), message: t('profile.message.userNotFound') });
-                    return;
-                  }
-                  if (newPassword.length < 6) {
-                    showAlert({ type: 'error', title: t('error'), message: t('profile.message.passwordTooShort') });
-                    return;
-                  }
-                  if (newPassword !== confirmPassword) {
-                    showAlert({ type: 'error', title: t('error'), message: t('profile.message.passwordMismatch') });
-                    return;
-                  }
-                  const isValid = await verifyUserPassword(user.id, currentPassword);
-                  if (!isValid) {
-                    showAlert({ type: 'error', title: t('error'), message: t('profile.message.passwordIncorrect') });
-                    return;
-                  }
-                  try {
-                    await updateUserPassword(user.id, newPassword);
-                    await refreshUser();
-                    setShowPasswordModal(false);
-                    setCurrentPassword('');
-                    setNewPassword('');
-                    setConfirmPassword('');
-                    setShowCurrentPassword(false);
-                    setShowNewPassword(false);
-                    setShowConfirmPasswordVis(false);
-                    showAlert({ type: 'success', title: `✅ ${t('profile.passwordUpdated')}`, message: t('profile.passwordUpdateSuccess') });
-                  } catch (error) {
-                    showAlert({ type: 'error', title: t('error'), message: t('profile.message.passwordChangeError') });
-                  }
-                }}
-              >
-                <Text style={styles.modalButtonTextConfirm}>{t('profile.update')}</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      {/* Modal de Changelog */}
-      <Modal
-        visible={showChangelogModal}
-        transparent={true}
-        animationType="slide"
-        onRequestClose={() => setShowChangelogModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.changelogModalContent}>
-            <View style={styles.changelogHeader}>
-              <View style={styles.infoModalHeaderLeft}>
-                <View style={[styles.infoModalHeaderIcon, { backgroundColor: theme.colors.primary }]}>
-                  <MaterialCommunityIcons name="tag-multiple" size={18} color="#FFF" />
+        <View>
+          <Input type="password" label={t('profile.currentPassword')} value={currentPassword} onChangeText={setCurrentPassword} autoFocus />
+          <Input type="password" label={t('profile.newPassword')} value={newPassword} onChangeText={setNewPassword} />
+          {newPassword.length > 0 ? (() => {
+            const ps = calculatePasswordStrength(newPassword);
+            return (
+              <View style={styles.passwordStrengthContainer}>
+                <View style={styles.passwordStrengthBar}>
+                  <View style={[styles.passwordStrengthFill, { width: `${(ps.score / 5) * 100}%` as any, backgroundColor: ps.color }]} />
                 </View>
-                <Text style={styles.modalTitle}>{t('profile.changelogTitle')}</Text>
+                <Text style={[styles.passwordStrengthText, { color: ps.color }]}>{ps.label}</Text>
               </View>
-            </View>
-            
-            <ScrollView
-              ref={changelogScrollRef}
-              style={styles.changelogContent}
-              showsVerticalScrollIndicator={true}
-              contentContainerStyle={{ flexGrow: 1 }}
-              nestedScrollEnabled={true}
-            >
-              {(changelog as ChangelogVersion[]).map((entry, index) => {
-                const isCurrent = index === 0;
-                const expanded = expandedVersions.has(entry.version);
-                return (
-                  <TouchableOpacity
-                    key={entry.version}
-                    style={[styles.versionBlock, isCurrent && styles.currentVersionBlock]}
-                    onPress={() => toggleVersionExpanded(entry.version)}
-                    activeOpacity={0.7}
-                  >
-                    <View style={styles.versionHeader}>
-                      <Text style={[styles.versionNumber, isCurrent && styles.currentVersionNumber]}>
-                        {`v${entry.version}${isCurrent ? ' (Actual)' : ''}`}
-                      </Text>
-                      <Text style={[styles.versionDate, isCurrent && styles.currentVersionDate]}>{entry.date}</Text>
-                      <MaterialCommunityIcons
-                        name={expanded ? 'chevron-up' : 'chevron-down'}
-                        size={24}
-                        color={theme.colors.primary}
-                      />
-                    </View>
-                    {expanded && (
-                      <View style={styles.versionContent}>
-                        {entry.sections.map(section => (
-                          <View key={section.title} style={styles.changelogSection}>
-                            <Text style={styles.sectionTitle}>{section.title}</Text>
-                            {section.items.map((item, i) => (
-                              <Text key={i} style={styles.changelogItem}>{`• ${item}`}</Text>
-                            ))}
-                          </View>
-                        ))}
-                      </View>
-                    )}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
+            );
+          })() : null}
+          <Input
+            type="password"
+            label={t('profile.confirmPassword')}
+            value={confirmPassword}
+            onChangeText={setConfirmPassword}
+            containerStyle={{ marginTop: 12, marginBottom: 0 }}
+            error={confirmPassword.length > 0 && newPassword !== confirmPassword ? t('profile.message.passwordMismatch') : ''}
+          />
         </View>
-      </Modal>
+      </PopupDialog>
+
+      {/* Edición de datos personales (el diseño clásico edita dentro de la pantalla) */}
+      <PopupDialog
+        visible={isModern && isEditing}
+        title={t('profile.personalInfo')}
+        icon="account-edit"
+        onClose={cancelEdit}
+        closeLabel={t('cancel')}
+        confirm={{ label: t('profile.saveChanges'), onPress: handleSaveProfile }}
+      >
+        {isModern && isEditing ? renderProfileFields() : null}
+      </PopupDialog>
+
+      <ChangelogDialog visible={showChangelogModal} appVersion={appVersion} onClose={() => setShowChangelogModal(false)} />
 
       {/* Modal Acerca de */}
-      <Modal
-        visible={showAboutModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowAboutModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.changelogModalContent}>
-            <View style={styles.changelogHeader}>
-              <View style={styles.infoModalHeaderLeft}>
-                <View style={[styles.infoModalHeaderIcon, { backgroundColor: theme.colors.primary }]}>
-                  <MaterialCommunityIcons name="information-outline" size={18} color="#FFF" />
-                </View>
-                <Text style={styles.modalTitle}>{t('profile.about.title')}</Text>
-              </View>
-            </View>
-
-            <ScrollView
-              style={styles.changelogContent}
-              showsVerticalScrollIndicator={true}
-              contentContainerStyle={{ flexGrow: 1 }}
-              nestedScrollEnabled={true}
-            >
-              {/* Banner: icono + nombre + descripción */}
-              <View style={[styles.aboutSection, { flexDirection: 'row', alignItems: 'flex-start', gap: 14 }]}>
-                <View style={[styles.infoModalHeaderIcon, { width: 52, height: 52, borderRadius: 16, backgroundColor: theme.colors.primaryContainer }]}>
-                  <MaterialCommunityIcons name="account-group" size={28} color={theme.colors.primary} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 }}>
-                    <Text style={styles.aboutTitle}>SplitSmart</Text>
-                    <View style={styles.versionBadge}><Text style={styles.versionBadgeText}>{`v${Constants.expoConfig?.version ?? ''}`}</Text></View>
-                  </View>
-                  <Text style={styles.aboutDescription}>{t('profile.about.appDescription')}</Text>
-                </View>
-              </View>
-
-              {/* Características */}
-              <View style={styles.aboutSection}>
-                <Text style={styles.aboutSectionTitle}>{t('profile.about.keyFeatures')}</Text>
-                {[
-                  t('profile.about.feature1'),
-                  t('profile.about.feature2'),
-                  t('profile.about.feature3'),
-                  t('profile.about.feature4'),
-                  t('profile.about.feature5'),
-                  t('profile.about.feature6'),
-                  t('profile.about.feature7'),
-                  t('profile.about.feature8'),
-                ].map((feat, i, arr) => (
-                  <View key={i}>
-                    <Text style={styles.aboutItem}>{feat}</Text>
-                    {i < arr.length - 1 && (
-                      <View style={{ height: 1, backgroundColor: theme.colors.outline, opacity: 0.25, marginVertical: 2 }} />
-                    )}
-                  </View>
-                ))}
-              </View>
-
-              {/* Especificaciones Técnicas */}
-              <View style={[styles.aboutSection, { borderLeftColor: theme.colors.slate }]}>
-                <Text style={styles.aboutSectionTitle}>{t('profile.about.techSpecs')}</Text>
-                {[
-                  t('profile.about.platform'),
-                  t('profile.about.database'),
-                  t('profile.about.languages'),
-                ].map((spec, i, arr) => (
-                  <View key={i}>
-                    <Text style={styles.aboutItem}>{spec}</Text>
-                    {i < arr.length - 1 && (
-                      <View style={{ height: 1, backgroundColor: theme.colors.outline, opacity: 0.25, marginVertical: 2 }} />
-                    )}
-                  </View>
-                ))}
-              </View>
-
-              {/* Contacto */}
-              <View style={[styles.aboutSection, { borderLeftColor: '#FF9800' }]}>
-                <Text style={styles.aboutSectionTitle}>{t('profile.about.contact')}</Text>
-                <View style={styles.contactItem}>
-                  <MaterialCommunityIcons name="email-outline" size={20} color={theme.colors.primary} />
-                  <Text style={styles.contactText}>cbalucas@gmail.com</Text>
-                </View>
-                <View style={styles.contactItem}>
-                  <MaterialCommunityIcons name="whatsapp" size={20} color="#25D366" />
-                  <Text style={styles.contactText}>+54 351 617-5809 {t('profile.about.whatsappNote')}</Text>
-                </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingTop: 2 }}>
-                  <MaterialCommunityIcons name="clock-outline" size={13} color={theme.colors.onSurfaceVariant} />
-                  <Text style={[styles.aboutDescription, { fontSize: 12 }]}>{t('profile.about.hours')} {t('profile.about.hoursValue')}</Text>
-                </View>
-              </View>
-
-              {/* Copyright */}
-              <View style={{ alignItems: 'center', paddingVertical: 8 }}>
-                <Text style={{ fontSize: 11, color: theme.colors.onSurfaceVariant, textAlign: 'center', lineHeight: 18 }}>
-                  {t('profile.about.copyright')}{`\n`}{t('profile.about.madeWith')}
-                </Text>
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      <PopupDialog visible={showAboutModal} title={t('profile.about.title')} icon="information-outline" onClose={() => setShowAboutModal(false)}>
+        <PopupBlock title={`SplitSmart v${appVersion}`}>
+          <PopupText>{t('profile.about.appDescription')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.about.keyFeatures')}>
+          {[1, 2, 3, 4, 5, 6, 7, 8].map(n => <PopupText key={n}>{t(`profile.about.feature${n}`)}</PopupText>)}
+        </PopupBlock>
+        <PopupBlock title={t('profile.about.techSpecs')}>
+          {['platform', 'database', 'languages'].map(k => <PopupText key={k}>{t(`profile.about.${k}`)}</PopupText>)}
+        </PopupBlock>
+        <PopupBlock title={t('profile.about.contact')}>
+          <PopupRow icon="email-outline" label="cbalucas@gmail.com" />
+          <PopupRow icon="whatsapp" label={`+54 351 617-5809 ${t('profile.about.whatsappNote')}`} />
+          <PopupRow icon="clock-outline" label={`${t('profile.about.hours')} ${t('profile.about.hoursValue')}`} />
+        </PopupBlock>
+        <PopupText muted>{t('profile.about.copyright')}{`\n`}{t('profile.about.madeWith')}</PopupText>
+      </PopupDialog>
 
       {/* Modal Estadísticas de la Base de Datos */}
-      <Modal
-        visible={showDatabaseStatsModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowDatabaseStatsModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.changelogModalContent}>
-            <View style={styles.changelogHeader}>
-              <View style={styles.infoModalHeaderLeft}>
-                <View style={[styles.infoModalHeaderIcon, { backgroundColor: '#607D8B' }]}>
-                  <MaterialCommunityIcons name="chart-bar" size={18} color="#FFF" />
-                </View>
-                <Text style={styles.modalTitle}>{t('profile.dataStats')}</Text>
-              </View>
-            </View>
-
-            <ScrollView
-              style={styles.changelogContent}
-              showsVerticalScrollIndicator={true}
-              contentContainerStyle={{ paddingBottom: 8, flexGrow: 1 }}
-              nestedScrollEnabled={true}
-            >
-              {databaseStats ? (
-                <>
-                  {/* Grid: Registros / Usuarios / Promedio */}
-                  {(() => {
-                    let avg = '—';
-                    if (events.length > 0) {
-                      const dates = events
-                        .map(e => new Date((e as any).createdAt || (e as any).created_at || Date.now()).getTime())
-                        .filter(ms => !isNaN(ms));
-                      if (dates.length > 0) {
-                        const oldest = new Date(Math.min(...dates));
-                        const now = new Date();
-                        const months = Math.max(1, (now.getFullYear() - oldest.getFullYear()) * 12 + (now.getMonth() - oldest.getMonth()) + 1);
-                        avg = (events.length / months).toFixed(1);
-                      }
-                    }
-                    return (
-                      <View style={[styles.statsGrid, { marginBottom: 12 }]}>
-                        <View style={[styles.statCard, { borderTopColor: '#FF9800' }]}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <MaterialCommunityIcons name="format-list-numbered" size={18} color="#FF9800" />
-                            <Text style={[styles.statCardNumber, { color: '#FF9800' }]}>{databaseStats.totalRecords.toLocaleString()}</Text>
-                          </View>
-                          <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>Registros</Text>
-                        </View>
-                        <View style={[styles.statCard, { borderTopColor: theme.colors.violet }]}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <MaterialCommunityIcons name="account-multiple" size={18} color={theme.colors.violet} />
-                            <Text style={[styles.statCardNumber, { color: theme.colors.violet }]}>{databaseStats.tables['users'] || 0}</Text>
-                          </View>
-                          <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>Usuarios</Text>
-                        </View>
-                        <View style={[styles.statCard, { borderTopColor: '#4CAF50' }]}>
-                          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <MaterialCommunityIcons name="chart-timeline-variant" size={18} color="#4CAF50" />
-                            <Text style={[styles.statCardNumber, { color: '#4CAF50' }]}>{avg}</Text>
-                          </View>
-                          <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>Ev/mes</Text>
-                        </View>
-                      </View>
-                    );
-                  })()}
-
-                  {/* Tamaño de la BD */}
-                  <View style={[styles.statCardWide, { borderLeftColor: theme.colors.slate, marginBottom: 10 }]}>
-                    <MaterialCommunityIcons name="database" size={24} color={theme.colors.slate} />
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.statCardNumber, { color: theme.colors.slate, fontSize: 18 }]}>{databaseStats.databaseSize}</Text>
-                      <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>Tamaño de la base de datos</Text>
-                    </View>
-                  </View>
-
-                  {/* Espacio en dispositivo */}
-                  <View style={[styles.statCardWide, { borderLeftColor: '#2196F3' }]}>
-                    <MaterialCommunityIcons name="harddisk" size={24} color="#2196F3" />
-                    <View style={{ flex: 1 }}>
-                      {deviceStorage ? (
-                        <>
-                          <Text style={[styles.statCardNumber, { color: '#2196F3', fontSize: 18 }]}>{deviceStorage.free} libres</Text>
-                          <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>de {deviceStorage.total} — {deviceStorage.freePercent}% disponible</Text>
-                        </>
-                      ) : (
-                        <>
-                          <Text style={[styles.statCardNumber, { color: '#2196F3', fontSize: 16 }]}>No disponible</Text>
-                          <Text style={[styles.statCardLabel, { color: theme.colors.onSurfaceVariant }]}>Espacio en dispositivo</Text>
-                        </>
-                      )}
-                    </View>
-                  </View>
-                </>
-              ) : (
-                <View style={{ alignItems: 'center', paddingVertical: 40 }}>
-                  <MaterialCommunityIcons name="database-clock" size={48} color={theme.colors.primary} />
-                  <Text style={[styles.profileEmail, { marginTop: 16, textAlign: 'center' }]}>Cargando estadísticas...</Text>
-                </View>
-              )}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      <PopupDialog visible={showDatabaseStatsModal} title={t('profile.dataStats')} icon="chart-bar" onClose={() => setShowDatabaseStatsModal(false)}>
+        {databaseStats ? (() => {
+          let avg = '—';
+          if (events.length > 0) {
+            const dates = events
+              .map(e => new Date((e as any).createdAt || (e as any).created_at || Date.now()).getTime())
+              .filter(ms => !isNaN(ms));
+            if (dates.length > 0) {
+              const oldest = new Date(Math.min(...dates));
+              const now = new Date();
+              const months = Math.max(1, (now.getFullYear() - oldest.getFullYear()) * 12 + (now.getMonth() - oldest.getMonth()) + 1);
+              avg = (events.length / months).toFixed(1);
+            }
+          }
+          return (
+            <>
+              <PopupBlock>
+                <PopupRow icon="format-list-numbered" label="Registros" value={databaseStats.totalRecords.toLocaleString()} />
+                <PopupRow icon="account-multiple" label="Usuarios" value={String(databaseStats.tables['users'] || 0)} />
+                <PopupRow icon="chart-timeline-variant" label="Eventos por mes" value={avg} />
+              </PopupBlock>
+              <PopupBlock>
+                <PopupRow icon="database" label="Tamaño de la base de datos" value={databaseStats.databaseSize} />
+                <PopupRow
+                  icon="harddisk"
+                  label={deviceStorage ? `Libres de ${deviceStorage.total} (${deviceStorage.freePercent}%)` : 'Espacio en dispositivo'}
+                  value={deviceStorage ? deviceStorage.free : 'No disponible'}
+                />
+              </PopupBlock>
+            </>
+          );
+        })() : <PopupText muted>Cargando estadísticas...</PopupText>}
+      </PopupDialog>
 
       {/* Modal Términos de Servicio */}
-      <Modal
-        visible={showTermsModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowTermsModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.changelogModalContent}>
-            <View style={styles.changelogHeader}>
-              <View style={styles.infoModalHeaderLeft}>
-                <View style={[styles.infoModalHeaderIcon, { backgroundColor: '#2196F3' }]}>
-                  <MaterialCommunityIcons name="file-document-outline" size={18} color="#FFF" />
-                </View>
-                <Text style={styles.modalTitle}>{t('profile.terms.title')}</Text>
-              </View>
-            </View>
-            
-            <ScrollView
-              style={styles.changelogContent} 
-              showsVerticalScrollIndicator={true}
-              contentContainerStyle={{ flexGrow: 1 }}
-            >
-              <View style={styles.termsSection}>
-                <Text style={styles.termsTitle}>{t('profile.terms.acceptance')}</Text>
-                <Text style={styles.termsText}>
-                  {t('profile.terms.acceptanceText')}
-                </Text>
-              </View>
-
-              <View style={styles.termsSection}>
-                <Text style={styles.termsTitle}>{t('profile.terms.appDescription')}</Text>
-                <Text style={styles.termsText}>
-                  {t('profile.terms.appDescriptionText')}
-                </Text>
-              </View>
-
-              <View style={styles.termsSection}>
-                <Text style={styles.termsTitle}>{t('profile.terms.userResponsibilities')}</Text>
-                <Text style={styles.termsText}>
-                  {t('profile.terms.userResponsibilitiesText')}
-                </Text>
-              </View>
-
-              <View style={styles.termsSection}>
-                <Text style={styles.termsTitle}>{t('profile.terms.dataPrivacy')}</Text>
-                <Text style={styles.termsText}>
-                  {t('profile.terms.dataPrivacyText')}
-                </Text>
-              </View>
-
-              <View style={styles.termsSection}>
-                <Text style={styles.termsTitle}>{t('profile.terms.limitations')}</Text>
-                <Text style={styles.termsText}>
-                  {t('profile.terms.limitationsText')}
-                </Text>
-              </View>
-
-              <View style={styles.termsSection}>
-                <Text style={styles.termsTitle}>{t('profile.terms.modifications')}</Text>
-                <Text style={styles.termsText}>
-                  {t('profile.terms.modificationsText')}
-                </Text>
-              </View>
-
-              <View style={styles.termsSection}>
-                <Text style={styles.termsTitle}>{t('profile.terms.contact')}</Text>
-                <Text style={styles.termsText}>
-                  {t('profile.terms.contactText')}
-                </Text>
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      <PopupDialog visible={showTermsModal} title={t('profile.terms.title')} icon="file-document-outline" onClose={() => setShowTermsModal(false)}>
+        <PopupBlock title={t('profile.terms.acceptance')}>
+          <PopupText>{t('profile.terms.acceptanceText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.terms.appDescription')}>
+          <PopupText>{t('profile.terms.appDescriptionText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.terms.userResponsibilities')}>
+          <PopupText>{t('profile.terms.userResponsibilitiesText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.terms.dataPrivacy')}>
+          <PopupText>{t('profile.terms.dataPrivacyText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.terms.limitations')}>
+          <PopupText>{t('profile.terms.limitationsText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.terms.modifications')}>
+          <PopupText>{t('profile.terms.modificationsText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.terms.contact')}>
+          <PopupText>{t('profile.terms.contactText')}</PopupText>
+        </PopupBlock>
+      </PopupDialog>
 
       {/* Modal Política de Privacidad */}
-      <Modal
-        visible={showPrivacyModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowPrivacyModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.changelogModalContent}>
-            <View style={styles.changelogHeader}>
-              <View style={styles.infoModalHeaderLeft}>
-                <View style={[styles.infoModalHeaderIcon, { backgroundColor: '#4CAF50' }]}>
-                  <MaterialCommunityIcons name="shield-lock-outline" size={18} color="#FFF" />
-                </View>
-                <Text style={styles.modalTitle}>{t('profile.privacy.title')}</Text>
-              </View>
-            </View>
-            
-            <ScrollView
-              style={styles.changelogContent} 
-              showsVerticalScrollIndicator={true}
-              contentContainerStyle={{ flexGrow: 1 }}
-            >
-              <View style={styles.privacySection}>
-                <Text style={styles.privacyTitle}>{t('profile.privacy.introduction')}</Text>
-                <Text style={styles.privacyText}>
-                  {t('profile.privacy.introductionText')}
-                </Text>
-              </View>
-
-              <View style={styles.privacySection}>
-                <Text style={styles.privacyTitle}>{t('profile.privacy.dataStorage')}</Text>
-                <Text style={styles.privacyText}>
-                  {t('profile.privacy.dataStorageText')}
-                </Text>
-              </View>
-
-              <View style={styles.privacySection}>
-                <Text style={styles.privacyTitle}>{t('profile.privacy.dataCollection')}</Text>
-                <Text style={styles.privacyText}>
-                  {t('profile.privacy.dataCollectionText')}
-                </Text>
-              </View>
-
-              <View style={styles.privacySection}>
-                <Text style={styles.privacyTitle}>{t('profile.privacy.dataUse')}</Text>
-                <Text style={styles.privacyText}>
-                  {t('profile.privacy.dataUseText')}
-                </Text>
-              </View>
-
-              <View style={styles.privacySection}>
-                <Text style={styles.privacyTitle}>{t('profile.privacy.dataSharing')}</Text>
-                <Text style={styles.privacyText}>
-                  {t('profile.privacy.dataSharingText')}
-                </Text>
-              </View>
-
-              <View style={styles.privacySection}>
-                <Text style={styles.privacyTitle}>{t('profile.privacy.dataSecurity')}</Text>
-                <Text style={styles.privacyText}>
-                  {t('profile.privacy.dataSecurityText')}
-                </Text>
-              </View>
-
-              <View style={styles.privacySection}>
-                <Text style={styles.privacyTitle}>{t('profile.privacy.userRights')}</Text>
-                <Text style={styles.privacyText}>
-                  {t('profile.privacy.userRightsText')}
-                </Text>
-              </View>
-
-              <View style={styles.privacySection}>
-                <Text style={styles.privacyTitle}>{t('profile.privacy.contact')}</Text>
-                <Text style={styles.privacyText}>
-                  {t('profile.privacy.contactText')}
-                </Text>
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+      <PopupDialog visible={showPrivacyModal} title={t('profile.privacy.title')} icon="shield-lock-outline" onClose={() => setShowPrivacyModal(false)}>
+        <PopupBlock title={t('profile.privacy.introduction')}>
+          <PopupText>{t('profile.privacy.introductionText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.privacy.dataStorage')}>
+          <PopupText>{t('profile.privacy.dataStorageText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.privacy.dataCollection')}>
+          <PopupText>{t('profile.privacy.dataCollectionText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.privacy.dataUse')}>
+          <PopupText>{t('profile.privacy.dataUseText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.privacy.dataSharing')}>
+          <PopupText>{t('profile.privacy.dataSharingText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.privacy.dataSecurity')}>
+          <PopupText>{t('profile.privacy.dataSecurityText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.privacy.userRights')}>
+          <PopupText>{t('profile.privacy.userRightsText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.privacy.contact')}>
+          <PopupText>{t('profile.privacy.contactText')}</PopupText>
+        </PopupBlock>
+      </PopupDialog>
 
       {/* Modal Contactar Soporte */}
-      <Modal
-        visible={showSupportModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowSupportModal(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.changelogModalContent}>
-            <View style={styles.changelogHeader}>
-              <View style={styles.infoModalHeaderLeft}>
-                <View style={[styles.infoModalHeaderIcon, { backgroundColor: '#FF9800' }]}>
-                  <MaterialCommunityIcons name="headset" size={18} color="#FFF" />
-                </View>
-                <Text style={styles.modalTitle}>{t('profile.support.title')}</Text>
-              </View>
-            </View>
-            
-            <ScrollView
-              style={styles.changelogContent} 
-              showsVerticalScrollIndicator={true}
-              contentContainerStyle={{ flexGrow: 1 }}
-            >
-              {/* Métodos de contacto */}
-              <View style={styles.supportSection}>
-                <Text style={styles.supportSectionTitle}>{t('profile.support.contactMethods')}</Text>
-                <TouchableOpacity
-                  style={styles.contactItem}
-                  onPress={() => showAlert({ type: 'error', title: 'Email', message: 'cbalucas@gmail.com' })}
-                >
-                  <MaterialCommunityIcons name="email" size={20} color={theme.colors.primary} />
-                  <Text style={styles.contactText}>cbalucas@gmail.com</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={styles.contactItem}
-                  onPress={() => {
-                    const message = encodeURIComponent("Hola! Necesito ayuda con SplitSmart");
-                    Linking.openURL(`whatsapp://send?phone=5493516175809&text=${message}`);
-                  }}
-                >
-                  <MaterialCommunityIcons name="whatsapp" size={20} color="#25D366" />
-                  <Text style={styles.contactText}>+54 351 617-5809 {t('profile.support.whatsappNote')}</Text>
-                </TouchableOpacity>
-              </View>
+      <PopupDialog visible={showSupportModal} title={t('profile.support.title')} icon="headset" onClose={() => setShowSupportModal(false)}>
+        <PopupBlock title={t('profile.support.contactMethods')}>
+          <PopupRow icon="email-outline" label="cbalucas@gmail.com" onPress={() => showAlert({ type: 'error', title: 'Email', message: 'cbalucas@gmail.com' })} />
+          <PopupRow
+            icon="whatsapp"
+            label={`+54 351 617-5809 ${t('profile.support.whatsappNote')}`}
+            onPress={() => {
+              const message = encodeURIComponent("Hola! Necesito ayuda con SplitSmart");
+              Linking.openURL(`whatsapp://send?phone=5493516175809&text=${message}`);
+            }}
+          />
+        </PopupBlock>
+        <PopupBlock title={t('profile.support.reportIssue')}>
+          {['reportIssueText', 'reportItem1', 'reportItem2', 'reportItem3', 'reportItem4'].map(k => <PopupText key={k}>{t(`profile.support.${k}`)}</PopupText>)}
+        </PopupBlock>
+        <PopupBlock title={t('profile.support.responseTime')}>
+          <PopupText>{t('profile.support.responseTimeText')}</PopupText>
+        </PopupBlock>
+        <PopupBlock title={t('profile.support.beforeContact')}>
+          {['beforeContactText', 'beforeItem1', 'beforeItem2', 'beforeItem3', 'beforeItem4'].map(k => <PopupText key={k}>{t(`profile.support.${k}`)}</PopupText>)}
+        </PopupBlock>
+      </PopupDialog>
 
-              {/* Cómo reportar */}
-              <View style={styles.supportSection}>
-                <Text style={styles.supportSectionTitle}>{t('profile.support.reportIssue')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.reportIssueText')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.reportItem1')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.reportItem2')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.reportItem3')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.reportItem4')}</Text>
-              </View>
-
-              {/* Tiempo de respuesta */}
-              <View style={styles.supportSection}>
-                <Text style={styles.supportSectionTitle}>{t('profile.support.responseTime')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.responseTimeText')}</Text>
-              </View>
-
-              {/* Antes de contactar */}
-              <View style={styles.supportSection}>
-                <Text style={styles.supportSectionTitle}>{t('profile.support.beforeContact')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.beforeContactText')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.beforeItem1')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.beforeItem2')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.beforeItem3')}</Text>
-                <Text style={styles.supportText}>{t('profile.support.beforeItem4')}</Text>
-              </View>
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
       {/* Modal Guía de Errores */}
-      <Modal
+      <PopupDialog
         visible={showErrorGuideModal}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowErrorGuideModal(false)}
+        title={selectedErrorScreen?.title ?? ''}
+        icon={(selectedErrorScreen?.icon ?? 'alert-circle') as any}
+        color={selectedErrorScreen?.color}
+        onClose={() => setShowErrorGuideModal(false)}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.changelogModalContent}>
-            <View style={styles.changelogHeader}>
-              <View style={styles.infoModalHeaderLeft}>
-                <View style={[styles.infoModalHeaderIcon, { backgroundColor: selectedErrorScreen?.color ?? theme.colors.primary }]}>
-                  <MaterialCommunityIcons name={(selectedErrorScreen?.icon ?? 'alert-circle') as any} size={18} color="#FFF" />
-                </View>
-                <Text style={styles.modalTitle}>{selectedErrorScreen?.title ?? ''}</Text>
-              </View>
-            </View>
-            <ScrollView
-              style={styles.changelogContent}
-              showsVerticalScrollIndicator={true}
-              contentContainerStyle={{ paddingBottom: 24 }}
-            >
-              {selectedErrorScreen?.errors.map(({ title, desc }, idx) => (
-                <View key={idx} style={{ flexDirection: 'row', paddingHorizontal: 8, marginBottom: 14, gap: 10 }}>
-                  <MaterialCommunityIcons
-                    name="alert-circle"
-                    size={18}
-                    color={selectedErrorScreen.color}
-                    style={{ marginTop: 1, flexShrink: 0 }}
-                  />
-                  <View style={{ flex: 1 }}>
-                    <Text style={{ fontSize: 14, fontWeight: '700', color: theme.colors.onSurface, marginBottom: 2 }}>{title}</Text>
-                    <Text style={{ fontSize: 13, color: theme.colors.onSurfaceVariant, lineHeight: 19 }}>{desc}</Text>
-                  </View>
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-        </View>
-      </Modal>
+        {selectedErrorScreen?.errors.map(({ title, desc }, idx) => (
+          <PopupBlock key={idx} title={title}>
+            <PopupText>{desc}</PopupText>
+          </PopupBlock>
+        ))}
+      </PopupDialog>
 
       {/* Modal Eliminar Datos */}
-      <Modal
+      <PopupDialog
         visible={showDeleteDataModal}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setShowDeleteDataModal(false)}
+        title={t('profile.message.deleteAllDataTitle')}
+        icon="delete-alert"
+        color={theme.colors.error}
+        onClose={() => setShowDeleteDataModal(false)}
+        closeLabel={t('cancel')}
+        confirm={{ label: t('profile.message.deleteConfirm'), onPress: handleConfirmDeleteData, danger: true }}
       >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            {/* Header */}
-            <View style={styles.modalHeader}>
-              <View style={[styles.modalHeaderIconWrap, { backgroundColor: '#F4433620' }]}>
-                <MaterialCommunityIcons name="delete-alert" size={22} color="#F44336" />
-              </View>
-              <Text style={styles.modalTitle}>{t('profile.message.deleteAllDataTitle')}</Text>
+        <PopupText>
+          {deleteIncludeUsers ? t('profile.message.deleteWithUsersDesc') : t('profile.message.deleteDataOnlyDesc')}
+        </PopupText>
+        <PopupBlock>
+          <TouchableOpacity
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}
+            activeOpacity={0.6}
+            onPress={() => setDeleteIncludeUsers(v => !v)}
+            accessibilityRole="switch"
+            accessibilityState={{ checked: deleteIncludeUsers }}
+          >
+            <View style={{ flex: 1 }}>
+              <PopupText>{t('profile.message.deleteIncludeUsers')}</PopupText>
+              <PopupText muted>{t('profile.message.deleteIncludeUsersDesc')}</PopupText>
             </View>
-            <View style={styles.modalDivider} />
-
-            {/* Descripción */}
-            <Text style={[styles.modalFieldLabel, { marginBottom: 16, lineHeight: 20 }]}>
-              {deleteIncludeUsers
-                ? t('profile.message.deleteWithUsersDesc')
-                : t('profile.message.deleteDataOnlyDesc')}
-            </Text>
-
-            {/* Toggle: incluir usuarios */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setDeleteIncludeUsers(v => !v)}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                backgroundColor: deleteIncludeUsers ? '#F4433615' : theme.colors.surfaceVariant,
-                borderRadius: 12,
-                padding: 14,
-                marginBottom: 8,
-                borderWidth: 1.5,
-                borderColor: deleteIncludeUsers ? '#F44336' : theme.colors.outline,
-              }}
-            >
-              <MaterialCommunityIcons
-                name={deleteIncludeUsers ? 'account-remove' : 'account-check'}
-                size={22}
-                color={deleteIncludeUsers ? '#F44336' : theme.colors.onSurfaceVariant}
-                style={{ marginRight: 12 }}
-              />
-              <View style={{ flex: 1 }}>
-                <Text style={{ fontSize: 14, fontWeight: '600', color: deleteIncludeUsers ? '#F44336' : theme.colors.onSurface }}>
-                  {t('profile.message.deleteIncludeUsers')}
-                </Text>
-                <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant, marginTop: 2 }}>
-                  {t('profile.message.deleteIncludeUsersDesc')}
-                </Text>
-              </View>
-              <Switch
-                value={deleteIncludeUsers}
-                onValueChange={setDeleteIncludeUsers}
-                trackColor={{ false: theme.colors.outline, true: '#F44336' }}
-                thumbColor={deleteIncludeUsers ? '#fff' : theme.colors.surface}
-              />
-            </TouchableOpacity>
-
-            {/* Botones */}
-            <View style={[styles.modalDivider, { marginTop: 16 }]} />
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-              <TouchableOpacity
-                onPress={() => setShowDeleteDataModal(false)}
-                style={{
-                  flex: 1,
-                  paddingVertical: 12,
-                  borderRadius: 10,
-                  alignItems: 'center',
-                  backgroundColor: theme.colors.surfaceVariant,
-                  borderWidth: 1,
-                  borderColor: theme.colors.outline,
-                }}
-              >
-                <Text style={{ fontWeight: '600', color: theme.colors.onSurface }}>{t('cancel')}</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={handleConfirmDeleteData}
-                style={{
-                  flex: 1,
-                  paddingVertical: 12,
-                  borderRadius: 10,
-                  alignItems: 'center',
-                  backgroundColor: '#F44336',
-                }}
-              >
-                <Text style={{ fontWeight: '700', color: '#fff' }}>{t('profile.message.deleteConfirm')}</Text>
-              </TouchableOpacity>
+            {/* El toque lo maneja la fila: el Switch solo muestra el estado */}
+            <View pointerEvents="none">
+              <Switch value={deleteIncludeUsers} trackColor={{ false: theme.colors.outline, true: theme.colors.error }} />
             </View>
-          </View>
-        </View>
-      </Modal>
+          </TouchableOpacity>
+        </PopupBlock>
+      </PopupDialog>
 
       <TutorialOverlay
         visible={pfTourVisible && !isModern}

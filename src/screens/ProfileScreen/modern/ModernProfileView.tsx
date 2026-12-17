@@ -10,6 +10,7 @@ import { Group, Row, OptionSheet } from '../../../components/modern/parts';
 import TutorialOverlay, { TourStep } from '../../../components/TutorialOverlay';
 import { type } from '../../../design/typography';
 import { modernStrings } from './strings';
+import { getSplittyImage } from '../../../constants/splitty';
 import { COMING_SOON } from './comingSoon';
 import { formatPhone } from '../../../utils/phone';
 
@@ -371,7 +372,7 @@ export const ModernProfileView: React.FC<Props> = (props) => {
           <Row icon="translate" label={t('profile.language')} value={getLanguageDisplayName(language)} onPress={() => setSheet('language')} />
           <Row icon="currency-usd" label={t('profile.currency')} value={profile.preferredCurrency} onPress={() => setSheet('currency')} />
           <Row icon="account-check" label={t('profile.autoAddSelf')} hint={s.autoAddSelfHint} checked={props.autoAddSelf} onPress={props.onToggleAutoAddSelf} />
-          <Row icon="robot-happy-outline" label={t('profile.chatModeAdvanced')} hint={s.chatHint} checked={props.chatModeAdvanced} onPress={props.onToggleChatMode} />
+          <Row image={getSplittyImage(language)} label={t('profile.chatModeAdvanced')} hint={s.chatHint} checked={props.chatModeAdvanced} onPress={props.onToggleChatMode} />
           <Row icon="cash-check" label={t('notifications.paymentReceived')} hint={t('notifications.paymentReceivedDesc')} checked={profile.notifications.paymentReceived} onPress={props.onTogglePaymentNotice} />
         </Group>
 
@@ -423,6 +424,7 @@ export const ModernProfileView: React.FC<Props> = (props) => {
 
       <OptionSheet
         visible={sheet === 'theme'}
+        icon="theme-light-dark"
         title={t('profile.theme')}
         options={[
           { value: 'light', label: t('profile.themeLight') },
@@ -434,6 +436,7 @@ export const ModernProfileView: React.FC<Props> = (props) => {
       />
       <OptionSheet
         visible={sheet === 'language'}
+        icon="translate"
         title={t('message.selectLanguage')}
         options={LANGUAGES}
         selected={language}
@@ -442,6 +445,7 @@ export const ModernProfileView: React.FC<Props> = (props) => {
       />
       <OptionSheet
         visible={sheet === 'currency'}
+        icon="currency-usd"
         title={t('profile.selectCurrency')}
         options={CURRENCIES}
         selected={profile.preferredCurrency}
@@ -450,6 +454,7 @@ export const ModernProfileView: React.FC<Props> = (props) => {
       />
       <OptionSheet
         visible={sheet === 'autoLogout'}
+        icon="timer-outline"
         title={t('profile.autoLogout')}
         options={props.autoLogoutOptions}
         selected={profile.autoLogout}

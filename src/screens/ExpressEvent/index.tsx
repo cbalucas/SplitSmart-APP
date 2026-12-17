@@ -1068,7 +1068,7 @@ const ExpressEventScreen: React.FC = () => {
             >
               <Image
                 source={getSplittyImage(language)}
-                style={{ width: 36, height: 36, resizeMode: 'contain', marginRight: isModern ? 0 : 8 }}
+                style={{ width: 46, height: 46, resizeMode: 'contain', marginRight: isModern ? 0 : 8 }}
               />
               <Text style={styles.actionChipText}>Evento express</Text>
             </TouchableOpacity>
@@ -1081,7 +1081,7 @@ const ExpressEventScreen: React.FC = () => {
             >
               <Image
                 source={getSplittyImage(language)}
-                style={{ width: 36, height: 36, resizeMode: 'contain', marginRight: isModern ? 0 : 8 }}
+                style={{ width: 46, height: 46, resizeMode: 'contain', marginRight: isModern ? 0 : 8 }}
               />
               <Text style={styles.actionChipText}>{t.modeAdvanced || 'Evento Avanzado'}</Text>
             </TouchableOpacity>
@@ -1091,7 +1091,7 @@ const ExpressEventScreen: React.FC = () => {
             onPress={goToHelpMode}
             activeOpacity={0.8}
           >
-            <MaterialCommunityIcons name="help-circle-outline" size={36} color={styles.actionChipText.color} style={{ marginRight: isModern ? 0 : 8 }} />
+            <MaterialCommunityIcons name="help-circle-outline" size={36} color={styles.actionChipText.color} style={{ marginRight: isModern ? 0 : 8, marginVertical: isModern ? 5 : 0 }} />
             <Text style={styles.actionChipText}>Consulta</Text>
           </TouchableOpacity>
         </View>

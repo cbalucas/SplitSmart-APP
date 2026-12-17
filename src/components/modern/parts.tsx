@@ -1,9 +1,9 @@
 import React from 'react';
-import { View, Text, TouchableOpacity, Switch, Modal, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Image, ImageSourcePropType, TouchableOpacity, Switch, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
 import { type } from '../../design/typography';
+import { PopupDialog } from './PopupDialog';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -36,7 +36,9 @@ export const Group: React.FC<{ title?: string; danger?: boolean; children: React
 };
 
 interface RowProps {
-  icon: IconName;
+  icon?: IconName;
+  /** Imagen en lugar del ícono (p. ej. Splitty) */
+  image?: ImageSourcePropType;
   label: string;
   hint?: string;
   /** Valor actual, a la derecha */
@@ -47,7 +49,7 @@ interface RowProps {
   onPress: () => void;
 }
 
-export const Row: React.FC<RowProps> = ({ icon, label, hint, value, checked, danger, onPress }) => {
+export const Row: React.FC<RowProps> = ({ icon, image, label, hint, value, checked, danger, onPress }) => {
   const { theme } = useTheme();
   const isSwitch = checked !== undefined;
   const color = danger ? theme.colors.error : theme.colors.onSurface;
@@ -60,7 +62,11 @@ export const Row: React.FC<RowProps> = ({ icon, label, hint, value, checked, dan
       accessibilityRole={isSwitch ? 'switch' : 'button'}
       accessibilityState={isSwitch ? { checked } : undefined}
     >
-      <MaterialCommunityIcons name={icon} size={22} color={danger ? theme.colors.error : theme.colors.primary} />
+      {image ? (
+        <Image source={image} style={styles.rowImage} />
+      ) : (
+        <MaterialCommunityIcons name={icon!} size={22} color={danger ? theme.colors.error : theme.colors.primary} />
+      )}
       <View style={styles.rowText}>
         <Text style={[styles.rowLabel, { color }]}>{label}</Text>
         {hint ? <Text style={[styles.rowHint, { color: theme.colors.onSurfaceVariant }]}>{hint}</Text> : null}
@@ -85,41 +91,40 @@ export interface SheetOption {
   label: string;
 }
 
-/** Panel inferior para elegir un valor. */
+/** Popup para elegir un valor: al tocar una opción se cierra. */
 export const OptionSheet: React.FC<{
   visible: boolean;
   title: string;
+  icon: IconName;
   options: SheetOption[];
   selected: string;
   onSelect: (value: string) => void;
   onClose: () => void;
-}> = ({ visible, title, options, selected, onSelect, onClose }) => {
+}> = ({ visible, title, icon, options, selected, onSelect, onClose }) => {
   const { theme } = useTheme();
-  const insets = useSafeAreaInsets();
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose}>
-        <View
-          style={[styles.sheet, { backgroundColor: theme.colors.surface, paddingBottom: insets.bottom + 12 }]}
-          onStartShouldSetResponder={() => true}
-        >
-          <View style={[styles.handle, { backgroundColor: theme.colors.outline }]} />
-          <Text style={[styles.sheetTitle, { color: theme.colors.onSurface }]}>{title}</Text>
-          {options.map(option => {
-            const active = option.value === selected;
-            return (
-              <TouchableOpacity key={option.value} style={styles.row} onPress={() => { onClose(); onSelect(option.value); }}>
-                <Text style={[styles.rowLabel, { flex: 1, color: active ? theme.colors.primary : theme.colors.onSurface, fontWeight: active ? '700' : '400' }]}>
-                  {option.label}
-                </Text>
-                {active && <MaterialCommunityIcons name="check" size={22} color={theme.colors.primary} />}
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </Pressable>
-    </Modal>
+    <PopupDialog visible={visible} title={title} icon={icon} onClose={onClose}>
+      <View style={styles.options}>
+        {options.map(option => {
+          const active = option.value === selected;
+          return (
+            <TouchableOpacity
+              key={option.value}
+              style={[styles.option, { borderColor: active ? theme.colors.primary : theme.colors.outlineVariant }]}
+              onPress={() => { onClose(); onSelect(option.value); }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: active }}
+            >
+              <Text style={[styles.rowLabel, { flex: 1, color: active ? theme.colors.primary : theme.colors.onSurface, fontWeight: active ? '700' : '400' }]}>
+                {option.label}
+              </Text>
+              {active && <MaterialCommunityIcons name="check" size={22} color={theme.colors.primary} />}
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </PopupDialog>
   );
 };
 
@@ -129,12 +134,12 @@ const styles = StyleSheet.create({
   groupCard: { borderRadius: 16, borderWidth: 1, overflow: 'hidden' },
   divider: { height: 1, marginLeft: 52 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingVertical: 10, minHeight: 56 },
+  // La imagen trae margen propio: se agranda sin correr el texto (ocupa 22 de ancho, como un ícono)
+  rowImage: { width: 40, height: 40, marginHorizontal: -9, resizeMode: 'contain' },
   rowText: { flex: 1 },
   rowLabel: { ...type.body },
   rowHint: { ...type.detail, marginTop: 2 },
   rowValue: { ...type.body, maxWidth: 130 },
-  overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' },
-  sheet: { borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingTop: 8 },
-  handle: { width: 36, height: 4, borderRadius: 2, alignSelf: 'center', marginBottom: 12 },
-  sheetTitle: { ...type.title, paddingHorizontal: 16, marginBottom: 4 },
+  options: { gap: 8 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 16, paddingHorizontal: 14, minHeight: 52 },
 });
