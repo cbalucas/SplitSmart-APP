@@ -8,8 +8,10 @@
 param(
     [switch]$APK,
     [switch]$AAB,
-    [switch]$Copia
+    [switch]$Copia,
+    [ValidateSet('Prod','Dev')][string]$Ambiente
 )
+. "$PSScriptRoot\build-env.ps1"
 
 # ─── Sin opciones: preguntar qué se quiere hacer ─────────────────────────────
 if (-not $APK -and -not $AAB) {
@@ -56,12 +58,15 @@ Write-Host "Version de la app:" -ForegroundColor Yellow
 Write-Host "  versionName : $version" -ForegroundColor White
 Write-Host "  versionCode : $versionCode`n" -ForegroundColor White
 
+$amb = Select-Ambiente $Ambiente
+
 # ─── Rutas de backup (Dropbox) ───────────────────────────────────────────────
 $copiaDirAPK = "C:\Users\cbalu\Dropbox\VsCode\SplitSmart APK"
 $copiaDirAAB = "C:\Users\cbalu\Dropbox\VsCode\SplitSmart AAB"
 
 # ─── Verificar / Crear keystore de release (solo para AAB) ───────────────────
-if ($AAB) {
+# DEV se firma con la clave debug: no necesita el keystore de Play
+if ($AAB -and -not $amb.EsDev) {
     $keystoreFile    = "android\app\splitsmart-release-key.keystore"
     $keyAlias        = "splitsmart-key"
     $gradlePropsPath = "android\gradle.properties"
@@ -164,6 +169,8 @@ $now   = Get-Date
 $fecha = $now.ToString("ddMMyyyy")
 $hora  = $now.ToString("HHmm")
 
+Initialize-Staging $amb
+$previo = Start-BuildEnv $amb
 Push-Location android
 
 # ─── Build AAB ───────────────────────────────────────────────────────────────
@@ -171,7 +178,7 @@ $aabOk = $false
 if ($AAB) {
     Write-Host "Construyendo Android App Bundle (.aab)..." -ForegroundColor Yellow
     Write-Host "Esto puede tardar 5-10 minutos la primera vez.`n" -ForegroundColor Gray
-    .\gradlew.bat bundleRelease --no-daemon
+    .\gradlew.bat "bundle$($amb.Variant)" --no-daemon
     $aabOk = ($LASTEXITCODE -eq 0)
 }
 
@@ -180,19 +187,21 @@ $apkOk = $false
 if ($APK) {
     Write-Host "Construyendo APK de release..." -ForegroundColor Yellow
     Write-Host "Esto puede tardar 3-5 minutos.`n" -ForegroundColor Gray
-    .\gradlew.bat assembleRelease --no-daemon
+    .\gradlew.bat "assemble$($amb.Variant)" --no-daemon
     $apkOk = ($LASTEXITCODE -eq 0)
 }
 
 Pop-Location
+Stop-BuildEnv $previo
 
 # ─── Resultado AAB ───────────────────────────────────────────────────────────
 if ($AAB) {
     if ($aabOk) {
-        $aabSource = "android\app\build\outputs\bundle\release\app-release.aab"
+        $aabSource = "android\app\build\outputs\bundle\$($amb.Carpeta)\app-$($amb.Carpeta).aab"
         if (Test-Path $aabSource) {
-            $aabName   = "SplitSmart_v${version}_${fecha}_${hora}.aab"
-            $aabDestDir = "android\app\build\outputs\bundle\release"
+            if (-not (Test-BuildDatabase $aabSource $amb)) { exit 1 }
+            $aabName   = "$($amb.Prefijo)SplitSmart_v${version}_${fecha}_${hora}.aab"
+            $aabDestDir = Split-Path $aabSource
             $aabDest   = Join-Path $aabDestDir $aabName
             Copy-Item $aabSource $aabDest
             $sizeMB = [math]::Round((Get-Item $aabDest).Length / 1MB, 2)
@@ -210,6 +219,8 @@ if ($AAB) {
                 Write-Host "  Copia AAB guardada en : $copiaAAB`n" -ForegroundColor DarkCyan
             }
 
+          # DEV: no se publica ni se actualiza latest-version.json
+          if (-not $amb.EsDev) {
             Write-Host "Proximos pasos para publicar en Google Play:" -ForegroundColor Cyan
             Write-Host "  1. Abre Google Play Console -> play.google.com/console" -ForegroundColor White
             Write-Host "  2. Ve a 'Produccion' y crea nueva version" -ForegroundColor White
@@ -242,6 +253,7 @@ if ($AAB) {
                 Write-Host "  (ya estaba en v$version, sin cambios para commitear)`n" -ForegroundColor DarkGray
             }
             # ─────────────────────────────────────────────────────────────────
+          }
 
         } else {
             Write-Host "`nBuild AAB exitoso pero no se encontro el archivo en la ruta esperada." -ForegroundColor Red
@@ -259,9 +271,10 @@ if ($AAB) {
 # ─── Resultado APK ───────────────────────────────────────────────────────────
 if ($APK) {
     if ($apkOk) {
-        $apkFile = Get-ChildItem -Path "android\app\build\outputs\apk\release" -Filter "*.apk" | Select-Object -First 1
+        $apkFile = Get-Item "android\app\build\outputs\apk\$($amb.Carpeta)\app-$($amb.Carpeta).apk" -ErrorAction SilentlyContinue
         if ($apkFile) {
-            $apkName = "SplitSmart_v${version}_${fecha}_${hora}.apk"
+            if (-not (Test-BuildDatabase $apkFile.FullName $amb)) { exit 1 }
+            $apkName = "$($amb.Prefijo)SplitSmart_v${version}_${fecha}_${hora}.apk"
             $apkDest = Join-Path $apkFile.DirectoryName $apkName
             Copy-Item $apkFile.FullName $apkDest
             $sizeMB = [math]::Round((Get-Item $apkDest).Length / 1MB, 2)

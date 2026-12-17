@@ -1,4 +1,4 @@
-# Script para generar APK de DEV (flavor staging) de SplitSmart
+﻿# Script para generar APK de DEV (flavor staging) de SplitSmart
 # La app DEV tiene packageId com.cbalucas.splitsmart.staging → no pisa la producción
 # Se llama "SplitSmart DEV" y tiene su propio ícono (carpeta dev-res)
 #
@@ -8,6 +8,7 @@
 param(
     [switch]$Copia
 )
+. "$PSScriptRoot\build-env.ps1"
 
 Write-Host "`n════════════════════════════════════════" -ForegroundColor Cyan
 Write-Host "  BUILD DE SPLITSMART  ·  DEV / STAGING" -ForegroundColor Blue
@@ -35,11 +36,7 @@ if (-not $PSBoundParameters.ContainsKey('Copia')) {
     Write-Host ""
 }
 
-# ─── Nombre e ícono de la app DEV (solo flavor staging) ──────────────────────
-# android/ no está en git: el original vive en dev-res y se copia en cada build
-$stagingRes = "android\app\src\staging\res"
-New-Item -ItemType Directory -Force -Path $stagingRes | Out-Null
-Copy-Item -Path "dev-res\*" -Destination $stagingRes -Recurse -Force
+$amb = Select-Ambiente 'Dev' -SinConfirmar
 
 # ─── Sincronizar android/app/build.gradle con app.json ───────────────────────
 Write-Host "⚙️  Sincronizando build.gradle..." -ForegroundColor Yellow
@@ -55,31 +52,27 @@ $now   = Get-Date
 $fecha = $now.ToString("ddMMyyyy")
 $hora  = $now.ToString("HHmm")
 
-# ─── Limpiar cache de CMake (evita 'unknown target' al cambiar de flavor) ────
-Write-Host "🧹 Limpiando cache de CMake..." -ForegroundColor Yellow
-$cxxDir = "android\app\.cxx"
-if (Test-Path $cxxDir) {
-    Remove-Item -Recurse -Force $cxxDir
-    Write-Host "   .cxx eliminado`n" -ForegroundColor DarkGray
-} else {
-    Write-Host "   (no habia cache previo)`n" -ForegroundColor DarkGray
-}
+# ─── Nombre e ícono DEV, cache de CMake y variables de desarrollo ────────────
+Initialize-Staging $amb
 
 # ─── Build APK staging release ───────────────────────────────────────────────
 Write-Host "Construyendo APK de DEV (staging release)..." -ForegroundColor Yellow
 Write-Host "Esto puede tardar 3-5 minutos.`n" -ForegroundColor Gray
 
+$previo = Start-BuildEnv $amb
 Push-Location android
 .\gradlew.bat clean assembleStaging --no-daemon
 $apkOk = ($LASTEXITCODE -eq 0)
 Pop-Location
+Stop-BuildEnv $previo
 
 # ─── Resultado ───────────────────────────────────────────────────────────────
 if ($apkOk) {
     $apkDir  = "android\app\build\outputs\apk\staging"
-    $apkFile = Get-ChildItem -Path $apkDir -Filter "*.apk" -ErrorAction SilentlyContinue | Select-Object -First 1
+    $apkFile = Get-Item "$apkDir\app-staging.apk" -ErrorAction SilentlyContinue
 
     if ($apkFile) {
+        if (-not (Test-BuildDatabase "$apkDir\app-staging.apk" $amb)) { exit 1 }
         $apkName = "DEV_SplitSmart_v${version}_${fecha}_${hora}.apk"
         $apkDest = Join-Path $apkFile.DirectoryName $apkName
         Copy-Item $apkFile.FullName $apkDest

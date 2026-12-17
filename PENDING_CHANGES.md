@@ -10,7 +10,9 @@
 
 > Cambios realizados después del build de v2.1.1
 
-_(ninguno aún)_
+### 🛠️ Desarrollo (no va en las notas para usuarios)
+
+- Los scripts de build preguntan el ambiente (PROD / DEV), lo aplican con `build-env.ps1` y verifican qué base quedó en el archivo. `build-apk-dev.ps1` compila siempre contra DEV (antes usaba producción).
 
 ### ⏳ Pendiente
 

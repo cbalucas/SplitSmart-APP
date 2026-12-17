@@ -1,6 +1,7 @@
-# Script para generar AAB de SplitSmart - Listo para Google Play Store
+﻿# Script para generar AAB de SplitSmart - Listo para Google Play Store
 # Uso: .\build-aab.ps1 [-Copia]   (sin -Copia, pregunta si hacer la copia)
-param([switch]$Copia, [switch]$NuevoKeystore)
+param([switch]$Copia, [switch]$NuevoKeystore, [ValidateSet('Prod','Dev')][string]$Ambiente)
+. "$PSScriptRoot\build-env.ps1"
 
 Write-Host "`n════════════════════════════════════════" -ForegroundColor Cyan
 Write-Host "  GENERAR AAB DE SPLITSMART (Google Play)" -ForegroundColor Green
@@ -20,29 +21,7 @@ $keystoreFile     = "android\app\splitsmart-release-key.keystore"
 $keyAlias         = "splitsmart-key"
 $gradlePropsPath  = "android\gradle.properties"
 
-# --- Verificar contra que base de Supabase se compila ------------------------
-function Get-EnvUrl($file) {
-    if (-not (Test-Path $file)) { return $null }
-    $l = Get-Content $file | Where-Object { $_ -match '^\s*EXPO_PUBLIC_SUPABASE_URL\s*=' } | Select-Object -First 1
-    if (-not $l) { return $null }
-    return (($l -split '=', 2)[1]).Trim().Trim('"').Trim("'")
-}
-$urlBuild = Get-EnvUrl ".env"
-$urlDev   = Get-EnvUrl ".env.development"
-Write-Host "Base de datos (Supabase) de este build:" -ForegroundColor Yellow
-if (-not $urlBuild) {
-    Write-Host "  ERROR: .env no define EXPO_PUBLIC_SUPABASE_URL. El AAB saldria sin nube." -ForegroundColor Red
-    exit 1
-}
-Write-Host "  $urlBuild" -ForegroundColor White
-if ($urlDev -and ($urlDev -eq $urlBuild)) {
-    Write-Host "  ERROR: .env apunta a la misma base que .env.development (DEV)." -ForegroundColor Red
-    Write-Host "  Un AAB de Google Play debe usar la base de PRODUCCION. Corregi .env." -ForegroundColor Yellow
-    exit 1
-}
-$resp = Read-Host "Es la base de PRODUCCION? (s/n)"
-if ($resp -notmatch '^[sSyY]') { Write-Host "Cancelado." -ForegroundColor Yellow; exit 1 }
-Write-Host ""
+$amb = Select-Ambiente $Ambiente
 
 # Sin -Copia en la llamada: preguntar
 if (-not $PSBoundParameters.ContainsKey('Copia')) {
@@ -63,7 +42,10 @@ $gradlePropsContent = Get-Content $gradlePropsPath -Raw -ErrorAction SilentlyCon
 $keystoreConfigured = $gradlePropsContent -match "MYAPP_UPLOAD_STORE_FILE"
 $keystoreExists     = Test-Path $keystoreFile
 
-if (-not $keystoreConfigured -or -not $keystoreExists) {
+# DEV se firma con la clave debug: no necesita el keystore de Play
+if ($amb.EsDev) {
+    Write-Host "AAB DEV: es solo para pruebas, no se sube a Google Play.`n" -ForegroundColor Yellow
+} elseif (-not $keystoreConfigured -or -not $keystoreExists) {
 
     if (-not $NuevoKeystore) {
         Write-Host "ERROR: falta el keystore de release o su configuracion en android\gradle.properties." -ForegroundColor Red
@@ -172,31 +154,29 @@ Write-Host "✅ build.gradle actualizado: versionCode=$versionCode, versionName=
 Write-Host "Construyendo Android App Bundle (.aab)..." -ForegroundColor Yellow
 Write-Host "Esto puede tardar 5-10 minutos la primera vez.`n" -ForegroundColor Gray
 
+Initialize-Staging $amb
+$previo = Start-BuildEnv $amb
 Push-Location android
-# Modo produccion: Expo NO lee .env.development, solo .env (base de PRODUCCION)
-# Al terminar se restaura el valor anterior: si queda en 'production', el siguiente
-# "expo start" en esta misma terminal usaria la base de PRODUCCION
-$previousNodeEnv = $env:NODE_ENV
 try {
-    $env:NODE_ENV = 'production'
-    .\gradlew.bat bundleRelease --no-daemon
+    .\gradlew.bat "bundle$($amb.Variant)" --no-daemon
     $buildResult = $LASTEXITCODE
 } finally {
-    $env:NODE_ENV = $previousNodeEnv
     Pop-Location
+    Stop-BuildEnv $previo
 }
 
 # ─── Resultado ───────────────────────────────────────────────────────────────
 if ($buildResult -eq 0) {
 
-    $aabSource = "android\app\build\outputs\bundle\release\app-release.aab"
+    $aabSource = "android\app\build\outputs\bundle\$($amb.Carpeta)\app-$($amb.Carpeta).aab"
 
     if (Test-Path $aabSource) {
+        if (-not (Test-BuildDatabase $aabSource $amb)) { exit 1 }
         $now     = Get-Date
         $fecha   = $now.ToString("ddMMyyyy")
         $hora    = $now.ToString("HHmm")
-        $newName = "SplitSmart_v${version}_${fecha}_${hora}.aab"
-        $destDir = "android\app\build\outputs\bundle\release"
+        $newName = "$($amb.Prefijo)SplitSmart_v${version}_${fecha}_${hora}.aab"
+        $destDir = Split-Path $aabSource
         $newPath = Join-Path $destDir $newName
 
         Copy-Item $aabSource $newPath
@@ -218,6 +198,9 @@ if ($buildResult -eq 0) {
             Copy-Item $newPath $copiaPath
             Write-Host "  Copia guardada en : $copiaPath`n" -ForegroundColor DarkCyan
         }
+
+        # DEV: no se publica ni se actualiza latest-version.json
+        if ($amb.EsDev) { exit 0 }
 
         Write-Host "Proximos pasos para publicar en Google Play:" -ForegroundColor Cyan
         Write-Host "  1. Abre Google Play Console  -> play.google.com/console" -ForegroundColor White

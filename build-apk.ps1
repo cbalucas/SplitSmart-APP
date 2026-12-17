@@ -1,6 +1,7 @@
 ﻿# Script para generar APK de SplitSmart
 # Uso: .\build-apk.ps1 [-Copia]   (sin -Copia, pregunta si hacer la copia)
-param([switch]$Copia)
+param([switch]$Copia, [ValidateSet('Prod','Dev')][string]$Ambiente)
+. "$PSScriptRoot\build-env.ps1"
 
 Write-Host "`n════════════════════════════════════════" -ForegroundColor Cyan
 Write-Host "  🚀 GENERAR APK DE SPLITSMART" -ForegroundColor Green
@@ -10,6 +11,8 @@ Write-Host "══════════════════════�
 $copiaDir = "C:\Users\cbalu\Dropbox\VsCode\SplitSmart APK"
 # $copiaDir = "C:\APPs\SplitSmart-APP\app_aab_apk\apk" # Ruta alternativa para pruebas locales y se guarda en SplitSmart
 # ─────────────────────────────────────────────────────────────────────────────
+
+$amb = Select-Ambiente $Ambiente
 
 # Sin -Copia en la llamada: preguntar
 if (-not $PSBoundParameters.ContainsKey('Copia')) {
@@ -39,28 +42,35 @@ Set-Content $buildGradlePath $buildGradle -NoNewline
 Write-Host "✅ build.gradle actualizado: versionCode=$versionCode, versionName=$version`n" -ForegroundColor Green
 # ─────────────────────────────────────────────────────────────────────────────
 
+Initialize-Staging $amb
+$previo = Start-BuildEnv $amb
+
 # Cambiar a directorio android
 Push-Location android
 
 Write-Host "⏱️  Esto tomará 3-5 minutos...`n" -ForegroundColor Gray
 
 # Ejecutar build
-.\gradlew.bat assembleRelease --no-daemon
+.\gradlew.bat "assemble$($amb.Variant)" --no-daemon
+$buildResult = $LASTEXITCODE
 
-if ($LASTEXITCODE -eq 0) {
-    Pop-Location
+Pop-Location
+Stop-BuildEnv $previo
+
+if ($buildResult -eq 0) {
     
     Write-Host "`n✅ ¡APK generado exitosamente!`n" -ForegroundColor Green
     
     # Buscar el APK generado
-    $apkPath = Get-ChildItem -Path "android\app\build\outputs\apk\release" -Filter "*.apk" | Select-Object -First 1
+    $apkPath = Get-Item "android\app\build\outputs\apk\$($amb.Carpeta)\app-$($amb.Carpeta).apk" -ErrorAction SilentlyContinue
     
     if ($apkPath) {
+        if (-not (Test-BuildDatabase $apkPath.FullName $amb)) { exit 1 }
         # Generar nombre con versión, fecha y hora
         $now = Get-Date
         $fecha = $now.ToString("ddMMyyyy")
         $hora  = $now.ToString("HHmm")
-        $newName = "SplitSmart_v${version}_${fecha}_${hora}.apk"
+        $newName = "$($amb.Prefijo)SplitSmart_v${version}_${fecha}_${hora}.apk"
         $newPath = Join-Path $apkPath.DirectoryName $newName
         
         Copy-Item -Path $apkPath.FullName -Destination $newPath
@@ -88,7 +98,6 @@ if ($LASTEXITCODE -eq 0) {
         Write-Host "  3. Prueba la aplicación`n" -ForegroundColor White
     }
 } else {
-    Pop-Location
     Write-Host "`n❌ Error al generar el APK" -ForegroundColor Red
     Write-Host "Revisa los logs arriba para más detalles`n" -ForegroundColor Yellow
 }
