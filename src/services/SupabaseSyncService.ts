@@ -975,6 +975,9 @@ export class SupabaseSyncService implements ISyncService {
           const localA: any = await db.getFirstAsync(
             `SELECT sync_status, updated_at, icon FROM activities WHERE id = ?`, [a.id]
           );
+          // Antes de comparar: una actividad que no cambió sigue existiendo en la nube, y si
+          // no se anota acá la reconciliación de borrados la elimina del teléfono.
+          cloudActivityIds.push(a.id);
           if (!this._remoteWins(localA, a.updated_at)) continue;
 
           await db.runAsync(
@@ -989,7 +992,6 @@ export class SupabaseSyncService implements ISyncService {
               a.created_at, a.updated_at,
             ]
           );
-          cloudActivityIds.push(a.id);
           pulled++;
         }
       }

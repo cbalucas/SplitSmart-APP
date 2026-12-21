@@ -1,5 +1,5 @@
 ﻿import React, { useState, useEffect, useRef } from 'react';
-import { mapsUrl } from '../../utils/mapsLink';
+import { mapsUrl, joinLocation, needsPlace, splitLocation } from '../../utils/mapsLink';
 import {
   View,
   Text,
@@ -63,6 +63,8 @@ const CreateEventScreen: React.FC = () => {
     description: '',
     startDate: null,
     location: '',
+    city: '',
+    country: '',
     currency: 'ARS',
     eventType: 'public',
     category: 'evento'
@@ -145,6 +147,8 @@ const CreateEventScreen: React.FC = () => {
         description: '',
         startDate: null,
         location: '',
+        city: '',
+        country: '',
         currency: preferredCurrency as 'ARS' | 'USD' | 'EUR' | 'BRL',
         eventType: 'public',
         category: 'evento'
@@ -198,7 +202,9 @@ const CreateEventScreen: React.FC = () => {
           name: eventToEdit.name,
           description: eventToEdit.description || '',
           startDate: eventToEdit.startDate ? new Date(eventToEdit.startDate) : null,
-          location: eventToEdit.location || '',
+          location: splitLocation(eventToEdit.location).address,
+          city: splitLocation(eventToEdit.location).city,
+          country: splitLocation(eventToEdit.location).country,
           currency: eventToEdit.currency as 'ARS' | 'USD' | 'EUR' | 'BRL',
           eventType: eventToEdit.type as 'public' | 'private',
           category: eventToEdit.category as 'viaje' | 'casa' | 'cena' | 'trabajo' | 'evento' | 'otro'
@@ -255,7 +261,8 @@ const CreateEventScreen: React.FC = () => {
   };
 
   const isFormValid = (): boolean => {
-    return formData.name.trim().length > 0 && formData.startDate !== null;
+    const place = needsPlace({ address: formData.location, city: formData.city, country: formData.country });
+    return formData.name.trim().length > 0 && formData.startDate !== null && !place.city && !place.country;
   };
 
   // Handlers
@@ -304,7 +311,7 @@ const CreateEventScreen: React.FC = () => {
           name: formData.name.trim(),
           description: formData.description.trim(),
           startDate: formData.startDate!.toISOString(),
-          location: formData.location.trim(),
+          location: joinLocation({ address: formData.location, city: formData.city, country: formData.country }),
           currency: formData.currency,
           category: formData.category,
           type: formData.eventType,
@@ -322,7 +329,7 @@ const CreateEventScreen: React.FC = () => {
           name: formData.name.trim(),
           description: formData.description.trim() || undefined,
           startDate: formData.startDate!.toISOString(),
-          location: formData.location.trim() || undefined,
+          location: joinLocation({ address: formData.location, city: formData.city, country: formData.country }) || undefined,
           currency: formData.currency,
           category: formData.category,
           type: formData.eventType,

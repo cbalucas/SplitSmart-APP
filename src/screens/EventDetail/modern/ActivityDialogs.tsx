@@ -101,7 +101,7 @@ const IconPicker: React.FC<{
         <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={22} color={muted} />
       </TouchableOpacity>
       {open ? (
-        <ScrollView style={styles.iconScroll} contentContainerStyle={styles.iconGrid} keyboardShouldPersistTaps="handled">
+        <ScrollView nestedScrollEnabled style={styles.iconScroll} contentContainerStyle={styles.iconGrid} keyboardShouldPersistTaps="handled">
           <TouchableOpacity
             style={[styles.autoChip, { borderColor: icon ? theme.colors.outline : ORGANIZATION_COLOR, backgroundColor: icon ? 'transparent' : ORGANIZATION_COLOR + '22' }]}
             onPress={() => choose('')}
@@ -228,19 +228,22 @@ export const ActivityDialogs: React.FC<Props> = ({ strings, form, assign, templa
         onClose={form.onClose}
         primary={{ label: t('common.save'), disabled: !form.title.trim() || form.saving, onPress: form.onSave }}
       >
-        <Field label={t('organization.activityTitleLabel')} value={form.title} onChangeText={form.onTitle} placeholder={t('organization.activityTitlePlaceholder')} autoFocus />
-        {form.visible ? <IconPicker strings={strings} title={form.title} icon={form.icon} onIcon={form.onIcon} /> : null}
-        <Field
-          label={t('organization.activityDescLabel')}
-          value={form.description}
-          onChangeText={form.onDescription}
-          placeholder={t('organization.activityDescPlaceholder')}
-          multiline
-          numberOfLines={3}
-          textAlignVertical="top"
-          style={styles.textArea}
-        />
-        {form.editing ? linkRow('trash-can-outline', theme.colors.error, t('organization.deleteActivity'), form.onDelete) : null}
+        {/* Con el teclado abierto no entra todo: se desplaza en vez de tapar el comentario */}
+        <ScrollView style={styles.formScroll} contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
+          <Field label={t('organization.activityTitleLabel')} value={form.title} onChangeText={form.onTitle} placeholder={t('organization.activityTitlePlaceholder')} autoFocus />
+          <Field
+            label={t('organization.activityDescLabel')}
+            value={form.description}
+            onChangeText={form.onDescription}
+            placeholder={t('organization.activityDescPlaceholder')}
+            multiline
+            numberOfLines={3}
+            textAlignVertical="top"
+            style={styles.textArea}
+          />
+          {form.visible ? <IconPicker strings={strings} title={form.title} icon={form.icon} onIcon={form.onIcon} /> : null}
+          {form.editing ? linkRow('trash-can-outline', theme.colors.error, t('organization.deleteActivity'), form.onDelete) : null}
+        </ScrollView>
       </Dialog>
 
       {/* Asignar participantes */}
@@ -344,6 +347,8 @@ const styles = StyleSheet.create({
   overlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 24 },
   card: { width: '100%', maxWidth: 380, maxHeight: '100%', borderRadius: 20, borderWidth: 1, padding: 16, gap: 10 },
   title: { ...type.title },
+  formScroll: { flexGrow: 0, flexShrink: 1 },
+  form: { gap: 10 },
   field: { gap: 4 },
   label: { ...type.section },
   input: { ...type.body, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, minHeight: 48 },

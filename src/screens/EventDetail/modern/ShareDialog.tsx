@@ -7,6 +7,7 @@ import { useLanguage } from '../../../context/LanguageContext';
 import { type } from '../../../design/typography';
 import { ModernDetailStrings } from './strings';
 import { modernStrings as codeStrings } from '../../Home/modern/strings';
+import { membersStrings } from './MembersDialog';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -30,13 +31,16 @@ interface Props {
   /** Sin códigos generados la opción queda deshabilitada */
   hasCodes: boolean;
   onViewCodes: () => void;
+  /** Solo para el creador del evento */
+  onViewMembers?: () => void;
   onClose: () => void;
 }
 
-export const ShareDialog: React.FC<Props> = ({ visible, strings, eventName, hasActivities, canInvite, onSend, onInvite, hasCodes, onViewCodes, onClose }) => {
+export const ShareDialog: React.FC<Props> = ({ visible, strings, eventName, hasActivities, canInvite, onSend, onInvite, hasCodes, onViewCodes, onViewMembers, onClose }) => {
   const { theme } = useTheme();
   const { language, t } = useLanguage();
   const codes = codeStrings[language] ?? codeStrings.es;
+  const members = membersStrings[language] ?? membersStrings.es;
   const [account, setAccount] = useState<ShareSelection['account']>('summary');
   const [organization, setOrganization] = useState(false);
 
@@ -131,6 +135,19 @@ export const ShareDialog: React.FC<Props> = ({ visible, strings, eventName, hasA
               <View style={{ flex: 1 }}>
                 <Text style={[styles.bodyBold, { color: text }]}>{codes.viewQr}</Text>
                 <Text style={[styles.detail, { color: muted }]}>{hasCodes ? codes.viewQrHint : codes.noQr}</Text>
+              </View>
+              <MaterialCommunityIcons name="chevron-right" size={22} color={muted} />
+            </TouchableOpacity>
+          ) : null}
+
+          {onViewMembers ? (
+            <TouchableOpacity style={styles.view} onPress={onViewMembers} accessibilityRole="button">
+              <View style={[styles.inviteIcon, { backgroundColor: theme.colors.violet + '22' }]}>
+                <MaterialCommunityIcons name="account-check-outline" size={20} color={theme.colors.violet} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.bodyBold, { color: text }]}>{members.title}</Text>
+                <Text style={[styles.detail, { color: muted }]}>{members.hint}</Text>
               </View>
               <MaterialCommunityIcons name="chevron-right" size={22} color={muted} />
             </TouchableOpacity>

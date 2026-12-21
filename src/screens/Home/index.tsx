@@ -12,6 +12,8 @@ import {
   Platform,
   Linking,
   Modal,
+  ActivityIndicator,
+  BackHandler,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -22,9 +24,10 @@ import { summarizeReport } from '../../services/integrity/checkIntegrity';
 import { checkForUpdate } from '../../services/UpdateService';
 import Constants from 'expo-constants';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../context/ThemeContext';
+import { usePlanLimit } from '../../hooks/usePlanLimit';
 import { useLanguage } from '../../context/LanguageContext';
 import { useAuth } from '../../context/AuthContext';
 import { 
@@ -46,11 +49,14 @@ import { useDesign } from '../../design/designFlag';
 import { ModernHomeView } from './modern/ModernHomeView';
 import type { EventShareCodes } from '../../utils/shareCodes';
 import { modernStrings } from './modern/strings';
+import { useFlag } from '../../design/featureFlags';
+import { DashboardView, LAST_EVENT_KEY } from './dashboard/DashboardView';
 
 const HomeScreen: React.FC = () => {
   const navigation = useNavigation();
   const { theme } = useTheme();
   const { language } = useLanguage();
+  const planAllows = usePlanLimit();
   const { user, isOnlineUser } = useAuth();
   const { events: dbEvents, loading: dbLoading, refreshData, getEventParticipants, getExpensesByEvent, updateEvent, deleteEvent, importSharedEvent, getMyShareCodes, stopSharingEvent } = useData();
   const insets = useSafeAreaInsets();
@@ -71,6 +77,45 @@ const HomeScreen: React.FC = () => {
   const [eventExpenses, setEventExpenses] = useState<{[eventId: string]: number}>({});
   const [eventTotals, setEventTotals] = useState<{[eventId: string]: number}>({});
   const [eventSettlements, setEventSettlements] = useState<{[eventId: string]: { total: number; paid: number; pendingAmount: number }}>({});
+
+  // Inicio con resumen (en prueba): null mientras se lee la preferencia
+  const hasDashboard = useFlag('newDesign') && isModern;
+  const [homeView, setHomeView] = useState<'dashboard' | 'events' | null>(null);
+  const [openDirect, setOpenDirect] = useState(false);
+  const openDirectKey = `splitsmart_home_open_events:${user?.id}`;
+  // El ícono de la app en la barra superior pide volver al resumen
+  const summaryRequest = (useRoute().params as { summary?: number } | undefined)?.summary;
+  useEffect(() => {
+    if (summaryRequest && hasDashboard) setHomeView('dashboard');
+  }, [summaryRequest]);
+
+  useEffect(() => {
+    if (!hasDashboard) { setHomeView(null); return; }
+    AsyncStorage.getItem(openDirectKey)
+      .catch(() => null)
+      .then(value => {
+        setOpenDirect(value === '1');
+        setHomeView(value === '1' ? 'events' : 'dashboard');
+      });
+  }, [hasDashboard, openDirectKey]);
+
+  const handleOpenDirect = (value: boolean) => {
+    setOpenDirect(value);
+    AsyncStorage.setItem(openDirectKey, value ? '1' : '0').catch(() => {});
+  };
+
+  // El botón atrás vuelve a la vista con la que abre Inicio
+  useFocusEffect(
+    useCallback(() => {
+      const initial = openDirect ? 'events' : 'dashboard';
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        if (!hasDashboard || !homeView || homeView === initial) return false;
+        setHomeView(initial);
+        return true;
+      });
+      return () => sub.remove();
+    }, [hasDashboard, homeView, openDirect])
+  );
 
   // QR Scanner
   const [showQRScanner, setShowQRScanner] = useState(false);
@@ -216,6 +261,8 @@ const HomeScreen: React.FC = () => {
       name: event.name,
       location: event.location,
       startDate: event.startDate,
+      createdAt: event.createdAt,
+      updatedAt: event.updatedAt,
       totalAmount: eventTotals[event.id] || event.totalAmount || 0,
       currency: event.currency,
       status: event.status as 'active' | 'closed' | 'completed' | 'archived',
@@ -390,8 +437,36 @@ const HomeScreen: React.FC = () => {
   }, [refreshData, loadEventCounts, calculateEventTotals, t.actions.error, t.alerts.refreshError]);
 
   // Handlers
-  const handleEventPress = (event: HomeEventData) => {
-    (navigation as any).navigate('EventDetail', { eventId: event.id });
+  const openEvent = (eventId: string) => {
+    AsyncStorage.setItem(LAST_EVENT_KEY, eventId).catch(() => {});
+    (navigation as any).navigate('EventDetail', { eventId });
+  };
+  const handleEventPress = (event: HomeEventData) => openEvent(event.id);
+
+  const handleAddExpense = (eventId: string) => {
+    AsyncStorage.setItem(LAST_EVENT_KEY, eventId).catch(() => {});
+    (navigation as any).navigate('CreateExpense', { eventId });
+  };
+
+  const handleEnterCode = () => {
+    if (!isOnlineUser) { showCloudRequired(); return; }
+    setCodeInput('');
+    setShowCodeInput(true);
+  };
+
+  // Una sola entrada para sumarse: con la cámara o escribiendo el código
+  const handleJoin = () => {
+    if (!isOnlineUser) { showCloudRequired(); return; }
+    showAlert({
+      type: 'info',
+      title: t.qr.joinButton,
+      message: t.qr.joinMessage,
+      buttons: [
+        { text: t.qr.scanButton, onPress: () => handleOpenQRScanner() },
+        { text: t.qr.enterCodeButton, onPress: handleEnterCode },
+        { text: t.actions.cancel, style: 'cancel' },
+      ],
+    });
   };
 
   // Importa mostrando un popup con el avance de cada paso (para ubicar dónde falla).
@@ -590,6 +665,7 @@ const HomeScreen: React.FC = () => {
   };
 
   const handleEventArchive = async (event: HomeEventData) => {
+    if (!planAllows('closed')) return;
     const message = t.alerts.archiveMessage.replace('{{eventName}}', event.name);
     
     showAlert({
@@ -644,10 +720,12 @@ const HomeScreen: React.FC = () => {
   };
 
   const handleCreateEvent = () => {
+    if (!planAllows('active')) return;
     (navigation as any).navigate('CreateEvent');
   };
 
   const handleExpressEvent = () => {
+    if (!planAllows('active')) return;
     (navigation as any).navigate('ExpressEvent');
   };
 
@@ -758,13 +836,12 @@ const HomeScreen: React.FC = () => {
           useDynamicColors={true}
           showThemeToggle={true}
           showLanguageSelector={true}
-          showHelp={true}
+          showHelp={homeView !== 'dashboard'}
           showLogout={true}
           additionalRightElements={<SyncStatusIndicator variant="icon" size={22} color={modernShell ? undefined : '#FFFFFF'} />}
           overflowBeforeItems={[
             { icon: 'account-group', label: t.header.friends, onPress: handleManageFriends },
-            { icon: 'qrcode-scan', label: t.qr.scanButton, onPress: handleOpenQRScanner, disabled: !isOnlineUser },
-            { icon: 'keyboard-outline', label: t.qr.enterCodeButton, onPress: () => { if (!isOnlineUser) { showCloudRequired(); return; } setCodeInput(''); setShowCodeInput(true); }, disabled: !isOnlineUser },
+            { icon: 'qrcode-scan', label: t.qr.joinButton, onPress: handleJoin, disabled: !isOnlineUser },
           ]}
           elevation={true}
           onHelpPress={() => { setTourStep(0); setTourVisible(true); }}
@@ -772,7 +849,26 @@ const HomeScreen: React.FC = () => {
       </View>
       
       <SafeAreaView style={styles.safeContent} edges={['bottom', 'left', 'right']}>
-        {isModern ? (
+        {hasDashboard && homeView === null ? (
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+        ) : hasDashboard && homeView === 'dashboard' ? (
+          <DashboardView
+            events={eventsWithAmounts}
+            refreshing={refreshing || dbLoading}
+            onRefresh={onRefresh}
+            openDirect={openDirect}
+            onOpenDirect={handleOpenDirect}
+            onShowActive={() => { setStatusFilter('active'); setHomeView('events'); }}
+            onOpen={openEvent}
+            onAddExpense={handleAddExpense}
+            onCreate={handleCreateEvent}
+            onExpress={handleExpressEvent}
+            onFriends={handleManageFriends}
+            onJoin={handleJoin}
+            onProfile={handleProfilePress}
+          />
+        ) : isModern ? (
+          <>
           <ModernHomeView
             events={filteredEvents as any}
             shareCodes={shareCodes}
@@ -814,6 +910,7 @@ const HomeScreen: React.FC = () => {
               onClose: handleTourClose,
             }}
           />
+          </>
         ) : (
           <>
 

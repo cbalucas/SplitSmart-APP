@@ -23,7 +23,8 @@ export interface FeatureFlag {
 
 export const FEATURE_FLAGS: FeatureFlag[] = [
   // Para probar un rediseño: poner available en true y leerlo con useFlag('newDesign')
-  { key: 'newDesign', title: 'Diseño nuevo', description: 'Próxima versión de diseño', defaultValue: false, visible: true, available: false },
+  { key: 'newDesign', title: 'Diseño nuevo', description: 'Inicio con resumen antes de Mis eventos', defaultValue: false, visible: true, available: true },
+  { key: 'planLimits', title: 'Límites del plan gratis', description: 'Probar los avisos al llegar al tope de eventos', defaultValue: false, visible: true, available: true },
 ];
 
 const DEVELOPER_EMAILS = ['cbalucas@gmail.com'];

@@ -6,6 +6,7 @@ import { asLocalOwner } from '../utils/ownership';
 import { IDatabaseService } from './IDatabaseService';
 import { generateId, deterministicId } from '../utils/uuid';
 import { hashPassword, isHashed, checkStoredPassword } from '../utils/passwordHash';
+import { byName } from '../utils/sortByName';
 
 class DatabaseService implements IDatabaseService {
   private db: SQLite.SQLiteDatabase | null = null;
@@ -1858,15 +1859,24 @@ class DatabaseService implements IDatabaseService {
 
   async deleteActivity(activityId: string): Promise<void> {
     if (!this.db) throw new Error('Database not initialized');
-    await this.db.runAsync(`DELETE FROM activity_participants WHERE activity_id = ?`, [activityId]);
+    await this.setActivityParticipants(activityId, []);
     await this.db.runAsync(`DELETE FROM activities WHERE id = ?`, [activityId]);
+    await this._recordDeletion('activities', activityId); // si no, el próximo pull la trae de vuelta
   }
 
   async setActivityParticipants(activityId: string, participantIds: string[]): Promise<void> {
     if (!this.db) throw new Error('Database not initialized');
     const now = new Date().toISOString();
-    await this.db.runAsync(`DELETE FROM activity_participants WHERE activity_id = ?`, [activityId]);
-    for (const pid of participantIds) {
+    const current = await this.db.getAllAsync(
+      `SELECT id, participant_id FROM activity_participants WHERE activity_id = ?`, [activityId]
+    ) as Array<{ id: string; participant_id: string }>;
+    // Solo se tocan las asignaciones que cambian; las quitadas se propagan a la nube
+    for (const row of current.filter(r => !participantIds.includes(r.participant_id))) {
+      await this.db.runAsync(`DELETE FROM activity_participants WHERE id = ?`, [row.id]);
+      await this._recordDeletion('activity_participants', row.id);
+    }
+    const assigned = new Set(current.map(r => r.participant_id));
+    for (const pid of participantIds.filter(id => !assigned.has(id))) {
       await this.db.runAsync(
         `INSERT OR IGNORE INTO activity_participants (id, activity_id, participant_id, created_at, sync_status)
          VALUES (?, ?, ?, ?, 'pending')`,
@@ -2000,7 +2010,7 @@ class DatabaseService implements IDatabaseService {
 
     try {
       const result = await this.db.getAllAsync('SELECT * FROM participants WHERE is_active = 1');
-      return result.map((row: any) => this._mapParticipantRow(row));
+      return result.map((row: any) => this._mapParticipantRow(row)).sort(byName);
     } catch (error) {
       console.error('❌ Error getting participants:', error);
       throw error;
@@ -2089,10 +2099,10 @@ class DatabaseService implements IDatabaseService {
 
     try {
       const result = await this.db.getAllAsync(
-        'SELECT * FROM participants WHERE is_active = 1 AND participant_type = ? ORDER BY times_used DESC, name ASC',
+        'SELECT * FROM participants WHERE is_active = 1 AND participant_type = ?',
         ['friend']
       );
-      return result.map((row: any) => this._mapParticipantRow(row));
+      return result.map((row: any) => this._mapParticipantRow(row)).sort(byName);
     } catch (error) {
       console.error('❌ Error getting friends:', error);
       throw error;
@@ -2117,16 +2127,10 @@ class DatabaseService implements IDatabaseService {
       const result = await this.db.getAllAsync(
         `SELECT * FROM participants
          WHERE is_active = 1 AND participant_type = 'friend'
-           AND (created_by_user_id IN (?, ?) OR is_public = 1 OR created_by_user_id IS NULL)
-         ORDER BY
-           CASE WHEN created_by_user_id IN (?, ?) THEN 0
-                WHEN created_by_user_id IS NULL THEN 1
-                ELSE 2 END,
-           times_used DESC,
-           name ASC`,
-        [userId, cloudId, userId, cloudId]
+           AND (created_by_user_id IN (?, ?) OR is_public = 1 OR created_by_user_id IS NULL)`,
+        [userId, cloudId]
       );
-      return result.map((row: any) => asLocalOwner(this._mapParticipantRow(row), userId, cloudId));
+      return result.map((row: any) => asLocalOwner(this._mapParticipantRow(row), userId, cloudId)).sort(byName);
     } catch (error) {
       console.error('❌ Error getting friends by user:', error);
       throw error;
@@ -2356,8 +2360,9 @@ class DatabaseService implements IDatabaseService {
         role: row.role,
         balance: row.balance,
         joinedAt: row.joined_at,
+        userId: row.user_id || undefined,
         parentParticipantId: row.parent_participant_id || undefined
-      }));
+      })).sort(byName);
     } catch (error) {
       console.error('❌ Error getting event participants:', error);
       console.error('❌ Event ID:', eventId);

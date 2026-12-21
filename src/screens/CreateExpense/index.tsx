@@ -55,6 +55,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useDesign } from '../../design/designFlag';
 import { ModernExpenseView } from './modern/ModernExpenseView';
 import { suggestCategory } from '../../utils/suggestCategory';
+import { byName } from '../../utils/sortByName';
 
 const CreateExpenseScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -1214,20 +1215,20 @@ const CreateExpenseScreen: React.FC = () => {
   const sortedParticipantsForPayer = useMemo(() => {
     return eventParticipants
       .filter(p => !p.parentParticipantId && p.name.toLowerCase().includes(payerSearchQuery.toLowerCase()))
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort(byName);
   }, [eventParticipants, payerSearchQuery]);
 
   // Participantes ordenados para la división: primarios alfabéticamente, secundarios debajo de su primario
   const sortedParticipantsForSplit = useMemo(() => {
     const primaries = eventParticipants
       .filter(p => !p.parentParticipantId)
-      .sort((a, b) => a.name.localeCompare(b.name));
+      .sort(byName);
     const result: typeof eventParticipants = [];
     primaries.forEach(primary => {
       result.push(primary);
       const secondaries = eventParticipants
         .filter(p => p.parentParticipantId === primary.id)
-        .sort((a, b) => a.name.localeCompare(b.name));
+        .sort(byName);
       result.push(...secondaries);
     });
     return result;

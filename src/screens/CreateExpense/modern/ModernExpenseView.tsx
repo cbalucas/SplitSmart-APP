@@ -15,6 +15,7 @@ import type { Participant } from '../../../types';
 import type { createExpenseLanguage } from '../language';
 import { CATEGORY_CONFIGS, CategoryKey, ExpenseFormData, FormErrors, MultiPayer } from '../types';
 import { modernStrings } from './strings';
+import { byName } from '../../../utils/sortByName';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 type SplitType = ExpenseFormData['splitType'];
@@ -174,7 +175,7 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
   const payerList = props.payerOptions.filter(p => matches(p.name, payerFilter) || p.id === form.payerId);
   const multiList = props.participants
     .filter(p => props.multiPayers.some(item => item.participantId === p.id) && matches(p.name, payerFilter))
-    .sort((a, b) => a.name.localeCompare(b.name));
+    .sort(byName);
   const splitList = props.splitParticipants.filter(p => matches(p.name, splitFilter));
 
   const scrollTo = (y: number) => () => scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });

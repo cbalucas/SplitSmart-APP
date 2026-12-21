@@ -14,6 +14,7 @@ import {
   TextStyle,
   ImageStyle
 } from 'react-native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../context/ThemeContext';
@@ -24,6 +25,7 @@ import { Theme } from '../constants/theme';
 import { LanguageSelector } from './LanguageSelector';
 import { ThemeToggle } from './ThemeToggle';
 import { useDesign } from '../design/designFlag';
+import { useFlag } from '../design/featureFlags';
 import { type } from '../design/typography';
 
 export interface HeaderBarProps {
@@ -58,6 +60,12 @@ export interface HeaderBarProps {
   onHelpPress?: () => void;
 }
 
+const leaveStrings: Record<string, { title: string; message: string; stay: string; leave: string }> = {
+  es: { title: 'Ir al inicio', message: 'Se va a perder lo que no hayas guardado.', stay: 'Seguir acá', leave: 'Ir al inicio' },
+  en: { title: 'Go to home', message: 'Anything you have not saved will be lost.', stay: 'Stay here', leave: 'Go to home' },
+  pt: { title: 'Ir ao início', message: 'O que não foi salvo será perdido.', stay: 'Continuar aqui', leave: 'Ir ao início' },
+};
+
 const HeaderBar: React.FC<HeaderBarProps> = ({
   title,
   subtitle,
@@ -89,12 +97,27 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
 }) => {
   const { theme, isDarkMode, toggleTheme } = useTheme();
   const { language } = useLanguage();
-  const { logout } = useAuth();
+  const { user, logout } = useAuth();
+  const navigation = useNavigation<any>();
+  const route = useRoute();
+  const hasSummary = useFlag('newDesign');
   const insets = useSafeAreaInsets();
   // Diseño nuevo: barra del color de la superficie, sin mayúsculas ni colores por ítem
   const modern = useDesign('shell');
   const accent = (color: string) => (modern ? theme.colors.primary : color);
   const containerRef = useRef<View>(null);
+
+  // El ícono de la app lleva al inicio con resumen (no desde un popup: no se cerraría solo)
+  const logoOpensSummary = hasSummary && modern && !!user && !isModal;
+  const openSummary = () => {
+    const go = () => navigation.navigate('Home', { summary: Date.now() });
+    if (!['CreateEvent', 'CreateExpense', 'ExpressEvent'].includes(route.name)) return go();
+    const s = leaveStrings[language] ?? leaveStrings.es;
+    showAlert({ type: 'warning', title: s.title, message: s.message, buttons: [
+      { text: s.stay, style: 'cancel' },
+      { text: s.leave, style: 'destructive', onPress: go },
+    ] });
+  };
   const [overflowVisible, setOverflowVisible] = useState(false);
   const [languageModalVisible, setLanguageModalVisible] = useState(false);
   const [menuTop, setMenuTop] = useState(0);
@@ -468,11 +491,13 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           
           <View style={styles.titleContainer}>
             {showLogo && (
-              <Image
-                source={require('../../assets/splitsmart/icon.png')}
-                style={styles.headerLogo}
-                resizeMode="contain"
-              />
+              <TouchableOpacity onPress={openSummary} disabled={!logoOpensSummary} accessibilityRole={logoOpensSummary ? 'button' : 'image'}>
+                <Image
+                  source={require('../../assets/splitsmart/icon.png')}
+                  style={styles.headerLogo}
+                  resizeMode="contain"
+                />
+              </TouchableOpacity>
             )}
             <View style={styles.titleTextContainer}>
               <Text

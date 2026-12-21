@@ -9,6 +9,7 @@ import { activityCategory, expenseIcon, isActivityLoaded } from '../../../utils/
 import { categoryColor } from '../../CreateExpense/types';
 import { EXPENSES_COLOR } from './ModernExpensesView';
 import { ModernDetailStrings } from './strings';
+import { byName } from '../../../utils/sortByName';
 
 export interface ActivitySelection {
   activity: Activity;
@@ -41,7 +42,7 @@ export const ActivityExpensesDialog: React.FC<Props> = ({ strings, visible, acti
     }
   }, [visible]);
 
-  const people = participants.filter(p => !p.parentParticipantId).sort((a, b) => a.name.localeCompare(b.name));
+  const people = participants.filter(p => !p.parentParticipantId).sort(byName);
   const assigned = (activity: Activity) =>
     (activity.assignedParticipantIds || []).filter(id => participants.some(p => p.id === id));
   // Sin nadie asignado, el pagador se elige acá

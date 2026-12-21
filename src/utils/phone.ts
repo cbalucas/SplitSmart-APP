@@ -59,6 +59,15 @@ export const COUNTRIES: Country[] = [
 ];
 
 export const DEFAULT_COUNTRY = COUNTRIES[0];
+
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+
+/** País por su nombre en cualquiera de los idiomas, sin importar acentos ni mayúsculas */
+export const findCountry = (name: string): Country | undefined =>
+  name.trim() ? COUNTRIES.find(item => [item.es, item.en, item.pt].some(value => plain(value) === plain(name))) : undefined;
+
+export const searchCountries = (query: string, nameOf: (country: Country) => string): Country[] =>
+  COUNTRIES.filter(item => plain(nameOf(item)).includes(plain(query)));
 const MAX_DIGITS = 16;
 
 export const flag = (iso: string): string =>

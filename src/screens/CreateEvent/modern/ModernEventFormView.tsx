@@ -11,6 +11,8 @@ import { type } from '../../../design/typography';
 import type { createEventLanguage } from '../language';
 import type { EventFormData } from '../types';
 import { modernStrings } from './strings';
+import { isLink, joinLocation, needsPlace } from '../../../utils/mapsLink';
+import { CountryInput } from '../../../components/CountryInput';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -76,7 +78,10 @@ export const ModernEventFormView: React.FC<Props> = (props) => {
     { key: 'private', label: noEmoji(labels.form.privateEvent), hint: labels.form.privateEventDescription, icon: 'lock-outline', color: tone.amber },
   ];
 
-  const missing = [!form.name.trim() && s.name, !form.startDate && s.date].filter(Boolean).join(` ${s.and} `);
+  const place = needsPlace({ address: form.location, city: form.city, country: form.country });
+  const pending = [!form.name.trim() && s.name, !form.startDate && s.date, place.city && s.theCity, place.country && s.theCountry].filter(Boolean) as string[];
+  const missing = pending.length > 1 ? `${pending.slice(0, -1).join(', ')} ${s.and} ${pending[pending.length - 1]}` : pending[0] ?? '';
+  const required = form.location.trim() ? ' *' : '';
 
   /** Estilo común de todo lo que se elige tocando */
   const choice = (active: boolean) => ({
@@ -119,11 +124,36 @@ export const ModernEventFormView: React.FC<Props> = (props) => {
             label={labels.form.location}
             placeholder={labels.form.locationPlaceholder}
             value={form.location}
-            onChangeText={text => props.onChange('location', text)}
+            onChangeText={text => {
+              props.onChange('location', text);
+              if (isLink(text)) {
+                props.onChange('city', '');
+                props.onChange('country', '');
+              }
+            }}
             icon="map-marker-outline"
             rightIcon={form.location.trim() ? 'map-search-outline' : undefined}
-            onRightIconPress={() => props.onOpenMaps(form.location)}
+            onRightIconPress={() => props.onOpenMaps(joinLocation({ address: form.location, city: form.city, country: form.country }))}
           />
+
+          {isLink(form.location) ? null : (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+            <Input
+              containerStyle={{ flex: 1 }}
+              label={`${s.city}${required}`}
+              value={form.city}
+              onChangeText={text => props.onChange('city', text)}
+              icon="city-variant-outline"
+              maxLength={40}
+            />
+            <CountryInput
+              containerStyle={{ flex: 1 }}
+              label={`${s.country}${required}`}
+              value={form.country}
+              onChange={value => props.onChange('country', value)}
+            />
+          </View>
+          )}
 
           <Input
             label={labels.form.description}

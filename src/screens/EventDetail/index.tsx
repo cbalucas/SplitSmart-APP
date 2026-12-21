@@ -24,6 +24,7 @@ import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context'
 import { useData } from '../../context/DataContext';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { usePlanLimit } from '../../hooks/usePlanLimit';
 import { useLanguage } from '../../context/LanguageContext';
 import { Event, Expense, Participant, EventParticipant, Split, Payment, Settlement, Activity, ActivityTemplate } from '../../types';
 import { AppColors } from '../../constants/colors';
@@ -59,6 +60,7 @@ import { modernStrings } from './modern/strings';
 import { ModernOrganizationView } from './modern/ModernOrganizationView';
 import { ActivityDialogs } from './modern/ActivityDialogs';
 import { ShareDialog, ShareSelection } from './modern/ShareDialog';
+import { MembersDialog } from './modern/MembersDialog';
 import { SummaryDialogs } from './modern/SummaryDialogs';
 import { ShareCodeDialog } from '../Home/modern/ShareCodeDialog';
 import type { EventShareCodes } from '../../utils/shareCodes';
@@ -69,6 +71,7 @@ export default function EventDetailScreen() {
   const route = useRoute();
   const { theme } = useTheme();
   const { t, language } = useLanguage();
+  const planAllows = usePlanLimit();
   const styles = createStyles(theme);
   const isModern = useDesign('eventDetail');
   const ms = modernStrings[language] ?? modernStrings.es;
@@ -1174,6 +1177,7 @@ export default function EventDetailScreen() {
     }
 
     const willLock = !isLocked;
+    if (!planAllows(willLock ? 'blocked' : 'active')) return;
     if (willLock) {
       showAlert({ type: 'warning', title: `🔒 ${t('message.lockEvent')}`, message: t('message.lockEventDesc'), buttons: [
           { text: t('common.cancel'), style: 'cancel' },
@@ -1210,7 +1214,7 @@ export default function EventDetailScreen() {
           }
         ] });
     }
-  }, [event, isLocked, eventId, t, updateEvent, loadEventData, syncSettlementsToDb]);
+  }, [event, isLocked, eventId, t, updateEvent, loadEventData, syncSettlementsToDb, planAllows]);
 
   const handleReactivateEvent = useCallback(async () => {
     if (!event) return;
@@ -1218,6 +1222,7 @@ export default function EventDetailScreen() {
       showAlert({ type: 'warning', title: t('message.sharedEditorRole'), message: t('message.sharedEditorNoEventSettings') });
       return;
     }
+    if (!planAllows('active')) return;
 
     showAlert({ type: 'warning', title: `⚠️ ${t('message.reactivateEvent')}`, message: t('message.reactivateWarningMessage'), buttons: [
         { text: t('common.cancel'), style: 'cancel' },
@@ -1237,7 +1242,7 @@ export default function EventDetailScreen() {
           }
         }
       ] });
-  }, [event, eventId, t, updateEvent, loadEventData]);
+  }, [event, eventId, t, updateEvent, loadEventData, planAllows]);
 
   const handleCloseEvent = useCallback(async () => {
     if (!event) return;
@@ -1245,6 +1250,7 @@ export default function EventDetailScreen() {
       showAlert({ type: 'warning', title: t('message.sharedEditorRole'), message: t('message.sharedEditorNoEventSettings') });
       return;
     }
+    if (!planAllows('closed')) return;
 
     const pendingCount = dbSettlements.filter((s: any) => !s.isPaid).length;
 
@@ -1271,7 +1277,7 @@ export default function EventDetailScreen() {
           }
         ] });
     }
-  }, [event, eventId, dbSettlements, updateEvent, navigation, t]);
+  }, [event, eventId, dbSettlements, updateEvent, navigation, t, planAllows]);
 
   const confirmCloseWithPending = async () => {
     try {
@@ -2988,6 +2994,7 @@ export default function EventDetailScreen() {
   // Códigos ya generados de este evento, para "Visualizar QR"
   const [eventCodes, setEventCodes] = useState<EventShareCodes | undefined>();
   const [showCodes, setShowCodes] = useState(false);
+  const [showMembers, setShowMembers] = useState(false);
   const loadEventCodes = useCallback(() => {
     if (!isOnlineUser) { setEventCodes(undefined); return; }
     getMyShareCodes()
@@ -3268,6 +3275,14 @@ export default function EventDetailScreen() {
           }))}
         />
 
+        <MembersDialog
+          visible={showMembers}
+          eventId={eventId}
+          participants={eventParticipants.filter(p =>
+            !(p.userId && (p.userId === user?.id || p.userId === user?.supabaseUserId))
+            && !(p.email && p.email.toLowerCase() === user?.email?.toLowerCase()))}
+          onClose={() => setShowMembers(false)}
+        />
         <ShareDialog
           visible={showShareMenu}
           strings={ms}
@@ -3278,6 +3293,7 @@ export default function EventDetailScreen() {
           onInvite={() => runShareOption(openQRInvite)}
           hasCodes={!!eventCodes}
           onViewCodes={() => runShareOption(() => setShowCodes(true))}
+          onViewMembers={isOnlineUser && isOwnerEvent ? () => runShareOption(() => setShowMembers(true)) : undefined}
           onClose={() => setShowShareMenu(false)}
         />
 

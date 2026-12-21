@@ -19,6 +19,7 @@ import { asLocalOwner } from '../utils/ownership';
 import { IDatabaseService } from './IDatabaseService';
 import { generateId, deterministicId } from '../utils/uuid';
 import { hashPassword, isHashed, checkStoredPassword } from '../utils/passwordHash';
+import { byName } from '../utils/sortByName';
 
 const DB_NAME = 'splitsmart';
 const DB_VERSION = 4;
@@ -786,21 +787,22 @@ export class IndexedDBDatabaseService implements IDatabaseService {
 
   async deleteActivity(activityId: string): Promise<void> {
     const db = this._db();
-    const links = await db.getAllFromIndex('activity_participants', 'activity_id', activityId) as any[];
-    for (const l of links) {
-      await db.delete('activity_participants', l.id);
-    }
+    await this.setActivityParticipants(activityId, []);
     await db.delete('activities', activityId);
+    await this._recordDeletion('activities', activityId); // si no, el próximo pull la trae de vuelta
   }
 
   async setActivityParticipants(activityId: string, participantIds: string[]): Promise<void> {
     const db = this._db();
     const now = new Date().toISOString();
     const existing = await db.getAllFromIndex('activity_participants', 'activity_id', activityId) as any[];
-    for (const l of existing) {
+    // Solo se tocan las asignaciones que cambian; las quitadas se propagan a la nube
+    for (const l of existing.filter(x => !participantIds.includes(x.participant_id))) {
       await db.delete('activity_participants', l.id);
+      await this._recordDeletion('activity_participants', l.id);
     }
-    for (const pid of participantIds) {
+    const assigned = new Set(existing.map(x => x.participant_id));
+    for (const pid of participantIds.filter(id => !assigned.has(id))) {
       await db.put('activity_participants', {
         id: generateId(),
         activity_id: activityId,
@@ -899,7 +901,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
   async getParticipants(): Promise<Participant[]> {
     const db = this._db();
     const rows = await db.getAll('participants') as any[];
-    return rows.filter(r => r.is_active === 1).map(this._mapParticipant);
+    return rows.filter(r => r.is_active === 1).map(this._mapParticipant).sort(byName);
   }
 
   async getParticipantById(participantId: string): Promise<Participant | null> {
@@ -913,7 +915,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
     const rows = await db.getAllFromIndex('participants', 'participant_type', 'friend') as any[];
     return rows
       .filter(r => r.is_active === 1)
-      .sort((a, b) => (b.times_used || 0) - (a.times_used || 0) || a.name.localeCompare(b.name))
+      .sort(byName)
       .map(this._mapParticipant);
   }
 
@@ -933,10 +935,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
         r.is_active === 1 &&
         (isMine(r) || r.is_public === 1 || r.created_by_user_id == null)
       )
-      .sort((a, b) => {
-        const rank = (r: any) => isMine(r) ? 0 : r.created_by_user_id == null ? 1 : 2;
-        return rank(a) - rank(b) || (b.times_used || 0) - (a.times_used || 0) || a.name.localeCompare(b.name);
-      })
+      .sort(byName)
       .map(r => asLocalOwner(this._mapParticipant(r), userId, cloudId));
   }
 
@@ -1062,7 +1061,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
         parentParticipantId: ep.parent_participant_id || undefined,
       });
     }
-    return result;
+    return result.sort(byName);
   }
 
   async removeParticipantFromEvent(eventId: string, participantId: string): Promise<void> {

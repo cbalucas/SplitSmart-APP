@@ -10,9 +10,32 @@
 
 > Cambios realizados después del build de v2.1.3
 
-_(ninguno aún)_
+### 🚀 Nuevas Funcionalidades
+
+- **Compartir**: "Quiénes ingresaron" muestra, al creador del evento, qué participantes ya entraron con un código.
+- **Listas**: participantes y amigos siempre ordenados de la A a la Z, y al final los que empiezan con número.
+- **Inicio**: una sola opción "Unirme a un evento" (escanear QR o ingresar código), también en el menú de la barra superior.
+- **Eventos**: ciudad y país en campos aparte (país desde una lista con buscador y bandera), obligatorios al cargar calle y número; las tarjetas muestran solo la dirección.
+
+### 🔧 Correcciones de Bugs
+
+- ✅ **Organización**: el comentario de la actividad ya no queda tapado por el teclado al crear o editar.
+- ✅ **Organización**: las actividades ya no desaparecen de la app al sincronizar (`SupabaseSyncService.ts`, prueba en `__tests__/activityPull.test.ts`).
+- ✅ **Organización**: borrar una actividad o quitar un responsable ahora llega a la nube y no vuelve a aparecer (`database.ts`, `IndexedDBDatabaseService.ts`).
+
+### 🛠️ Desarrollo (no va en las notas para usuarios)
+
+- Inicio con resumen en `screens/Home/dashboard/` (logo, saldos con detalle, eventos activos, pagos pendientes de eventos bloqueados o cerrados agrupados por participante o por evento con aviso por WhatsApp, accesos rápidos fijos y "Abrir directo en mis eventos"), detrás de la flag "Diseño nuevo". El ícono de la S de la barra lleva al resumen. Si el perfil no tiene participante asociado, ofrece asociarlo.
+- Planes: catálogo en `src/constants/plans.ts` y topes del plan gratis (3 activos, 2 bloqueados, 30 cerrados) con aviso, detrás de la flag "Límites del plan gratis".
+- Orden A-Z en `utils/sortByName.ts`, aplicado en la capa de datos (`database.ts`, `IndexedDBDatabaseService.ts`).
 
 ### ⏳ Pendiente
+
+- Correr `supabase/14-event-members.sql` en DEV y, al publicar, en PROD.
+- Límites del plan gratis: probar en el celular con la flag "Límites del plan gratis" (3 activos, 2 bloqueados, 30 cerrados). Sin la flag no limitan a nadie.
+- Planes gratis/pago: validar la propuesta de `documentos varios/PLANES.md` (catálogo en `src/constants/plans.ts`, sin aplicar).
+- Probar en el teléfono el Inicio con resumen.
+- Probar en el teléfono las dos correcciones de actividades y borrar a mano los duplicados que ya existan.
 
 - Confirmar en producción que la 2.1.3 resuelve el error de sincronización de liquidaciones.
 - La exportación no incluye actividades de Organización, plantillas, preferencias ni imágenes.
