@@ -1,22 +1,6 @@
 ﻿import React, { useState, useEffect, useCallback, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  FlatList,
-  Linking,
-  Clipboard,
-  Modal,
-  TextInput,
-  Image,
-  Switch,
-  BackHandler,
-  ActivityIndicator,
-  Platform
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, FlatList, Linking, Clipboard, Modal, TextInput, Image, BackHandler, ActivityIndicator, Platform } from 'react-native';
 import QRCodeView from '../../components/QRCodeView';
 import { useNavigation, useRoute, useFocusEffect } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
@@ -65,6 +49,7 @@ import { SummaryDialogs } from './modern/SummaryDialogs';
 import { ShareCodeDialog } from '../Home/modern/ShareCodeDialog';
 import type { EventShareCodes } from '../../utils/shareCodes';
 import { PhoneInput } from '../../components/PhoneInput';
+import { AppSwitch } from '../../components/AppSwitch';
 
 export default function EventDetailScreen() {
   const navigation = useNavigation();
@@ -4281,7 +4266,7 @@ export default function EventDetailScreen() {
                           ${payment.amount.toFixed(2)} {event?.currency || 'USD'}
                         </Text>
                       </View>
-                      <Switch
+                      <AppSwitch
                         value={payment.isConfirmed || false}
                         onValueChange={() => handleTogglePayment(payment.id, payment.isConfirmed || false)}
                         trackColor={{ false: theme.colors.outline, true: theme.colors.success }}

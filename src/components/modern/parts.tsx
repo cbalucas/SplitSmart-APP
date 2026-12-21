@@ -1,9 +1,10 @@
 import React from 'react';
-import { View, Text, Image, ImageSourcePropType, TouchableOpacity, Switch, StyleSheet } from 'react-native';
+import { View, Text, Image, ImageSourcePropType, TouchableOpacity, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { type } from '../../design/typography';
 import { PopupDialog } from './PopupDialog';
+import { AppSwitch } from '../AppSwitch';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 
@@ -74,7 +75,7 @@ export const Row: React.FC<RowProps> = ({ icon, image, label, hint, value, check
       {isSwitch ? (
         // El toque lo maneja la fila: el Switch solo muestra el estado
         <View pointerEvents="none">
-          <Switch value={checked} trackColor={{ false: theme.colors.outline, true: theme.colors.primary }} />
+          <AppSwitch value={checked} trackColor={{ false: theme.colors.outline, true: theme.colors.primary }} />
         </View>
       ) : (
         <>

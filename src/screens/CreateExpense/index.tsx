@@ -1,20 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  ViewStyle,
-  TextStyle,
-  BackHandler,
-  Image,
-  Platform,
-  KeyboardAvoidingView,
-  Switch,
-  TextInput,
-  Modal
-} from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, ViewStyle, TextStyle, BackHandler, Image, Platform, KeyboardAvoidingView, TextInput, Modal } from 'react-native';
 import TutorialOverlay from '../../components/TutorialOverlay';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import * as ImagePicker from 'expo-image-picker';
@@ -56,6 +41,7 @@ import { useDesign } from '../../design/designFlag';
 import { ModernExpenseView } from './modern/ModernExpenseView';
 import { suggestCategory } from '../../utils/suggestCategory';
 import { byName } from '../../utils/sortByName';
+import { AppSwitch } from '../../components/AppSwitch';
 
 const CreateExpenseScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -1451,7 +1437,7 @@ const CreateExpenseScreen: React.FC = () => {
                   {t.multiplePayersCard.toggleSubtitle}
                 </Text>
               </View>
-              <Switch
+              <AppSwitch
                 value={isMultiplePayers}
                 onValueChange={handleToggleMultiplePayers}
                 trackColor={{ false: theme.colors.surfaceVariant, true: theme.colors.primary + '66' }}

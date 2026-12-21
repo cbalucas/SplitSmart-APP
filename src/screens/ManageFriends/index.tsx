@@ -1,14 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  FlatList,
-  TouchableOpacity,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  Switch
-} from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -32,6 +23,7 @@ import { useDesign } from '../../design/designFlag';
 import { ModernFriendsView } from './modern/ModernFriendsView';
 import { modernStrings } from './modern/strings';
 import { PhoneInput } from '../../components/PhoneInput';
+import { AppSwitch } from '../../components/AppSwitch';
 
 interface NameValidation {
   isValid: boolean;
@@ -704,7 +696,7 @@ const ManageFriendsScreen: React.FC = () => {
                     <Text style={{ fontSize: 12, color: theme.colors.onSurfaceVariant }}>{newFriend.is_public ? t.form.visibilityPublicDesc || 'Visible para todos los usuarios' : t.form.visibilityPrivateDesc || 'Solo visible para vos'}</Text>
                   </View>
                 </View>
-                <Switch
+                <AppSwitch
                   value={newFriend.is_public}
                   onValueChange={(val) => setNewFriend(prev => ({ ...prev, is_public: val }))}
                   trackColor={{ false: theme.colors.outline, true: theme.colors.primary }}

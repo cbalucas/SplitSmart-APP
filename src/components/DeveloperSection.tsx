@@ -1,11 +1,12 @@
 /** Perfil → Desarrollo: solo para el usuario de desarrollo. No se traduce. */
 import React, { useState } from 'react';
-import { View, Text, Switch, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { type } from '../design/typography';
 import { FEATURE_FLAGS, FeatureFlag, isDeveloper, useFlag, setFlag } from '../design/featureFlags';
+import { AppSwitch } from './AppSwitch';
 
 const FlagRow: React.FC<{ flag: FeatureFlag }> = ({ flag }) => {
   const { theme } = useTheme();
@@ -18,7 +19,7 @@ const FlagRow: React.FC<{ flag: FeatureFlag }> = ({ flag }) => {
           {flag.available ? flag.description : 'No hay una versión de prueba disponible'}
         </Text>
       </View>
-      <Switch value={value} disabled={!flag.available} onValueChange={next => setFlag(flag.key, next)} />
+      <AppSwitch value={value} disabled={!flag.available} onValueChange={next => setFlag(flag.key, next)} />
     </View>
   );
 };

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, FlatList, ScrollView, TouchableOpacity, BackHandler, StyleSheet, Switch } from 'react-native';
+import { View, Text, FlatList, ScrollView, TouchableOpacity, BackHandler, StyleSheet } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
 import { useLanguage } from '../../../context/LanguageContext';
@@ -13,6 +13,7 @@ import { ManageFriendsLanguage } from '../language';
 import { NewFriendData } from '../types';
 import { modernStrings } from './strings';
 import { PhoneInput } from '../../../components/PhoneInput';
+import { AppSwitch } from '../../../components/AppSwitch';
 
 export type FriendFilter = 'all' | 'own' | 'public' | 'private';
 
@@ -307,7 +308,7 @@ export const ModernFriendsView: React.FC<Props> = (props) => {
             </View>
             {/* El toque lo maneja la tarjeta: el Switch solo muestra el estado */}
             <View pointerEvents="none">
-              <Switch value={form.is_public} trackColor={{ false: theme.colors.outline, true: theme.colors.primary }} />
+              <AppSwitch value={form.is_public} trackColor={{ false: theme.colors.outline, true: theme.colors.primary }} />
             </View>
           </TouchableOpacity>
 

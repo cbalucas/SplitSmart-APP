@@ -1,6 +1,6 @@
 /** Inicio con resumen (en prueba, flag "newDesign"): saldos, eventos activos, pagos pendientes y accesos rápidos. */
 import React, { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, Image, Switch, RefreshControl, StyleSheet, Linking, Platform } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, Image, RefreshControl, StyleSheet, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
@@ -20,6 +20,7 @@ import { dashboardStrings } from './strings';
 import { EventTitle } from './EventTitle';
 import { PendingPayments } from './PendingPayments';
 import { PopupDialog, PopupBlock, PopupText } from '../../../components/modern/PopupDialog';
+import { AppSwitch } from '../../../components/AppSwitch';
 
 export const LAST_EVENT_KEY = 'splitsmart_last_event';
 
@@ -287,7 +288,7 @@ export const DashboardView: React.FC<Props> = (props) => {
       <View style={card}>
         <View style={styles.row}>
           <Text style={[styles.body, styles.flex, primaryText]}>{s.openDirect}</Text>
-          <Switch value={props.openDirect} onValueChange={props.onOpenDirect} accessibilityLabel={s.openDirect} />
+          <AppSwitch value={props.openDirect} onValueChange={props.onOpenDirect} accessibilityLabel={s.openDirect} />
         </View>
         {events.length > 0 ? <View style={styles.row}>{button(s.seeAllEvents, props.onShowActive, true)}</View> : null}
       </View>

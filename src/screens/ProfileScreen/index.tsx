@@ -1,19 +1,5 @@
 ﻿import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
-  StyleSheet,
-  Switch,
-  Modal,
-  TextInput,
-  Image,
-  Pressable,
-  Linking,
-  KeyboardAvoidingView,
-  Platform,
-} from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, StyleSheet, Modal, TextInput, Image, Pressable, Linking, KeyboardAvoidingView, Platform } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import * as DocumentPicker from 'expo-document-picker';
 import * as FileSystem from 'expo-file-system/legacy';
@@ -52,6 +38,7 @@ import { ModernProfileView } from './modern/ModernProfileView';
 
 import Constants from 'expo-constants';
 import { PhoneInput } from '../../components/PhoneInput';
+import { AppSwitch } from '../../components/AppSwitch';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const appVersion: string = require('../../../app.json').expo?.version ?? require('../../../app.json').version ?? '0.0.0';
 
@@ -145,7 +132,7 @@ const SettingItem: React.FC<SettingItemProps> = ({
       </View>
       <View style={styles.settingAction}>
         {type === 'switch' && (
-          <Switch
+          <AppSwitch
             value={value as boolean}
             onValueChange={onValueChange}
             trackColor={{ false: theme.colors.outline, true: theme.colors.primary }}
@@ -2267,7 +2254,7 @@ const ProfileScreen: React.FC = () => {
             </View>
             {/* El toque lo maneja la fila: el Switch solo muestra el estado */}
             <View pointerEvents="none">
-              <Switch value={deleteIncludeUsers} trackColor={{ false: theme.colors.outline, true: theme.colors.error }} />
+              <AppSwitch value={deleteIncludeUsers} trackColor={{ false: theme.colors.outline, true: theme.colors.error }} />
             </View>
           </TouchableOpacity>
         </PopupBlock>
