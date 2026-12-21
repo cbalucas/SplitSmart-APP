@@ -21,3 +21,6 @@ dist/
 
 # Builds generados
 app_aab_apk/
+
+# Archivos temporales de compilación del módulo del ícono de temporada
+modules/seasonal-icon/android/.gradle/
