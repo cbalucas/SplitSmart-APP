@@ -93,8 +93,9 @@ const styles = StyleSheet.create({
   card: { width: '100%', maxWidth: 420, maxHeight: '90%', borderRadius: 24, borderWidth: 1, padding: 18, gap: 14 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  scroll: { flexGrow: 0, flexShrink: 1 },
-  content: { gap: 14 },
+  // La barra de desplazamiento va sobre el margen de la tarjeta, no sobre los valores
+  scroll: { flexGrow: 0, flexShrink: 1, marginRight: -12 },
+  content: { gap: 14, paddingRight: 12 },
   block: { borderTopWidth: 1, paddingTop: 10, gap: 6 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 4 },
   flex: { flex: 1 },

@@ -244,6 +244,7 @@ const ProfileScreen: React.FC = () => {
   const [showSupportModal, setShowSupportModal] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
   const [showDatabaseStatsModal, setShowDatabaseStatsModal] = useState(false);
+  const [showUserStatsModal, setShowUserStatsModal] = useState(false);
   const [showErrorGuideModal, setShowErrorGuideModal] = useState(false);
   const [showDeleteDataModal, setShowDeleteDataModal] = useState(false);
   const [deleteIncludeUsers, setDeleteIncludeUsers] = useState(false);
@@ -1370,7 +1371,7 @@ const ProfileScreen: React.FC = () => {
       />
       </View>
 
-      <DeveloperSection />
+      <DeveloperSection onDatabaseStats={handleShowDatabaseStats} />
 
       {isModern ? (
         <ModernProfileView
@@ -1403,7 +1404,7 @@ const ProfileScreen: React.FC = () => {
           onExport={handleExportData}
           onImport={handleImportData}
           onCheckIntegrity={handleCheckIntegrity}
-          onDatabaseStats={handleShowDatabaseStats}
+          onDatabaseStats={() => setShowUserStatsModal(true)}
           onClearData={handleClearData}
           onDeleteAccount={handleDeleteAccount}
           onSupport={() => setShowSupportModal(true)}
@@ -1871,7 +1872,7 @@ const ProfileScreen: React.FC = () => {
         <ProfileSection title={t('profile.dataBackup')} icon="database" onPress={closeAutoLogoutDropdown} collapsible isOpen={openSection === 'dataBackup'} onToggle={() => toggleSection('dataBackup')}>
           {/* Fila 1: Estadísticas + Eliminar */}
           <View style={[styles.statsGrid, { marginBottom: 10 }]}>
-            <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: theme.colors.slate }]} onPress={handleShowDatabaseStats}>
+            <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: theme.colors.slate }]} onPress={() => setShowUserStatsModal(true)}>
               <MaterialCommunityIcons name="chart-bar" size={22} color={theme.colors.slate} />
               <Text style={styles.infoNavCardTitle}>{t('profile.dataStats')}</Text>
             </TouchableOpacity>
@@ -2099,39 +2100,52 @@ const ProfileScreen: React.FC = () => {
         <PopupText muted>{t('profile.about.copyright')}{`\n`}{t('profile.about.madeWith')}</PopupText>
       </PopupDialog>
 
-      {/* Modal Estadísticas de la Base de Datos */}
-      <PopupDialog visible={showDatabaseStatsModal} title={t('profile.dataStats')} icon="chart-bar" onClose={() => setShowDatabaseStatsModal(false)}>
-        {databaseStats ? (() => {
+      {/* Estadísticas del usuario */}
+      <PopupDialog visible={showUserStatsModal} title={t('profile.dataStats')} icon="chart-bar" onClose={() => setShowUserStatsModal(false)}>
+        {(() => {
           let avg = '—';
-          if (events.length > 0) {
-            const dates = events
-              .map(e => new Date((e as any).createdAt || (e as any).created_at || Date.now()).getTime())
-              .filter(ms => !isNaN(ms));
-            if (dates.length > 0) {
-              const oldest = new Date(Math.min(...dates));
-              const now = new Date();
-              const months = Math.max(1, (now.getFullYear() - oldest.getFullYear()) * 12 + (now.getMonth() - oldest.getMonth()) + 1);
-              avg = (events.length / months).toFixed(1);
-            }
+          const dates = events
+            .map(e => new Date((e as any).createdAt || (e as any).created_at || Date.now()).getTime())
+            .filter(ms => !isNaN(ms));
+          if (dates.length > 0) {
+            const oldest = new Date(Math.min(...dates));
+            const now = new Date();
+            const months = Math.max(1, (now.getFullYear() - oldest.getFullYear()) * 12 + (now.getMonth() - oldest.getMonth()) + 1);
+            avg = (events.length / months).toFixed(1);
           }
+          const eventIds = new Set(events.map(e => e.id));
           return (
-            <>
-              <PopupBlock>
-                <PopupRow icon="format-list-numbered" label="Registros" value={databaseStats.totalRecords.toLocaleString()} />
-                <PopupRow icon="account-multiple" label="Usuarios" value={String(databaseStats.tables['users'] || 0)} />
-                <PopupRow icon="chart-timeline-variant" label="Eventos por mes" value={avg} />
-              </PopupBlock>
-              <PopupBlock>
-                <PopupRow icon="database" label="Tamaño de la base de datos" value={databaseStats.databaseSize} />
-                <PopupRow
-                  icon="harddisk"
-                  label={deviceStorage ? `Libres de ${deviceStorage.total} (${deviceStorage.freePercent}%)` : 'Espacio en dispositivo'}
-                  value={deviceStorage ? deviceStorage.free : 'No disponible'}
-                />
-              </PopupBlock>
-            </>
+            <PopupBlock>
+              <PopupRow icon="calendar-multiple" label={t('profile.dataStats.events')} value={String(stats.totalEvents)} />
+              <PopupRow icon="receipt" label={t('profile.dataStats.expenses')} value={String(expenses.filter(x => eventIds.has(x.eventId)).length)} />
+              <PopupRow icon="account-multiple" label={t('profile.dataStats.friends')} value={String(stats.friendsCount)} />
+              <PopupRow icon="chart-timeline-variant" label={t('profile.dataStats.perMonth')} value={avg} />
+            </PopupBlock>
           );
-        })() : <PopupText muted>Cargando estadísticas...</PopupText>}
+        })()}
+      </PopupDialog>
+
+      {/* Modal Estadísticas de la Base de Datos (solo desarrollo) */}
+      <PopupDialog visible={showDatabaseStatsModal} title="Base de datos local" icon="database" onClose={() => setShowDatabaseStatsModal(false)}>
+        {databaseStats ? (
+          <>
+            <PopupText muted>Datos guardados: lo sincronizado con la nube más lo que existe local.</PopupText>
+            <PopupBlock>
+              <PopupRow icon="format-list-numbered" label="Registros" value={databaseStats.totalRecords.toLocaleString()} />
+              <PopupRow icon="database" label="Tamaño de la base de datos" value={databaseStats.databaseSize} />
+              <PopupRow
+                icon="harddisk"
+                label={deviceStorage ? `Libres de ${deviceStorage.total} (${deviceStorage.freePercent}%)` : 'Espacio en dispositivo'}
+                value={deviceStorage ? deviceStorage.free : 'No disponible'}
+              />
+            </PopupBlock>
+            <PopupBlock title="Registros por tabla">
+              {Object.entries(databaseStats.tables).map(([table, count]) => (
+                <PopupRow key={table} icon="table" label={table} value={String(count)} />
+              ))}
+            </PopupBlock>
+          </>
+        ) : <PopupText muted>Cargando estadísticas...</PopupText>}
       </PopupDialog>
 
       {/* Modal Términos de Servicio */}

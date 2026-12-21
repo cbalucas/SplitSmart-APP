@@ -267,11 +267,32 @@ export class SupabaseSyncService implements ISyncService {
       }
 
       // Conjunto combinado de eventos cuyos registros hijos se suben.
-      const userEventIds: string[] = [...ownedEventIds, ...sharedEditorEventIds];
+      const localEventIds: string[] = [...ownedEventIds, ...sharedEditorEventIds];
 
-      if (userEventIds.length === 0) {
+      if (localEventIds.length === 0) {
         console.log('✅ SyncPush: sin eventos, fin de push');
         return { success: pushErrors.length === 0, pushed, pulled: 0, conflicts: 0, error: pushErrors.length ? pushErrors.join(' | ') : undefined };
+      }
+
+      // Un evento borrado desde otro dispositivo (o compartido ya revocado) sigue en este
+      // teléfono. Subir sus hijos lo rechaza RLS y, como van en un lote, trababa los de
+      // todos los demás eventos.
+      const writable = await this._writableEventIds(localEventIds, userId);
+      const userEventIds = writable ? localEventIds.filter(id => writable.has(id)) : localEventIds;
+      const blockedIds = writable ? localEventIds.filter(id => !writable.has(id)) : [];
+      if (blockedIds.length > 0) {
+        console.warn('⚠️ SyncPush: eventos sin permiso de escritura en la nube:', blockedIds);
+        // Solo se avisa si hay algo cargado por el usuario; las liquidaciones sin pagar
+        // se recalculan solas.
+        const blocked: any[] = await db.getAllAsync(
+          `SELECT name FROM events e WHERE e.id IN (${blockedIds.map(() => '?').join(',')})
+             AND (EXISTS (SELECT 1 FROM expenses x WHERE x.event_id = e.id AND x.sync_status = 'pending')
+               OR EXISTS (SELECT 1 FROM settlements st WHERE st.event_id = e.id AND st.sync_status = 'pending' AND st.is_paid = 1))`,
+          blockedIds
+        );
+        if (blocked.length > 0) {
+          pushErrors.push(`No se pueden subir los cambios de ${blocked.map(e => `"${e.name}"`).join(', ')}: el evento ya no está en la nube o no tenés permiso para editarlo.`);
+        }
       }
 
       const eventPlaceholders = userEventIds.map(() => '?').join(',');
@@ -1365,6 +1386,31 @@ export class SupabaseSyncService implements ISyncService {
     }
   }
 
+  // ─── Helper: eventos cuyos registros la nube permite escribir ─────────────
+  // Replica user_can_edit_event (creador, participante vinculado o colaborador
+  // editor). Devuelve null si no se pudo consultar: se sube todo, como siempre.
+  private async _writableEventIds(ids: string[], userId: string): Promise<Set<string> | null> {
+    if (ids.length === 0) return new Set();
+    try {
+      const result = new Set<string>();
+      const add = (res: { data: any[] | null; error: any }, column: string) => {
+        if (res.error) throw new Error(res.error.message);
+        (res.data || []).forEach((r: any) => result.add(r[column]));
+      };
+      add(await supabase.from('events').select('id').eq('creator_id', userId), 'id');
+      add(await supabase.from('event_collaborators').select('event_id').eq('user_id', userId).eq('role', 'editor'), 'event_id');
+      const mine = await supabase.from('participants').select('id').eq('user_id', userId);
+      if (mine.error) throw new Error(mine.error.message);
+      if (mine.data && mine.data.length > 0) {
+        add(await supabase.from('event_participants').select('event_id').in('participant_id', mine.data.map((p: any) => p.id)), 'event_id');
+      }
+      return result;
+    } catch (e: any) {
+      console.warn('⚠️ No se pudieron consultar los permisos de eventos:', e?.message);
+      return null;
+    }
+  }
+
   // ─── Helper: qué ids ya existen en una tabla de Supabase (guardia FK) ─────
   // Se usa para no subir hijos cuyo padre aún no está en la nube (evita violar
   // FKs como expenses.payer_id / splits.expense_id / settlements.*_participant_id).
@@ -1811,7 +1857,9 @@ export class SupabaseSyncService implements ISyncService {
         }
       }
 
-      const userEventIds = [...ownEventIds, ...sharedEditorEvents.map((e) => e.id)];
+      const localEventIds = [...ownEventIds, ...sharedEditorEvents.map((e) => e.id)];
+      const writable = await this._writableEventIds(localEventIds, userId);
+      const userEventIds = writable ? localEventIds.filter((id) => writable.has(id)) : localEventIds;
       if (userEventIds.length === 0) {
         // Aún así intentamos subir los amigos del usuario (pueden no tener eventos)
         const friendsOnly = await this._pushWebFriendsOnly(db, userId, localIds, stamps, ledger);

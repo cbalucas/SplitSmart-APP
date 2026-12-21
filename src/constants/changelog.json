@@ -1,5 +1,24 @@
 [
   {
+    "version": "2.1.3",
+    "date": "21 de diciembre de 2026",
+    "sections": [
+      {
+        "title": "✨ Mejoras",
+        "items": [
+          "Estadísticas de datos: muestran tus eventos, gastos, amigos y eventos por mes."
+        ]
+      },
+      {
+        "title": "🔧 Correcciones",
+        "items": [
+          "Sincronización: un evento que ya no está en la nube, o sin permiso para editar, no frena más la subida de los demás.",
+          "Ventanas emergentes: la barra de desplazamiento ya no tapa los números."
+        ]
+      }
+    ]
+  },
+  {
     "version": "2.1.2",
     "date": "17 de diciembre de 2026",
     "sections": [

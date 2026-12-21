@@ -2,6 +2,24 @@
 
 ---
 
+## [2.1.3] — 21 de diciembre de 2026
+
+### ✨ Mejoras
+- **Estadísticas de datos**: muestran tus eventos, gastos, amigos y eventos por mes.
+
+### 🔧 Correcciones
+- **Sincronización**: un evento que ya no está en la nube, o sin permiso para editar, no frena más la subida de los demás.
+- **Ventanas emergentes**: la barra de desplazamiento ya no tapa los números.
+
+### 🛠️ Desarrollo
+- Las estadísticas de la base de datos local, con registros por tabla, pasan a Perfil → Desarrollo.
+
+### 🔢 Versiones
+- **versionCode**: 39 → 40
+- **versionName**: `"2.1.2"` → `"2.1.3"`
+
+---
+
 ## [2.1.2] — 17 de diciembre de 2026
 
 ### 🚀 Novedades

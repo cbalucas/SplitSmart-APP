@@ -6,14 +6,15 @@
 
 ---
 
-## 🗂️ Versión en desarrollo: v2.1.3
+## 🗂️ Versión en desarrollo: v2.1.4
 
-> Cambios realizados después del build de v2.1.2
+> Cambios realizados después del build de v2.1.3
 
 _(ninguno aún)_
 
 ### ⏳ Pendiente
 
+- Confirmar en producción que la 2.1.3 resuelve el error de sincronización de liquidaciones.
 - La exportación no incluye actividades de Organización, plantillas, preferencias ni imágenes.
 - Probar en un dispositivo: importación completa, íconos de temporada, códigos para compartir y dejar de compartir con dos cuentas.
 - Los íconos de temporada y el de DEV no usan las últimas imágenes originales.

@@ -23,7 +23,7 @@ const FlagRow: React.FC<{ flag: FeatureFlag }> = ({ flag }) => {
   );
 };
 
-export const DeveloperSection: React.FC = () => {
+export const DeveloperSection: React.FC<{ onDatabaseStats: () => void }> = ({ onDatabaseStats }) => {
   const { user } = useAuth();
   const { theme } = useTheme();
   const [open, setOpen] = useState(false);
@@ -38,9 +38,18 @@ export const DeveloperSection: React.FC = () => {
         <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={theme.colors.onSurfaceVariant} />
       </TouchableOpacity>
       {open ? (
-        flags.length === 0
-          ? <Text style={[styles.detail, styles.empty, { color: theme.colors.onSurfaceVariant }]}>No hay funciones en prueba.</Text>
-          : flags.map(flag => <FlagRow key={flag.key} flag={flag} />)
+        <>
+          <TouchableOpacity style={styles.row} onPress={onDatabaseStats} accessibilityRole="button">
+            <View style={styles.flex}>
+              <Text style={[styles.body, { color: theme.colors.onSurface }]}>Estadísticas de la base de datos</Text>
+              <Text style={[styles.detail, { color: theme.colors.onSurfaceVariant }]}>Registros por tabla y tamaño</Text>
+            </View>
+            <MaterialCommunityIcons name="chevron-right" size={20} color={theme.colors.onSurfaceVariant} />
+          </TouchableOpacity>
+          {flags.length === 0
+            ? <Text style={[styles.detail, styles.empty, { color: theme.colors.onSurfaceVariant }]}>No hay funciones en prueba.</Text>
+            : flags.map(flag => <FlagRow key={flag.key} flag={flag} />)}
+        </>
       ) : null}
     </View>
   );
