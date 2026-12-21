@@ -82,6 +82,7 @@ const HomeScreen: React.FC = () => {
   const hasDashboard = useFlag('newDesign') && isModern;
   const [homeView, setHomeView] = useState<'dashboard' | 'events' | null>(null);
   const [openDirect, setOpenDirect] = useState(false);
+  const [dashboardTour, setDashboardTour] = useState(0);
   const openDirectKey = `splitsmart_home_open_events:${user?.id}`;
   // El ícono de la app en la barra superior pide volver al resumen
   const summaryRequest = (useRoute().params as { summary?: number } | undefined)?.summary;
@@ -836,7 +837,7 @@ const HomeScreen: React.FC = () => {
           useDynamicColors={true}
           showThemeToggle={true}
           showLanguageSelector={true}
-          showHelp={homeView !== 'dashboard'}
+          showHelp
           showLogout={true}
           additionalRightElements={<SyncStatusIndicator variant="icon" size={22} color={modernShell ? undefined : '#FFFFFF'} />}
           overflowBeforeItems={[
@@ -844,7 +845,11 @@ const HomeScreen: React.FC = () => {
             { icon: 'qrcode-scan', label: t.qr.joinButton, onPress: handleJoin, disabled: !isOnlineUser },
           ]}
           elevation={true}
-          onHelpPress={() => { setTourStep(0); setTourVisible(true); }}
+          onHelpPress={() => {
+            if (hasDashboard && homeView === 'dashboard') { setDashboardTour(n => n + 1); return; }
+            setTourStep(0);
+            setTourVisible(true);
+          }}
         />
       </View>
       
@@ -866,6 +871,7 @@ const HomeScreen: React.FC = () => {
             onFriends={handleManageFriends}
             onJoin={handleJoin}
             onProfile={handleProfilePress}
+            tourRequest={dashboardTour}
           />
         ) : isModern ? (
           <>

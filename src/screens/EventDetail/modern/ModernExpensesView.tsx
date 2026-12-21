@@ -133,8 +133,8 @@ export const ModernExpensesView: React.FC<Props> = props => {
 
           {total === 0 ? (
             <View style={[styles.card, styles.empty, card]}>
-              <View style={[styles.emptyIcon, { backgroundColor: EXPENSES_COLOR + '22' }]}>
-                <MaterialCommunityIcons name="receipt" size={28} color={EXPENSES_COLOR} />
+              <View style={[styles.emptyIcon, { backgroundColor: EXPENSES_COLOR }]}>
+                <MaterialCommunityIcons name="cash-multiple" size={28} color="#FFFFFF" />
               </View>
               <Text style={[styles.body, styles.centered, { color: text }]}>{t('expenses.noExpenses')}</Text>
               {props.hasParticipants ? (

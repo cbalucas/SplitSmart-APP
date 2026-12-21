@@ -399,6 +399,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
 
   async deleteEvent(id: string): Promise<void> {
     const db = this._db();
+    for (const activity of await this.getActivitiesByEvent(id)) await this.deleteActivity(activity.id);
     // cascade manual
     await db.delete('events', id);
     await this._recordDeletion('events', id);

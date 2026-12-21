@@ -235,7 +235,7 @@ const ProfileScreen: React.FC = () => {
   const [showErrorGuideModal, setShowErrorGuideModal] = useState(false);
   const [showDeleteDataModal, setShowDeleteDataModal] = useState(false);
   const [deleteIncludeUsers, setDeleteIncludeUsers] = useState(false);
-  const [selectedErrorScreen, setSelectedErrorScreen] = useState<{ title: string; icon: string; color: string; errors: { title: string; desc: string }[] } | null>(null);
+  const [selectedErrorScreen, setSelectedErrorScreen] = useState<{ title: string; icon: string; color: string; errors: { title: string; desc: string; level?: ErrorLevel; icon?: string }[]; key?: string } | null>(null);
   const [versionInfo, setVersionInfo] = useState<RemoteVersionInfo | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [versionChecked, setVersionChecked] = useState(false);
@@ -1165,60 +1165,96 @@ const ProfileScreen: React.FC = () => {
 
 
 
-  const ERROR_SCREENS: { key: string; title: string; icon: string; color: string; errors: { title: string; desc: string }[] }[] = [
+  // OK / advertencia / error: ícono (las nubes del indicador de sincronización) y color de cada título de la guía
+  type ErrorLevel = 'ok' | 'warning' | 'error';
+  type LevelLook = Record<ErrorLevel, { icon: string; color: 'success' | 'warning' | 'error'; label: string }>;
+  const ERROR_LEVELS: LevelLook = {
+    ok: { icon: 'check-circle', color: 'success', label: 'Correcto' },
+    warning: { icon: 'alert', color: 'warning', label: 'Advertencia' },
+    error: { icon: 'close-circle', color: 'error', label: 'Error' },
+  };
+  const CLOUD_LEVELS: LevelLook = {
+    ok: { icon: 'cloud-check-outline', color: 'success', label: 'Correcto' },
+    warning: { icon: 'cloud-off-outline', color: 'warning', label: 'Advertencia' },
+    error: { icon: 'cloud-alert-outline', color: 'error', label: 'Error' },
+  };
+
+  const ERROR_SCREENS: { key: string; title: string; icon: string; color: string; errors: { title: string; desc: string; level?: ErrorLevel; icon?: string }[] }[] = [
     { key: 'login', title: 'Inicio de Sesión', icon: 'login', color: '#E91E63', errors: [
-      { title: 'Credencial requerida', desc: 'No ingresaste usuario o email antes de tocar Ingresar.' },
-      { title: 'Credenciales inválidas', desc: 'El usuario/email o contraseña no coinciden con ninguna cuenta.' },
+      { level: 'warning', title: 'Credencial requerida', desc: 'No ingresaste usuario o email antes de tocar Ingresar.' },
+      { level: 'error', title: 'Credenciales inválidas', desc: 'El usuario/email o contraseña no coinciden con ninguna cuenta.' },
     ]},
     { key: 'register', title: 'Registro', icon: 'account-plus', color: '#4CAF50', errors: [
-      { title: 'Campos requeridos', desc: 'Hay campos obligatorios vacíos en el formulario de registro.' },
-      { title: 'Usuario ya existe', desc: 'El nombre de usuario ingresado ya está en uso por otra cuenta.' },
-      { title: 'Email ya existe', desc: 'El email ingresado ya está registrado en otra cuenta.' },
-      { title: 'Error al crear cuenta', desc: 'Fallo interno al guardar el nuevo usuario en la base de datos.' },
+      { level: 'warning', title: 'Campos requeridos', desc: 'Hay campos obligatorios vacíos en el formulario de registro.' },
+      { level: 'warning', title: 'Usuario ya existe', desc: 'El nombre de usuario ingresado ya está en uso por otra cuenta.' },
+      { level: 'warning', title: 'Email ya existe', desc: 'El email ingresado ya está registrado en otra cuenta.' },
+      { level: 'error', title: 'Error al crear cuenta', desc: 'Fallo interno al guardar el nuevo usuario en la base de datos.' },
     ]},
     { key: 'recover', title: 'Recuperar Contraseña', icon: 'lock-reset', color: '#FF9800', errors: [
-      { title: 'Credencial requerida', desc: 'No ingresaste usuario o email antes de buscar la cuenta.' },
-      { title: 'Usuario no encontrado', desc: 'No existe ninguna cuenta con ese usuario o email.' },
+      { level: 'warning', title: 'Credencial requerida', desc: 'No ingresaste usuario o email antes de buscar la cuenta.' },
+      { level: 'error', title: 'Usuario no encontrado', desc: 'No existe ninguna cuenta con ese usuario o email.' },
     ]},
     { key: 'profile', title: 'Mi Perfil', icon: 'account-circle', color: '#2196F3', errors: [
-      { title: 'Campos requeridos', desc: 'Falta completar campos obligatorios del perfil (nombre, etc.).' },
-      { title: 'Email inválido', desc: 'El formato del email ingresado no es válido (ej: sin @).' },
-      { title: 'Teléfono inválido', desc: 'El teléfono debe tener hasta 16 dígitos con + opcional al inicio.' },
-      { title: 'Permiso de cámara requerido', desc: 'Se denegó el permiso de acceso a la cámara del dispositivo.' },
-      { title: 'Error al guardar perfil', desc: 'No se pudo escribir el perfil actualizado en la base de datos.' },
-      { title: 'Error al exportar datos', desc: 'Fallo al generar o guardar el archivo de copia de seguridad.' },
-      { title: 'Formato de importación inválido', desc: 'El archivo seleccionado no es una exportación válida de SplitSmart.' },
-      { title: 'Error al eliminar datos', desc: 'Fallo al limpiar la base de datos local del dispositivo.' },
-      { title: 'Contraseña incorrecta', desc: 'La contraseña actual ingresada no coincide con la guardada.' },
-      { title: 'Contraseña muy corta', desc: 'La nueva contraseña debe tener al menos 6 caracteres.' },
+      { level: 'warning', title: 'Campos requeridos', desc: 'Falta completar campos obligatorios del perfil (nombre, etc.).' },
+      { level: 'warning', title: 'Email inválido', desc: 'El formato del email ingresado no es válido (ej: sin @).' },
+      { level: 'warning', title: 'Teléfono inválido', desc: 'El teléfono debe tener hasta 16 dígitos con + opcional al inicio.' },
+      { level: 'warning', title: 'Permiso de cámara requerido', desc: 'Se denegó el permiso de acceso a la cámara del dispositivo.' },
+      { level: 'error', title: 'Error al guardar perfil', desc: 'No se pudo escribir el perfil actualizado en la base de datos.' },
+      { level: 'error', title: 'Error al exportar datos', desc: 'Fallo al generar o guardar el archivo de copia de seguridad.' },
+      { level: 'error', title: 'Formato de importación inválido', desc: 'El archivo seleccionado no es una exportación válida de SplitSmart.' },
+      { level: 'error', title: 'Error al eliminar datos', desc: 'Fallo al limpiar la base de datos local del dispositivo.' },
+      { level: 'error', title: 'Contraseña incorrecta', desc: 'La contraseña actual ingresada no coincide con la guardada.' },
+      { level: 'warning', title: 'Contraseña muy corta', desc: 'La nueva contraseña debe tener al menos 6 caracteres.' },
     ]},
     { key: 'eventDetail', title: 'Detalle de Evento', icon: 'calendar-check', color: theme.colors.violet, errors: [
-      { title: 'Evento no editable', desc: 'Solo se pueden agregar/editar/eliminar gastos y participantes en eventos activos.' },
-      { title: 'Nombre requerido', desc: 'Se intentó guardar un participante sin ingresar nombre.' },
-      { title: 'Error al eliminar gasto', desc: 'No se pudo eliminar el gasto seleccionado de la base de datos.' },
-      { title: 'Error al actualizar participante', desc: 'No se pudo guardar el nombre editado del participante.' },
-      { title: 'Error al eliminar participante', desc: 'No se pudo quitar el participante del evento.' },
-      { title: 'Consolidación no encontrada', desc: 'Se intentó aplicar una consolidación que ya no existe.' },
-      { title: 'Error al cambiar estado de pago', desc: 'No se pudo registrar el pago/deuda del participante.' },
-      { title: 'Compartir no disponible', desc: 'WhatsApp no está instalado; el resumen se copió al portapapeles.' },
+      { level: 'warning', title: 'Evento no editable', desc: 'Solo se pueden agregar/editar/eliminar gastos y participantes en eventos activos.' },
+      { level: 'warning', title: 'Nombre requerido', desc: 'Se intentó guardar un participante sin ingresar nombre.' },
+      { level: 'error', title: 'Error al eliminar gasto', desc: 'No se pudo eliminar el gasto seleccionado de la base de datos.' },
+      { level: 'error', title: 'Error al actualizar participante', desc: 'No se pudo guardar el nombre editado del participante.' },
+      { level: 'error', title: 'Error al eliminar participante', desc: 'No se pudo quitar el participante del evento.' },
+      { level: 'error', title: 'Consolidación no encontrada', desc: 'Se intentó aplicar una consolidación que ya no existe.' },
+      { level: 'error', title: 'Error al cambiar estado de pago', desc: 'No se pudo registrar el pago/deuda del participante.' },
+      { level: 'warning', title: 'Compartir no disponible', desc: 'WhatsApp no está instalado; el resumen se copió al portapapeles.' },
     ]},
     { key: 'addParticipants', title: 'Agregar Participantes', icon: 'account-group', color: theme.colors.slate, errors: [
-      { title: 'Seleccionar al menos uno', desc: 'En la pestaña Amigos, debés seleccionar al menos un amigo antes de agregar.' },
-      { title: 'Nombre duplicado en evento', desc: 'Ya existe un participante con ese nombre en este evento.' },
-      { title: 'Nombre duplicado en amigos', desc: 'Ya existe un amigo guardado con ese nombre exacto.' },
-      { title: 'Teléfono inválido', desc: 'El teléfono ingresado no tiene el formato correcto (hasta 16 dígitos).' },
-      { title: 'Email inválido', desc: 'El email ingresado no tiene el formato correcto.' },
-      { title: 'Rango numérico inválido', desc: 'La cantidad de participantes genéricos debe ser entre 1 y 50.' },
-      { title: 'Modo masivo restringido', desc: 'El evento tiene gastos registrados; no se pueden agregar participantes en forma masiva.' },
+      { level: 'warning', title: 'Seleccionar al menos uno', desc: 'En la pestaña Amigos, debés seleccionar al menos un amigo antes de agregar.' },
+      { level: 'warning', title: 'Nombre duplicado en evento', desc: 'Ya existe un participante con ese nombre en este evento.' },
+      { level: 'warning', title: 'Nombre duplicado en amigos', desc: 'Ya existe un amigo guardado con ese nombre exacto.' },
+      { level: 'warning', title: 'Teléfono inválido', desc: 'El teléfono ingresado no tiene el formato correcto (hasta 16 dígitos).' },
+      { level: 'warning', title: 'Email inválido', desc: 'El email ingresado no tiene el formato correcto.' },
+      { level: 'warning', title: 'Rango numérico inválido', desc: 'La cantidad de participantes genéricos debe ser entre 1 y 50.' },
+      { level: 'warning', title: 'Modo masivo restringido', desc: 'El evento tiene gastos registrados; no se pueden agregar participantes en forma masiva.' },
     ]},
-    { key: 'createExpense', title: 'Crear Gasto', icon: 'receipt', color: '#F44336', errors: [
-      { title: 'Evento cerrado', desc: 'No se pueden agregar gastos en eventos con estado cerrado o completado.' },
-      { title: 'Permiso de cámara denegado', desc: 'Se denegó el permiso para usar la cámara al querer adjuntar un comprobante.' },
-      { title: 'Error al seleccionar imagen', desc: 'No se pudo acceder a la galería del dispositivo.' },
-      { title: 'Error al tomar foto', desc: 'Falló la captura de imagen desde la cámara.' },
+    { key: 'createExpense', title: 'Crear Gasto', icon: 'cash-plus', color: '#3F51B5', errors: [
+      { level: 'warning', title: 'Evento cerrado', desc: 'No se pueden agregar gastos en eventos con estado cerrado o completado.' },
+      { level: 'warning', title: 'Permiso de cámara denegado', desc: 'Se denegó el permiso para usar la cámara al querer adjuntar un comprobante.' },
+      { level: 'error', title: 'Error al seleccionar imagen', desc: 'No se pudo acceder a la galería del dispositivo.' },
+      { level: 'error', title: 'Error al tomar foto', desc: 'Falló la captura de imagen desde la cámara.' },
     ]},
     { key: 'consolidation', title: 'Consolidación', icon: 'bank-transfer', color: '#00BCD4', errors: [
-      { title: 'Sin consolidaciones seleccionadas', desc: 'Debés asignar al menos un pagador antes de aplicar la consolidación.' },
+      { level: 'warning', title: 'Sin consolidaciones seleccionadas', desc: 'Debés asignar al menos un pagador antes de aplicar la consolidación.' },
+    ]},
+    // Estados del ícono de la nube (barra superior) y errores de sincronización y de unirse a eventos
+    { key: 'connection', title: 'Conexión', icon: 'cloud-alert-outline', color: '#009688', errors: [
+      { level: 'ok', title: 'Sincronizado', desc: 'Todo lo que tenés en el dispositivo ya está guardado en la nube. Debajo del estado se ve cuándo fue la última sincronización.' },
+      { level: 'ok', icon: 'cloud-sync-outline', title: 'Sincronizando… / Enviando cambios…', desc: 'La app está subiendo tus cambios o bajando los de otros dispositivos. Esperá a que termine; no hace falta cerrar la app.' },
+      { level: 'warning', icon: 'cloud-upload-outline', title: 'Cambios sin enviar', desc: 'Guardaste datos en el dispositivo pero todavía no llegaron a la nube. No se pierden: se envían solos cuando hay conexión, aunque cierres la app. Tocá el ícono para enviarlos ya.' },
+      { level: 'warning', title: 'Sin conexión', desc: 'No hay internet o no se llega al servidor. La app sigue funcionando y guarda todo en el dispositivo. Reintenta sola a los 10 s, 30 s, 1 min y 2 min; también podés tocar el ícono y elegir Reintentar ahora.' },
+      { level: 'warning', title: 'No hay conexión con el servidor', desc: 'Mensaje de Sin conexión: se cortó o venció la comunicación. Revisá el Wi-Fi o los datos móviles; se reintenta automáticamente.' },
+      { level: 'error', title: 'Error de sincronización', desc: 'La conexión funciona pero la nube rechazó algún dato. Tocá el ícono para ver el motivo exacto y reintentar. Si se repite, anotá el mensaje para pedir ayuda desde Soporte.' },
+      { level: 'warning', title: 'Reintentos agotados', desc: 'Después de 4 intentos automáticos la app deja de reintentar sola para no gastar batería. Tocá el ícono de la nube para volver a intentar.' },
+      { level: 'error', title: 'Tu sesión con la nube venció', desc: 'Pasó mucho tiempo o se cambió la cuenta y la nube ya no te reconoce. Cerrá sesión y volvé a ingresar con tu cuenta de Google. Lo guardado en el dispositivo no se pierde.' },
+      { level: 'warning', title: 'Sin sesión en la nube', desc: 'Entraste con una cuenta local o la sesión de Google no estaba lista. Iniciá sesión online para que tus cambios se suban.' },
+      { level: 'error', title: 'Sin permiso para guardar algunos datos', desc: 'La nube no te deja modificar un dato, por ejemplo de un evento compartido en modo Solo ver, o que su dueño dejó de compartir.' },
+      { level: 'error', title: 'No se pueden subir los cambios de un evento', desc: 'El evento ya no está en la nube (lo borraron desde otro dispositivo) o ya no tenés permiso para editarlo. Los demás eventos siguen sincronizando con normalidad.' },
+      { level: 'warning', title: 'Algunos datos dependen de otros', desc: 'Se intentó subir un dato antes que otro del que depende (por ejemplo un gasto antes que su evento). Se reintenta solo y suele resolverse en la próxima sincronización.' },
+      { level: 'error', title: 'Conflicto con datos ya existentes', desc: 'Ya existe en la nube un registro igual (por ejemplo, duplicado desde otro dispositivo). Sincronizá de nuevo; si persiste, revisá que no haya datos repetidos.' },
+      { level: 'warning', title: 'Solo con cuenta de Google', desc: 'Unirte a un evento con QR o código consulta la nube, por eso solo se habilita si iniciaste sesión con Google. Con cuenta local o Demo no está disponible.' },
+      { level: 'error', title: 'QR o código no disponible', desc: 'El QR ya no está disponible, el código es inválido, venció o el dueño dejó de compartir el evento. Pedile uno nuevo.' },
+      { level: 'error', title: 'QR inválido', desc: 'La cámara leyó un código que no es una invitación de SplitSmart. Escaneá el QR del evento.' },
+      { level: 'warning', title: 'Este evento ya es tuyo', desc: 'Intentaste unirte a un evento que ya creaste en este dispositivo; no hace falta unirse.' },
+      { level: 'error', title: 'Error al importar el evento', desc: 'Falló algún paso al traer el evento (se ve cuál en el detalle del avance). Revisá la conexión y probá de nuevo.' },
+      { level: 'warning', title: 'Ingreso con Google cancelado', desc: 'Cerraste la ventana de Google antes de terminar. No se cambió nada; volvé a tocar Ingresar con Google.' },
     ]},
   ];
 
@@ -2220,11 +2256,39 @@ const ProfileScreen: React.FC = () => {
         color={selectedErrorScreen?.color}
         onClose={() => setShowErrorGuideModal(false)}
       >
-        {selectedErrorScreen?.errors.map(({ title, desc }, idx) => (
-          <PopupBlock key={idx} title={title}>
-            <PopupText>{desc}</PopupText>
-          </PopupBlock>
-        ))}
+        {(() => {
+          const looks = selectedErrorScreen?.key === 'connection' ? CLOUD_LEVELS : ERROR_LEVELS;
+          const present = (Object.keys(looks) as ErrorLevel[]).filter(level => selectedErrorScreen?.errors.some(error => error.level === level));
+          return (
+            <>
+              {present.length > 0 ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 14 }}>
+                  {present.map(level => (
+                    <View key={level} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+                      <MaterialCommunityIcons name={looks[level].icon as any} size={16} color={theme.colors[looks[level].color]} />
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors[looks[level].color] }}>{looks[level].label}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+              {selectedErrorScreen?.errors.map(({ title, desc, level, icon }, idx) => {
+                const look = level ? looks[level] : null;
+                const tone = look ? theme.colors[look.color] : undefined;
+                return (
+                  <PopupBlock key={idx} title={look ? undefined : title}>
+                    {look ? (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <MaterialCommunityIcons name={(icon ?? look.icon) as any} size={20} color={tone} />
+                        <Text style={{ flex: 1, fontSize: 14, fontWeight: '700', color: tone }}>{title}</Text>
+                      </View>
+                    ) : null}
+                    <PopupText>{desc}</PopupText>
+                  </PopupBlock>
+                );
+              })}
+            </>
+          );
+        })()}
       </PopupDialog>
 
       {/* Modal Eliminar Datos */}

@@ -22,7 +22,7 @@ export interface ErrorScreen {
   title: string;
   icon: string;
   color: string;
-  errors: { title: string; desc: string }[];
+  errors: { title: string; desc: string; level?: 'ok' | 'warning' | 'error'; icon?: string }[];
 }
 
 /** Solo presentación: el estado y las acciones son los mismos del diseño clásico. */

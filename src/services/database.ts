@@ -1345,6 +1345,8 @@ class DatabaseService implements IDatabaseService {
     if (!this.db) throw new Error('Database not initialized');
 
     try {
+      for (const activity of await this.getActivitiesByEvent(id)) await this.deleteActivity(activity.id);
+
       // Capturar ids de hijos antes de borrar para registrar tombstones
       const settlementRows = await this.db.getAllAsync('SELECT id FROM settlements WHERE event_id = ?', [id]) as Array<{ id: string }>;
       const splitRows = await this.db.getAllAsync('SELECT id FROM splits WHERE expense_id IN (SELECT id FROM expenses WHERE event_id = ?)', [id]) as Array<{ id: string }>;

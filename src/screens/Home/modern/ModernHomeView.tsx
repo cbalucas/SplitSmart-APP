@@ -79,7 +79,8 @@ export const ModernHomeView: React.FC<Props> = (props) => {
   ];
 
   // Solo se puede eliminar un evento vacío (mismo criterio que la tarjeta clásica)
-  const canDelete = (event: EventData) => event.participantCount === 0 && event.expenseCount === 0;
+  // Con gastos no se elimina (se perdería plata registrada); los participantes se quitan junto con el evento
+  const canDelete = (event: EventData) => event.expenseCount === 0;
 
   const [menuEvent, setMenuEvent] = React.useState<EventData | null>(null);
   const openMenu = setMenuEvent;

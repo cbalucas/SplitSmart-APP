@@ -15,6 +15,9 @@
 - **Compartir**: "Quiénes ingresaron" muestra, al creador del evento, qué participantes ya entraron con un código.
 - **Listas**: participantes y amigos siempre ordenados de la A a la Z, y al final los que empiezan con número.
 - **Inicio**: una sola opción "Unirme a un evento" (escanear QR o ingresar código), también en el menú de la barra superior.
+- **Eventos**: se pueden eliminar aunque tengan participantes; solo los gastos lo impiden (la regla era solo de la app, SQL no cambia).
+- **Ayuda**: la Guía de errores de Perfil suma la categoría "Conexión" y cada entrada indica con ícono y color si es OK, advertencia o error; "Crear gasto" tiene nuevo ícono y color.
+- **Gastos**: ícono de "No hay gastos" más visible y del mismo tamaño que en Organización y Participantes.
 - **Eventos**: ciudad y país en campos aparte (país desde una lista con buscador y bandera), obligatorios al cargar calle y número; las tarjetas muestran solo la dirección.
 
 ### 🔧 Correcciones de Bugs
@@ -27,6 +30,7 @@
 
 - Inicio con resumen en `screens/Home/dashboard/` (logo, saldos con detalle, eventos activos, pagos pendientes de eventos bloqueados o cerrados agrupados por participante o por evento con aviso por WhatsApp, accesos rápidos fijos y "Abrir directo en mis eventos"), detrás de la flag "Diseño nuevo". El ícono de la S de la barra lleva al resumen. Si el perfil no tiene participante asociado, ofrece asociarlo.
 - Planes: catálogo en `src/constants/plans.ts` y topes del plan gratis (3 activos, 2 bloqueados, 30 cerrados) con aviso, detrás de la flag "Límites del plan gratis".
+- Tour del Inicio con resumen (incluye paso "Tu perfil") y al borrar un evento se borran también sus actividades locales.
 - Orden A-Z en `utils/sortByName.ts`, aplicado en la capa de datos (`database.ts`, `IndexedDBDatabaseService.ts`).
 
 ### ⏳ Pendiente
