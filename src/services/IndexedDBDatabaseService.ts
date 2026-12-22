@@ -883,6 +883,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
     await db.put('participants', {
       id: participant.id,
       name: participant.name,
+      nickname: participant.nickname?.trim() || null,
       email: participant.email || null,
       phone: participant.phone || null,
       alias_cbu: participant.alias_cbu || null,
@@ -974,6 +975,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
     const row = await db.get('participants', id) as any;
     if (!row) return;
     if (updates.name !== undefined) row.name = updates.name;
+    if ('nickname' in updates) row.nickname = updates.nickname?.trim() || null;
     if ('email' in updates) row.email = updates.email || null;
     if ('phone' in updates) row.phone = updates.phone || null;
     if ('alias_cbu' in updates) row.alias_cbu = updates.alias_cbu || null;
@@ -1014,6 +1016,7 @@ export class IndexedDBDatabaseService implements IDatabaseService {
     return {
       id: row.id,
       name: row.name,
+      nickname: row.nickname || undefined,
       email: row.email,
       phone: row.phone,
       alias_cbu: row.alias_cbu,

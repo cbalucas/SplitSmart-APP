@@ -118,6 +118,14 @@ interface ExpressTranslations {
   // Excluir participantes
   askExcludeParticipants: string;
   noExclusions: string;
+  smartUnderstood: string;
+  smartPaidBy: string;
+  smartSelfPaid: string;
+  smartWithout: string;
+  smartEventWith: string;
+  smartHintEvent: string;
+  smartHintExpense: string;
+  smartNoSelf: string;
   confirmExclusions: string;
   sectionLabelPayerCount: string;
   sectionLabelExclude: string;
@@ -239,6 +247,14 @@ const es: ExpressTranslations = {
   // Excluir participantes
   askExcludeParticipants: '¿Hay algún participante que no participe en este gasto?',
   noExclusions: 'No, todos participan',
+  smartUnderstood: 'Entendí: {items}',
+  smartPaidBy: 'pagó {name}',
+  smartSelfPaid: 'pagaste vos',
+  smartWithout: 'sin {names}',
+  smartEventWith: 'participantes: {names}',
+  smartHintEvent: 'Tip: podés escribir todo junto, por ejemplo: "Asado el sábado con Ana, Nacho y Carlos".',
+  smartHintExpense: 'Tip: podés escribir todo junto, por ejemplo: "Cena 15.000 pagó Ana sin Beto ayer".',
+  smartNoSelf: 'No encontré tu participante en este evento: elegí quién pagó.',
   confirmExclusions: '✅ Confirmar exclusiones',
   sectionLabelPayerCount: '¿1 o varios pagadores?',
   sectionLabelExclude: 'Excluir participantes',
@@ -362,6 +378,14 @@ const en: ExpressTranslations = {
   // Exclude participants
   askExcludeParticipants: 'Is there any participant who is not part of this expense?',
   noExclusions: 'No, everyone participates',
+  smartUnderstood: 'Got it: {items}',
+  smartPaidBy: 'paid by {name}',
+  smartSelfPaid: 'you paid',
+  smartWithout: 'without {names}',
+  smartEventWith: 'participants: {names}',
+  smartHintEvent: 'Tip: you can write it all at once, for example: "BBQ on Saturday with Ana, Nacho and Carlos".',
+  smartHintExpense: 'Tip: you can write it all at once, for example: "Dinner 15,000 paid by Ana without Beto yesterday".',
+  smartNoSelf: 'I could not find your participant in this event: choose who paid.',
   confirmExclusions: '✅ Confirm exclusions',
   sectionLabelPayerCount: '1 or multiple payers?',
   sectionLabelExclude: 'Exclude participants',
@@ -485,6 +509,14 @@ const pt: ExpressTranslations = {
   // Excluir participantes
   askExcludeParticipants: 'Há algum participante que não participa desta despesa?',
   noExclusions: 'Não, todos participam',
+  smartUnderstood: 'Entendi: {items}',
+  smartPaidBy: 'pago por {name}',
+  smartSelfPaid: 'você pagou',
+  smartWithout: 'sem {names}',
+  smartEventWith: 'participantes: {names}',
+  smartHintEvent: 'Dica: você pode escrever tudo junto, por exemplo: "Churrasco sábado com Ana, Nacho e Carlos".',
+  smartHintExpense: 'Dica: você pode escrever tudo junto, por exemplo: "Jantar 15.000 pago por Ana sem Beto ontem".',
+  smartNoSelf: 'Não encontrei seu participante neste evento: escolha quem pagou.',
   confirmExclusions: '✅ Confirmar exclusões',
   sectionLabelPayerCount: '1 ou vários pagadores?',
   sectionLabelExclude: 'Excluir participantes',

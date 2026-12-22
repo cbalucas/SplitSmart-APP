@@ -253,6 +253,25 @@ Fuentes: blog "Google Play adaptive quality standards" (18/11/2026) y la tabla d
 
 ---
 
+## Novedades de la versión 2.1.4 (máx. 250 caracteres por idioma)
+
+**Español (es-419):**
+```
+Versión 2.1.4: apodos para tus amigos, chat avanzado que entiende frases libres, gráficos y estadísticas en Perfil, tipo de evento automático, ciudad y país, y correcciones en actividades y sincronización.
+```
+
+**English (en-US):**
+```
+Version 2.1.4: nicknames for your friends, an advanced chat that understands free text, charts and stats in Profile, automatic event type, city and country, and fixes for activities and sync.
+```
+
+**Português (pt-BR):**
+```
+Versão 2.1.4: apelidos para seus amigos, chat avançado que entende frases livres, gráficos e estatísticas no Perfil, tipo de evento automático, cidade e país, e correções em atividades e sincronização.
+```
+
+---
+
 ## Novedades de la versión 2.1.0 (máx. 250 caracteres por idioma)
 
 **Español (es-419):**

@@ -19,6 +19,7 @@ import { ModernConsolidationView, ModernDebtor } from './ModernView';
 import { useTheme } from '../../context/ThemeContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { Settlement, ConsolidationAssignment, Participant } from '../../types';
+import { displayName, matchesPerson } from '../../utils/displayName';
 
 const ACCENT = '#2196F3';
 const UNDO_COLOR = '#FF5722';
@@ -114,7 +115,7 @@ export const ConsolidationModal: React.FC<ConsolidationModalProps> = ({
 
     const newAssignment: ConsolidationAssignment = {
       payerId,
-      payerName: payer.name,
+      payerName: displayName(payer),
       debtorId,
       debtorName: debtor.name,
       eventId: settlements[0]?.eventId || ''
@@ -380,7 +381,7 @@ export const ConsolidationModal: React.FC<ConsolidationModalProps> = ({
                         <MaterialCommunityIcons name="check" size={14} color="#fff" />
                       )}
                       <Text style={{ fontSize: 13, fontWeight: isSelected ? '700' : '500', color: isSelected ? '#fff' : theme.colors.onSurfaceVariant }}>
-                        {participant.name}
+                        {displayName(participant)}
                       </Text>
                     </TouchableOpacity>
                   );

@@ -10,6 +10,7 @@ import { categoryColor } from '../../CreateExpense/types';
 import { EXPENSES_COLOR } from './ModernExpensesView';
 import { ModernDetailStrings } from './strings';
 import { byName } from '../../../utils/sortByName';
+import { displayName, matchesPerson } from '../../../utils/displayName';
 
 export interface ActivitySelection {
   activity: Activity;
@@ -131,7 +132,7 @@ export const ActivityExpensesDialog: React.FC<Props> = ({ strings, visible, acti
                               accessibilityRole="button"
                               accessibilityState={{ selected: active }}
                             >
-                              <Text style={[styles.detail, { color: text }]}>{person.name}</Text>
+                              <Text style={[styles.detail, { color: text }]}>{displayName(person)}</Text>
                             </TouchableOpacity>
                           );
                         })}

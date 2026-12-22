@@ -33,6 +33,8 @@ import TutorialOverlay from '../../components/TutorialOverlay';
 import { useDesign } from '../../design/designFlag';
 import { ChangelogDialog } from './modern/ChangelogDialog';
 import { PopupDialog, PopupBlock, PopupText, PopupRow } from '../../components/modern/PopupDialog';
+import { UserStatsCharts, UserDataStats } from '../../components/modern/UserStatsCharts';
+import { useUserStats } from '../../hooks/useUserStats';
 import { DeveloperSection } from '../../components/DeveloperSection';
 import { ModernProfileView } from './modern/ModernProfileView';
 
@@ -183,6 +185,7 @@ const ProfileScreen: React.FC = () => {
     updateUserNotifications,
     updateUserPrivacy,
     getParticipantByUserId,
+    getEventParticipants,
     getUserPreference,
     setUserPreference
   } = useData();  const styles = createStyles(theme);
@@ -232,6 +235,7 @@ const ProfileScreen: React.FC = () => {
   const [showAboutModal, setShowAboutModal] = useState(false);
   const [showDatabaseStatsModal, setShowDatabaseStatsModal] = useState(false);
   const [showUserStatsModal, setShowUserStatsModal] = useState(false);
+  const [showChartsModal, setShowChartsModal] = useState(false);
   const [showErrorGuideModal, setShowErrorGuideModal] = useState(false);
   const [showDeleteDataModal, setShowDeleteDataModal] = useState(false);
   const [deleteIncludeUsers, setDeleteIncludeUsers] = useState(false);
@@ -279,6 +283,9 @@ const ProfileScreen: React.FC = () => {
   const scrollToSection = (key: keyof typeof pfSectionY) => () => {
     pfScrollRef.current?.scrollTo({ y: Math.max(0, pfSectionY[key] - 90), animated: false });
   };
+
+  // Estadísticas y gráficos: se calculan solo mientras alguno de los dos popups está abierto
+  const userStatsData = useUserStats(showChartsModal || showUserStatsModal, showUserStatsModal);
 
   useEffect(() => {
     calculateStats();
@@ -1428,6 +1435,7 @@ const ProfileScreen: React.FC = () => {
           onImport={handleImportData}
           onCheckIntegrity={handleCheckIntegrity}
           onDatabaseStats={() => setShowUserStatsModal(true)}
+          onDataCharts={() => setShowChartsModal(true)}
           onClearData={handleClearData}
           onDeleteAccount={handleDeleteAccount}
           onSupport={() => setShowSupportModal(true)}
@@ -1899,6 +1907,10 @@ const ProfileScreen: React.FC = () => {
               <MaterialCommunityIcons name="chart-bar" size={22} color={theme.colors.slate} />
               <Text style={styles.infoNavCardTitle}>{t('profile.dataStats')}</Text>
             </TouchableOpacity>
+            <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: theme.colors.primary }]} onPress={() => setShowChartsModal(true)}>
+              <MaterialCommunityIcons name="chart-line" size={22} color={theme.colors.primary} />
+              <Text style={styles.infoNavCardTitle}>{t('profile.dataCharts')}</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={[styles.infoNavCard, { borderTopColor: '#F44336' }]} onPress={handleClearData}>
               <MaterialCommunityIcons name="delete-alert" size={22} color="#F44336" />
               <Text style={styles.infoNavCardTitle}>{t('profile.deleteAllData')}</Text>
@@ -2125,27 +2137,12 @@ const ProfileScreen: React.FC = () => {
 
       {/* Estadísticas del usuario */}
       <PopupDialog visible={showUserStatsModal} title={t('profile.dataStats')} icon="chart-bar" onClose={() => setShowUserStatsModal(false)}>
-        {(() => {
-          let avg = '—';
-          const dates = events
-            .map(e => new Date((e as any).createdAt || (e as any).created_at || Date.now()).getTime())
-            .filter(ms => !isNaN(ms));
-          if (dates.length > 0) {
-            const oldest = new Date(Math.min(...dates));
-            const now = new Date();
-            const months = Math.max(1, (now.getFullYear() - oldest.getFullYear()) * 12 + (now.getMonth() - oldest.getMonth()) + 1);
-            avg = (events.length / months).toFixed(1);
-          }
-          const eventIds = new Set(events.map(e => e.id));
-          return (
-            <PopupBlock>
-              <PopupRow icon="calendar-multiple" label={t('profile.dataStats.events')} value={String(stats.totalEvents)} />
-              <PopupRow icon="receipt" label={t('profile.dataStats.expenses')} value={String(expenses.filter(x => eventIds.has(x.eventId)).length)} />
-              <PopupRow icon="account-multiple" label={t('profile.dataStats.friends')} value={String(stats.friendsCount)} />
-              <PopupRow icon="chart-timeline-variant" label={t('profile.dataStats.perMonth')} value={avg} />
-            </PopupBlock>
-          );
-        })()}
+        {userStatsData.data ? <UserDataStats data={userStatsData.data} friends={stats.friendsCount} /> : null}
+      </PopupDialog>
+
+      {/* Gráficos de datos */}
+      <PopupDialog visible={showChartsModal} title={t('profile.dataCharts')} icon="chart-line" onClose={() => setShowChartsModal(false)}>
+        {userStatsData.stats ? <UserStatsCharts stats={userStatsData.stats} top={userStatsData.top} categories={userStatsData.categories} /> : null}
       </PopupDialog>
 
       {/* Modal Estadísticas de la Base de Datos (solo desarrollo) */}

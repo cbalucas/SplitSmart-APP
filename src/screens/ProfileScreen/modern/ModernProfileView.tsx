@@ -58,6 +58,7 @@ interface Props {
   onImport: () => void;
   onCheckIntegrity: () => void;
   onDatabaseStats: () => void;
+  onDataCharts: () => void;
   onClearData: () => void;
   onDeleteAccount: () => void;
   onSupport: () => void;
@@ -169,6 +170,7 @@ export const ModernProfileView: React.FC<Props> = (props) => {
           <Row icon="database-import" label={t('profile.importData')} onPress={props.onImport} />
           <Row icon="shield-check-outline" label={t('profile.integrityCheck')} onPress={props.onCheckIntegrity} />
           <Row icon="chart-bar" label={t('profile.dataStats')} onPress={props.onDatabaseStats} />
+          <Row icon="chart-line" label={t('profile.dataCharts')} onPress={props.onDataCharts} />
         </Group>
         <Group title={s.dangerZone} danger>
           <Row icon="delete-alert" label={t('profile.deleteAllData')} danger onPress={props.onClearData} />

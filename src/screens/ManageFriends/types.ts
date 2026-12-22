@@ -9,6 +9,8 @@ export interface FriendItemProps {
 
 export interface NewFriendData {
   name: string;
+  /** Apodo opcional: se muestra en lugar del nombre */
+  nickname: string;
   email: string;
   phone: string;
   alias_cbu: string;

@@ -520,6 +520,10 @@ class DatabaseService implements IDatabaseService {
           await this.db.execAsync('ALTER TABLE participants ADD COLUMN times_used INTEGER DEFAULT 0');
           console.log('✅ Migration: Added times_used column to participants table');
         }
+        if (!colNames.includes('nickname')) {
+          await this.db.execAsync('ALTER TABLE participants ADD COLUMN nickname TEXT');
+          console.log('✅ Migration: Added nickname column to participants table');
+        }
         if (!colNames.includes('last_used_at')) {
           await this.db.execAsync('ALTER TABLE participants ADD COLUMN last_used_at TEXT');
           console.log('✅ Migration: Added last_used_at column to participants table');
@@ -921,6 +925,7 @@ class DatabaseService implements IDatabaseService {
         CREATE TABLE IF NOT EXISTS participants (
           id TEXT PRIMARY KEY,
           name TEXT NOT NULL,
+          nickname TEXT,
           email TEXT,
           phone TEXT,
           alias_cbu TEXT,
@@ -1980,11 +1985,12 @@ class DatabaseService implements IDatabaseService {
 
     try {
       await this.db.runAsync(
-        `INSERT INTO participants (id, name, email, phone, alias_cbu, avatar, is_active, participant_type, user_id, created_by_user_id, is_public, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO participants (id, name, nickname, email, phone, alias_cbu, avatar, is_active, participant_type, user_id, created_by_user_id, is_public, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           participant.id,
           participant.name,
+          participant.nickname?.trim() || null,
           participant.email || null,
           participant.phone || null,
           participant.alias_cbu || null,
@@ -2062,7 +2068,7 @@ class DatabaseService implements IDatabaseService {
 
       // Fetch all expense_payers and hydrate payers field
       const payersResult = await this.db.getAllAsync(
-        `SELECT ep.expense_id, ep.participant_id, ep.amount, p.name as participant_name
+        `SELECT ep.expense_id, ep.participant_id, ep.amount, COALESCE(NULLIF(p.nickname, ''), p.name) as participant_name
          FROM expense_payers ep
          JOIN participants p ON ep.participant_id = p.id`
       ) as any[];
@@ -2175,6 +2181,7 @@ class DatabaseService implements IDatabaseService {
     return {
       id: row.id,
       name: row.name,
+      nickname: row.nickname || undefined,
       email: row.email,
       phone: row.phone,
       alias_cbu: row.alias_cbu,
@@ -2218,6 +2225,10 @@ class DatabaseService implements IDatabaseService {
       if (updates.name !== undefined) {
         fields.push('name = ?');
         values.push(updates.name);
+      }
+      if ('nickname' in updates) {
+        fields.push('nickname = ?');
+        values.push(updates.nickname?.trim() || null);
       }
       if ('email' in updates) {
         fields.push('email = ?');
@@ -2351,6 +2362,7 @@ class DatabaseService implements IDatabaseService {
       return result.map((row: any) => ({
         id: row.id,
         name: row.name,
+        nickname: row.nickname || undefined,
         email: row.email,
         phone: row.phone,
         alias_cbu: row.alias_cbu,
@@ -2471,7 +2483,7 @@ class DatabaseService implements IDatabaseService {
 
       // Fetch all expense_payers for this event in one query
       const payersResult = await this.db.getAllAsync(
-        `SELECT ep.expense_id, ep.participant_id, ep.amount, p.name as participant_name
+        `SELECT ep.expense_id, ep.participant_id, ep.amount, COALESCE(NULLIF(p.nickname, ''), p.name) as participant_name
          FROM expense_payers ep
          JOIN participants p ON ep.participant_id = p.id
          WHERE ep.expense_id IN (SELECT id FROM expenses WHERE event_id = ? AND is_active = 1)`,
@@ -3555,7 +3567,7 @@ class DatabaseService implements IDatabaseService {
 
       // Hidratar campo payers desde expense_payers
       const payersResult = await this.db.getAllAsync(
-        `SELECT ep.expense_id, ep.participant_id, ep.amount, p.name as participant_name
+        `SELECT ep.expense_id, ep.participant_id, ep.amount, COALESCE(NULLIF(p.nickname, ''), p.name) as participant_name
          FROM expense_payers ep
          JOIN participants p ON ep.participant_id = p.id`
       ) as any[];

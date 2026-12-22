@@ -1421,8 +1421,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
             await (databaseService as any).db.runAsync(
               `INSERT OR REPLACE INTO participants (
                 id, name, email, phone, alias_cbu, avatar, is_active, participant_type, created_at, updated_at,
-                user_id, created_by_user_id, is_public, times_used, last_used_at
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                user_id, created_by_user_id, is_public, times_used, last_used_at, nickname
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               [
                 participantData.id, participantData.name, participantData.email, participantData.phone,
                 participantData.alias_cbu, participantData.avatar, participantData.is_active, participantData.participant_type, 
@@ -1431,7 +1431,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
                 userRef(participant.createdByUserId || participant.created_by_user_id),
                 participant.isPublic || participant.is_public ? 1 : 0,
                 participant.timesUsed || participant.times_used || 0,
-                participant.lastUsedAt || participant.last_used_at || null
+                participant.lastUsedAt || participant.last_used_at || null,
+                participant.nickname || null
               ]
             );
           } catch (participantError: any) {

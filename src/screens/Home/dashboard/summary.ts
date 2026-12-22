@@ -1,5 +1,6 @@
 /** Cálculos del resumen de Inicio. Sin React ni base de datos, para poder probarlos. */
 import { byName, compareNames } from '../../../utils/sortByName';
+import { displayName, matchesPerson } from '../../../utils/displayName';
 
 export interface SummaryEvent {
   id: string;
@@ -203,8 +204,8 @@ export function buildSummary(snapshots: EventSnapshot[], isMe: (participant: Sum
           eventDate: event.startDate,
           currency: event.currency,
           amount: s.amount,
-          from: find(s.from)?.name ?? s.fromParticipantName,
-          to: find(s.toParticipantId)?.name ?? s.toParticipantName,
+          from: (find(s.from) ? displayName(find(s.from)) : undefined) ?? s.fromParticipantName,
+          to: (find(s.toParticipantId) ? displayName(find(s.toParticipantId)) : undefined) ?? s.toParticipantName,
           fromPhone: find(s.from)?.phone,
           toAlias: find(s.toParticipantId)?.alias_cbu,
         });
@@ -230,7 +231,7 @@ export function buildSummary(snapshots: EventSnapshot[], isMe: (participant: Sum
         eventDate: event.startDate,
         currency: event.currency,
         amount: s.amount,
-        name: other?.name ?? (owedToMe ? s.fromParticipantName : s.toParticipantName),
+        name: (other ? displayName(other) : undefined) ?? (owedToMe ? s.fromParticipantName : s.toParticipantName),
         phone: other?.phone,
         alias: other?.alias_cbu,
       };

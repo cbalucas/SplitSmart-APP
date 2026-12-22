@@ -7,6 +7,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { type } from '../../design/typography';
 import { Participant } from '../../types';
 import { PhoneInput } from '../PhoneInput';
+import { displayName, matchesPerson } from '../../utils/displayName';
 
 const ACCENT = '#2196F3';
 
@@ -155,7 +156,7 @@ export const ModernAddParticipantView: React.FC<Props> = props => {
                       >
                         {check(selected.has(friend.id))}
                         <View style={styles.flex}>
-                          <Text style={[styles.body, { color: text }]}>{friend.name}</Text>
+                          <Text style={[styles.body, { color: text }]}>{displayName(friend)}</Text>
                           {friend.alias_cbu ? <Text style={[styles.detail, { color: muted }]}>{friend.alias_cbu}</Text> : null}
                         </View>
                       </TouchableOpacity>

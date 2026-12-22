@@ -1,4 +1,5 @@
 ﻿import React, { useState, useEffect, useRef } from 'react';
+import { suggestEventCategory } from '../../utils/suggestEventCategory';
 import { mapsUrl, joinLocation, needsPlace, splitLocation } from '../../utils/mapsLink';
 import {
   View,
@@ -209,6 +210,7 @@ const CreateEventScreen: React.FC = () => {
           eventType: eventToEdit.type as 'public' | 'private',
           category: eventToEdit.category as 'viaje' | 'casa' | 'cena' | 'trabajo' | 'evento' | 'otro'
         });
+        categoryChosen.current = true;
         console.log('Form data loaded successfully');
       } else {
         console.error('Event not found in events list');
@@ -266,8 +268,13 @@ const CreateEventScreen: React.FC = () => {
   };
 
   // Handlers
+  // El tipo se sugiere según el nombre hasta que el usuario lo elige; al editar se respeta el guardado
+  const categoryChosen = useRef(false);
+
   const handleInputChange = (field: keyof EventFormData, value: any) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    if (field === 'category') categoryChosen.current = true;
+    const automatic = field === 'name' && !categoryChosen.current ? { category: suggestEventCategory(String(value)) } : null;
+    setFormData(prev => ({ ...prev, [field]: value, ...automatic }));
     
     // Limpiar error del campo cuando el usuario empiece a escribir
     if (errors[field.toString()]) {

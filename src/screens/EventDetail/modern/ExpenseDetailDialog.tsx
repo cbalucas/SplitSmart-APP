@@ -13,6 +13,7 @@ import { expenseIcon } from '../../../utils/expenseFromActivity';
 import { createExpenseLanguage } from '../../CreateExpense/language';
 import { EXPENSES_COLOR } from './ModernExpensesView';
 import { ModernDetailStrings } from './strings';
+import { displayName, matchesPerson } from '../../../utils/displayName';
 
 interface Props {
   strings: ModernDetailStrings;
@@ -42,7 +43,7 @@ export const ExpenseDetailDialog: React.FC<Props> = ({ strings, visible, detail,
   const converted = expense.originalAmount != null && expense.currency !== currency;
 
   const payers = expense.payers && expense.payers.length > 1
-    ? expense.payers.map(p => ({ id: p.participantId, name: byId.get(p.participantId)?.name || p.participantName || '?', amount: p.amount }))
+    ? expense.payers.map(p => ({ id: p.participantId, name: (byId.has(p.participantId) ? displayName(byId.get(p.participantId)!) : '') || p.participantName || '?', amount: p.amount }))
     : [{ id: expense.payerId, name: nameOf(expense.payerId), amount: expense.amount }];
 
   // Cada titular seguido de sus dependientes
@@ -115,7 +116,7 @@ export const ExpenseDetailDialog: React.FC<Props> = ({ strings, visible, detail,
             {excludedParticipants.length > 0 ? (
               <View style={[styles.group, { borderTopColor: line }]}>
                 {heading(t('expenses.excludedParticipants'))}
-                <Text style={[styles.body, { color: muted }]}>{excludedParticipants.map(p => p.name).join(', ')}</Text>
+                <Text style={[styles.body, { color: muted }]}>{excludedParticipants.map(p => displayName(p)).join(', ')}</Text>
               </View>
             ) : null}
 

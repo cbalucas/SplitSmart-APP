@@ -2,6 +2,37 @@
 
 ---
 
+## [2.1.4] — 22 de diciembre de 2026
+
+### 🚀 Novedades
+- **Apodos**: tus amigos pueden tener un apodo opcional. Se ve como «Apodo (Nombre)» en toda la app, se busca por nombre o por apodo y alcanza con cargar uno de los dos.
+- **Chat avanzado**: entiende frases libres, como «Asado el sábado con Ana, Nacho y Carlos» o «Cena 15.000 pagó Ana sin Beto ayer», y pregunta solo lo que falta.
+- **Gráficos y estadísticas**: en Perfil → Datos ves récords y hábitos, el top 10 de quién está más veces en tus eventos, el reparto por categoría y promedios.
+- **Unirme a un evento**: una sola opción para escanear el QR o ingresar el código.
+- **Quiénes ingresaron**: el creador del evento ve qué participantes ya entraron con un código.
+- **Ciudad y país**: el evento tiene campos aparte para ciudad y país.
+- **Tipo de evento automático**: se sugiere según el nombre y lo podés cambiar.
+- **Listas ordenadas**: participantes y amigos van de la A a la Z.
+
+### ✨ Mejoras
+- **Eventos**: se pueden eliminar aunque tengan participantes; solo los gastos lo impiden.
+- **Interruptores**: usan los colores del tema, claro u oscuro, en toda la app.
+- **Guía de errores**: nueva categoría «Conexión» y cada error indica con ícono y color si es correcto, advertencia o error.
+- **Gastos**: el ícono de «No hay gastos» se ve mejor.
+
+### 🔧 Correcciones
+- **Organización**: el comentario de la actividad ya no queda tapado por el teclado.
+- **Organización**: las actividades ya no desaparecen al sincronizar y borrarlas o quitar un responsable llega a la nube.
+
+### 🛠️ Desarrollo
+- Inicio con resumen, planes y límites del plan gratis: siguen detrás de las opciones de desarrollador.
+
+### 🔢 Versiones
+- **versionCode**: 40 → 41
+- **versionName**: `"2.1.3"` → `"2.1.4"`
+
+---
+
 ## [2.1.3] — 21 de diciembre de 2026
 
 ### ✨ Mejoras

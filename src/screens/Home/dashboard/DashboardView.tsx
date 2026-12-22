@@ -11,7 +11,6 @@ import { useLanguage } from '../../../context/LanguageContext';
 import { databaseService } from '../../../services/DatabaseFactory';
 import { showAlert } from '../../../services/alertService';
 import { type } from '../../../design/typography';
-import { getSplittyImage } from '../../../constants/splitty';
 import { isCurrentUser, whatsappNumber } from '../../../utils/phone';
 import { linkSelfParticipant } from '../../../utils/linkSelfParticipant';
 import { AssociateDialog } from './AssociateDialog';
@@ -19,6 +18,7 @@ import { buildSummary, canEdit, eventDateLabel, Debt, Summary } from './summary'
 import { dashboardStrings } from './strings';
 import { EventTitle } from './EventTitle';
 import { PendingPayments } from './PendingPayments';
+import { DashboardCharts } from './DashboardCharts';
 import TutorialOverlay, { TourStep } from '../../../components/TutorialOverlay';
 import { PopupDialog, PopupBlock, PopupText } from '../../../components/modern/PopupDialog';
 import { AppSwitch } from '../../../components/AppSwitch';
@@ -286,11 +286,6 @@ export const DashboardView: React.FC<Props> = (props) => {
       {/* Saludo y saldos */}
       <View ref={heroRef} collapsable={false} onLayout={place('hero')} style={[styles.hero, { backgroundColor: theme.colors.primary }]}>
         <View style={styles.row}>
-          <Image source={getSplittyImage(language)} style={styles.splitty} />
-          <View style={styles.flex}>
-            <Text style={[styles.title, { color: theme.colors.onPrimary }]}>{s.hello}{name ? `, ${name}` : ''}</Text>
-            <Text style={[styles.body, { color: theme.colors.onPrimary }]}>{events.length === 0 ? s.welcome : message}</Text>
-          </View>
           <View ref={profileRef} collapsable={false}>
           <TouchableOpacity onPress={props.onProfile} accessibilityRole="button">
             {user?.avatar ? (
@@ -301,6 +296,10 @@ export const DashboardView: React.FC<Props> = (props) => {
               </View>
             )}
           </TouchableOpacity>
+          </View>
+          <View style={styles.flex}>
+            <Text style={[styles.title, { color: theme.colors.onPrimary }]}>{s.hello}{name ? `, ${name}` : ''}</Text>
+            <Text style={[styles.body, { color: theme.colors.onPrimary }]}>{events.length === 0 ? s.welcome : message}</Text>
           </View>
         </View>
         {events.length > 0 ? (
@@ -358,6 +357,8 @@ export const DashboardView: React.FC<Props> = (props) => {
         </View>
       ) : null}
 
+      {events.length > 0 ? <DashboardCharts /> : null}
+
       <PopupDialog
         visible={!!detail}
         title={detail === 'iOwe' ? s.iOwe : s.owedMe}
@@ -395,8 +396,7 @@ const styles = StyleSheet.create({
   logo: { width: Platform.OS === 'web' ? '100%' : '75%', maxWidth: Platform.OS === 'web' ? 520 : 280, height: undefined, aspectRatio: 4, resizeMode: 'contain' },
   hero: { borderRadius: 16, padding: 10, gap: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  splitty: { width: 40, height: 40, resizeMode: 'contain' },
-  avatar: { width: 40, height: 40, borderRadius: 20 },
+  avatar: { width: 48, height: 48, borderRadius: 24 },
   avatarEmpty: { alignItems: 'center', justifyContent: 'center' },
   balances: { flexDirection: 'row', gap: 8 },
   balance: { flex: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 6 },

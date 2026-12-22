@@ -9,6 +9,7 @@ import { ORGANIZATION_COLOR } from './ModernOrganizationView';
 import { ModernDetailStrings } from './strings';
 import { ActivityTemplate } from '../../../types';
 import { ACTIVITY_ICONS, activityIcon } from '../../../constants/activityIcons';
+import { displayName, matchesPerson } from '../../../utils/displayName';
 
 interface DialogProps {
   visible: boolean;
@@ -275,7 +276,7 @@ export const ActivityDialogs: React.FC<Props> = ({ strings, form, assign, templa
                   size={24}
                   color={selected ? ORGANIZATION_COLOR : muted}
                 />
-                <Text style={[styles.body, { color: text, flex: 1 }]}>{person.name}</Text>
+                <Text style={[styles.body, { color: text, flex: 1 }]}>{displayName(person)}</Text>
               </TouchableOpacity>
             );
           })}

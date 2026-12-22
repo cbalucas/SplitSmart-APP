@@ -33,6 +33,8 @@ import { ChatMessage, WizardStep, ExpressEventState, ExpenseEntry } from './type
 import { Participant } from '../../types';
 import { generateId } from '../../utils/uuid';
 import { amountProps, formatMoney } from '../../utils/amount';
+import { displayName } from '../../utils/displayName';
+import { parseEventText, parseExpenseText } from '../../utils/expressParser';
 
 const formatDateDisplay = (dateStr: string, lang: string) => {
   try {
@@ -129,6 +131,9 @@ const ExpressEventScreen: React.FC = () => {
   // Advanced: modo de pago (1 o varios) y excluidos del gasto
   const [advancedPayerMode, setAdvancedPayerMode] = useState<'single' | 'multi' | null>(null);
   const [excludedSelected, setExcludedSelected] = useState<Set<string>>(new Set());
+  // Chat avanzado: lo que se entendió de una frase libre y todavía no se preguntó
+  const presetParticipants = useRef<Participant[]>([]);
+  const smartExpense = useRef<{ date?: string; payer?: Participant; excluded?: string[] }>({});
   // Help: si ya se respondió una pregunta
   const [helpAnswered, setHelpAnswered] = useState(false);
 
@@ -210,6 +215,7 @@ const ExpressEventScreen: React.FC = () => {
     setChatMode('advanced');
     pushUser(t.modeAdvanced || 'Evento express avanzado');
     setTimeout(() => pushBot(t.askEventName), 300);
+    setTimeout(() => pushBot(t.smartHintEvent), 700);
     setStep('event_name');
   };
 
@@ -360,6 +366,13 @@ const ExpressEventScreen: React.FC = () => {
   const goToParticipants = (dateStr: string) => {
     setState(prev => ({ ...prev, eventDate: dateStr }));
     pushUser(formatDateDisplay(dateStr, language));
+    // Chat avanzado: si en la frase ya venían los participantes, no se vuelven a pedir
+    if (presetParticipants.current.length > 0) {
+      const preset = presetParticipants.current;
+      presetParticipants.current = [];
+      goToAskExpenses(preset);
+      return;
+    }
     setTimeout(() => {
       if (friends.length === 0) {
         pushBot(t.noFriends);
@@ -379,7 +392,7 @@ const ExpressEventScreen: React.FC = () => {
   const goToAskExpenses = (participants: Participant[]) => {
     setState(prev => ({ ...prev, selectedParticipants: participants }));
     if (participants.length > 0) {
-      pushUser(participants.map(p => p.name).join(', '));
+      pushUser(participants.map(p => displayName(p)).join(', '));
       setTimeout(() => pushBot(t.askHasExpenses), 300);
       setStep('ask_expenses');
     } else {
@@ -400,7 +413,7 @@ const ExpressEventScreen: React.FC = () => {
   const goToBulkParticipants = (selectedFriends: Participant[]) => {
     setState(prev => ({ ...prev, selectedParticipants: selectedFriends }));
     if (selectedFriends.length > 0) {
-      pushUser(selectedFriends.map(p => p.name).join(', '));
+      pushUser(selectedFriends.map(p => displayName(p)).join(', '));
     }
     setTimeout(() => {
       // Con amigos ya seleccionados el mensaje dice "agregar más", sin amigos dice "quiénes participan"
@@ -464,6 +477,8 @@ const ExpressEventScreen: React.FC = () => {
 
   // Reiniciar todo el wizard
   const handleRestart = () => {
+    presetParticipants.current = [];
+    smartExpense.current = {};
     setState({
       eventName: '',
       eventDate: todayStr(),
@@ -499,6 +514,7 @@ const ExpressEventScreen: React.FC = () => {
   const goToExpenseTitle = () => {
     pushUser(t.yes);
     setTimeout(() => pushBot(t.askExpenseTitle), 300);
+    if (chatMode === 'advanced') setTimeout(() => pushBot(t.smartHintExpense), 700);
     setStep('expense_title');
   };
 
@@ -526,6 +542,13 @@ const ExpressEventScreen: React.FC = () => {
   const goToExpenseDate = (amount: number) => {
     setState(prev => ({ ...prev, currentExpense: { ...prev.currentExpense, amount } }));
     pushUser(`$${formatMoney(amount)}`);
+    // Chat avanzado: la fecha ya venía en la frase
+    if (smartExpense.current.date) {
+      const date = smartExpense.current.date;
+      smartExpense.current.date = undefined;
+      goToExpensePayer(date);
+      return;
+    }
     setTimeout(() => pushBot(t.askExpenseDate), 300);
     setStep('expense_date');
   };
@@ -533,6 +556,31 @@ const ExpressEventScreen: React.FC = () => {
   const goToExpensePayer = (dateStr: string) => {
     setState(prev => ({ ...prev, currentExpense: { ...prev.currentExpense, date: dateStr } }));
     pushUser(formatDateDisplay(dateStr, language));
+    // Chat avanzado: quién pagó (y los excluidos) ya venían en la frase
+    if (chatMode === 'advanced' && smartExpense.current.payer) {
+      const { payer, excluded } = smartExpense.current;
+      smartExpense.current = {};
+      setAdvancedPayerMode('single');
+      setState(prev => ({
+        ...prev,
+        currentExpense: {
+          ...prev.currentExpense,
+          payerId: payer.id,
+          payerName: displayName(payer),
+          ...(excluded ? { excludedParticipantIds: excluded } : {}),
+        },
+      }));
+      if (excluded) {
+        setExcludedSelected(new Set());
+        setTimeout(() => pushBot(t.askSplitType), 300);
+        setStep('expense_split_type');
+      } else {
+        setExcludedSelected(new Set());
+        setTimeout(() => pushBot(t.askExcludeParticipants), 300);
+        setStep('expense_exclude');
+      }
+      return;
+    }
     if (chatMode === 'advanced') {
       setAdvancedPayerMode(null);
       setTimeout(() => pushBot(t.askPayerCount), 300);
@@ -566,7 +614,7 @@ const ExpressEventScreen: React.FC = () => {
     const totalAmount = state.currentExpense.amount || 0;
     const payerAmounts = selected.map(p => ({
       participantId: p.id,
-      participantName: p.name,
+      participantName: displayName(p),
       amount: parseFloat((multiPayerInputs[p.id] || '0').replace(',', '.')),
     }));
     const sum = payerAmounts.reduce((s, p) => s + p.amount, 0);
@@ -604,10 +652,10 @@ const ExpressEventScreen: React.FC = () => {
       currentExpense: {
         ...prev.currentExpense,
         payerId: payer.id,
-        payerName: payer.name,
+        payerName: displayName(payer),
       },
     }));
-    pushUser(payer.name);
+    pushUser(displayName(payer));
     if (chatMode === 'advanced') {
       // Modo avanzado: preguntar si hay excluidos
       setExcludedSelected(new Set());
@@ -638,7 +686,7 @@ const ExpressEventScreen: React.FC = () => {
     const participants = state.selectedParticipants;
     const names = participants
       .filter(p => excludedSelected.has(p.id))
-      .map(p => p.name)
+      .map(p => displayName(p))
       .join(', ');
     pushUser(names || t.noExclusions);
     setState(prev => ({ ...prev, currentExpense: { ...prev.currentExpense, excludedParticipantIds: excluded } }));
@@ -671,7 +719,7 @@ const ExpressEventScreen: React.FC = () => {
     const participants = state.selectedParticipants.filter(p => !excluded.includes(p.id));
     const values = participants.map(p => ({
       participantId: p.id,
-      participantName: p.name,
+      participantName: displayName(p),
       raw: parseFloat((splitInputValues[p.id] || '0').replace(',', '.')),
     }));
     if (values.some(v => isNaN(v.raw) || v.raw < 0)) {
@@ -725,6 +773,7 @@ const ExpressEventScreen: React.FC = () => {
     });
     pushUser(t.yes);
     setTimeout(() => pushBot(t.askExpenseTitle), 300);
+    if (chatMode === 'advanced') setTimeout(() => pushBot(t.smartHintExpense), 700);
     setStep('expense_title');
   };
 
@@ -741,7 +790,7 @@ const ExpressEventScreen: React.FC = () => {
 
   const buildSummary = (s: ExpressEventState) => {
     const participantsLine = s.selectedParticipants.length > 0
-      ? s.selectedParticipants.map(p => p.name).join(', ')
+      ? s.selectedParticipants.map(p => displayName(p)).join(', ')
       : t.summaryNoParticipants;
     const expensesLines = s.expenses.length > 0
       ? s.expenses.flatMap(e => {
@@ -896,11 +945,13 @@ const ExpressEventScreen: React.FC = () => {
     setTextInput('');
 
     if (step === 'event_name') {
-      goToEventDate(val);
+      if (chatMode === 'advanced') handleSmartEvent(val);
+      else goToEventDate(val);
     } else if (step === 'bulk_participants') {
       handleBulkParticipantsSubmit(val);
     } else if (step === 'expense_title') {
-      goToExpenseAmount_text(val);
+      if (chatMode === 'advanced') handleSmartExpense(val);
+      else goToExpenseAmount_text(val);
     } else if (step === 'expense_amount') {
       const num = parseFloat(val.replace(',', '.'));
       if (isNaN(num) || num <= 0) {
@@ -908,6 +959,87 @@ const ExpressEventScreen: React.FC = () => {
         return;
       }
       goToExpenseDate(num);
+    }
+  };
+
+  // ── Frases libres (chat avanzado) ──────────────────────────
+  /** El participante del propio usuario entre los del evento */
+  const selfOf = (list: Participant[]) =>
+    list.find(p => p.userId && (p.userId === user?.id || p.userId === (user as any)?.supabaseUserId));
+
+  const handleSmartEvent = (val: string) => {
+    const parsed = parseEventText(val, friends);
+    const name = (parsed.name || val).trim();
+    const known = friends.filter(f => parsed.participantIds.includes(f.id));
+    const created: Participant[] = parsed.newNames.map(n => ({
+      id: generateId(), name: n, isActive: true, participantType: 'temporary' as const,
+      createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+    }));
+    const participants = [...known, ...created];
+    presetParticipants.current = participants;
+
+    const pieces = [
+      name,
+      parsed.date ? formatDateDisplay(parsed.date, language) : '',
+      participants.length > 0 ? t.smartEventWith.replace('{names}', participants.map(p => displayName(p)).join(', ')) : '',
+    ].filter(Boolean);
+
+    setState(prev => ({ ...prev, eventName: name, ...(parsed.date ? { eventDate: parsed.date } : {}) }));
+    pushUser(val);
+    if (pieces.length > 1) setTimeout(() => pushBot(t.smartUnderstood.replace('{items}', pieces.join(' · '))), 250);
+
+    if (parsed.date) {
+      // Ya hay fecha: se sigue con los participantes
+      setTimeout(() => goToParticipants(parsed.date as string), 500);
+    } else {
+      setTimeout(() => pushBot(t.askEventDate), 400);
+      setStep('event_date');
+    }
+  };
+
+  const handleSmartExpense = (val: string) => {
+    const people = state.selectedParticipants;
+    const parsed = parseExpenseText(val, people);
+    const nothingElse = parsed.amount === undefined && !parsed.date && !parsed.payerId && !parsed.selfPaid && parsed.excludedIds.length === 0;
+    if (nothingElse) {
+      goToExpenseAmount_text(val);
+      return;
+    }
+
+    const title = (parsed.title || val).trim();
+    const self = parsed.selfPaid ? selfOf(people) : undefined;
+    const payer = parsed.payerId ? people.find(p => p.id === parsed.payerId) : self;
+    const excluded = parsed.excludedIds.length > 0 ? parsed.excludedIds : undefined;
+    smartExpense.current = { date: parsed.date, payer, excluded };
+
+    setState(prev => ({
+      ...prev,
+      currentExpense: { ...prev.currentExpense, title, ...(parsed.amount !== undefined ? { amount: parsed.amount } : {}) },
+    }));
+
+    const pieces = [
+      title,
+      parsed.amount !== undefined ? `$${formatMoney(parsed.amount)}` : '',
+      parsed.date ? formatDateDisplay(parsed.date, language) : '',
+      payer ? (self ? t.smartSelfPaid : t.smartPaidBy.replace('{name}', displayName(payer))) : '',
+      excluded ? t.smartWithout.replace('{names}', people.filter(p => excluded.includes(p.id)).map(p => displayName(p)).join(', ')) : '',
+    ].filter(Boolean);
+
+    pushUser(val);
+    setTimeout(() => pushBot(t.smartUnderstood.replace('{items}', pieces.join(' · '))), 250);
+    if (parsed.selfPaid && !payer) setTimeout(() => pushBot(t.smartNoSelf), 450);
+
+    // Se sigue por lo primero que falta
+    if (parsed.amount === undefined) {
+      setTimeout(() => pushBot(t.askExpenseAmount), 600);
+      setStep('expense_amount');
+    } else if (!parsed.date) {
+      setTimeout(() => pushBot(t.askExpenseDate), 600);
+      smartExpense.current.date = undefined;
+      setStep('expense_date');
+    } else {
+      smartExpense.current.date = undefined;
+      setTimeout(() => goToExpensePayer(parsed.date as string), 600);
     }
   };
 
@@ -1270,7 +1402,7 @@ const ExpressEventScreen: React.FC = () => {
                     size={20}
                     color={selected.has(p.id) ? theme.colors.primary : theme.colors.onSurfaceVariant}
                   />
-                  <Text style={styles.participantName}>{p.name}</Text>
+                  <Text style={styles.participantName}>{displayName(p)}</Text>
                   <Text style={styles.participantType}>
                     {p.participantType === 'temporary' ? '⚠️ Temporal' : ''}
                   </Text>
@@ -1396,7 +1528,7 @@ const ExpressEventScreen: React.FC = () => {
           <ScrollView style={{ maxHeight: 190 }} keyboardShouldPersistTaps="handled">
             {activeParticipants.map(p => (
               <View key={p.id} style={styles.listRow}>
-                <Text style={styles.listName} numberOfLines={1}>{p.name}</Text>
+                <Text style={styles.listName} numberOfLines={1}>{displayName(p)}</Text>
                 <View style={styles.amountBox}>
                   {!isPercentage && <Text style={{ color: theme.colors.onSurfaceVariant, marginRight: 2 }}>$</Text>}
                   <TextInput
@@ -1498,7 +1630,7 @@ const ExpressEventScreen: React.FC = () => {
                     color={isExcluded ? alertColor : theme.colors.onSurfaceVariant}
                   />
                   <Text style={[styles.participantName, isExcluded && { color: alertColor, fontWeight: '600' as const }]}>
-                    {p.name}
+                    {displayName(p)}
                   </Text>
                 </TouchableOpacity>
               );
@@ -1536,7 +1668,7 @@ const ExpressEventScreen: React.FC = () => {
                   activeOpacity={0.7}
                 >
                   <MaterialCommunityIcons name="account-circle-outline" size={20} color={theme.colors.primary} />
-                  <Text style={styles.participantName}>{p.name}</Text>
+                  <Text style={styles.participantName}>{displayName(p)}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -1576,7 +1708,7 @@ const ExpressEventScreen: React.FC = () => {
                       color={isSelected ? theme.colors.primary : theme.colors.onSurfaceVariant}
                     />
                     <Text style={[styles.participantName, isSelected && { color: theme.colors.onSurface, fontWeight: '600' }]}>
-                      {p.name}
+                      {displayName(p)}
                     </Text>
                   </TouchableOpacity>
                   {isSelected && (

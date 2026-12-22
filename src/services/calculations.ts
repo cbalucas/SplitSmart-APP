@@ -1,4 +1,5 @@
 import { Expense, Participant, Split, Payment } from '../types';
+import { displayName, matchesPerson } from '../utils/displayName';
 
 export interface Balance {
   participantId: string;
@@ -77,7 +78,7 @@ export class CalculationService {
     participants.forEach(participant => {
       balances[participant.id] = {
         participantId: participant.id,
-        participantName: participant.name,
+        participantName: displayName(participant),
         totalPaid: 0,
         totalOwed: 0,
         balance: 0
@@ -203,7 +204,7 @@ export class CalculationService {
 
     return participants.map((participant, index) => ({
       participantId: participant.id,
-      participantName: participant.name,
+      participantName: displayName(participant),
       amount: (baseCents + (index < remainder ? 1 : 0)) / 100,
       percentage: parseFloat((100 / participants.length).toFixed(2))
     }));

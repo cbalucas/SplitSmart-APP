@@ -7,6 +7,7 @@ import { useLanguage } from '../../context/LanguageContext';
 import { type } from '../../design/typography';
 import { formatMoney } from '../../utils/amount';
 import { Settlement, ConsolidationAssignment } from '../../types';
+import { displayName, matchesPerson } from '../../utils/displayName';
 
 const ACCENT = '#2196F3';
 
@@ -111,7 +112,7 @@ export const ModernConsolidationView: React.FC<Props> = props => {
                               accessibilityRole="button"
                               accessibilityState={{ selected }}
                             >
-                              <Text style={[styles.body, { color: selected ? '#FFFFFF' : text }]}>{person.name}</Text>
+                              <Text style={[styles.body, { color: selected ? '#FFFFFF' : text }]}>{displayName(person)}</Text>
                             </TouchableOpacity>
                           );
                         })}

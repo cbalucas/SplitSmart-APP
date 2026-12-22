@@ -14,6 +14,7 @@ import { NewFriendData } from '../types';
 import { modernStrings } from './strings';
 import { PhoneInput } from '../../../components/PhoneInput';
 import { AppSwitch } from '../../../components/AppSwitch';
+import { displayName, shortName } from '../../../utils/displayName';
 
 export type FriendFilter = 'all' | 'own' | 'public' | 'private';
 
@@ -57,6 +58,10 @@ export const ModernFriendsView: React.FC<Props> = (props) => {
   const { language } = useLanguage();
   const s = modernStrings[language] ?? modernStrings.es;
   const { t, friends, filtered, form, setForm, editing, nameState } = props;
+
+  // Casilla que abre o no el campo del apodo
+  const [useNickname, setUseNickname] = useState(!!form.nickname);
+  useEffect(() => { setUseNickname(!!form.nickname); }, [editing?.id, props.showForm]);
 
   const searchRef = useRef<View>(null);
   const listRef = useRef<View>(null);
@@ -130,9 +135,9 @@ export const ModernFriendsView: React.FC<Props> = (props) => {
             color={selection.includes(item.id) ? theme.colors.primary : theme.colors.outline}
           />
         ) : null}
-        <Avatar name={item.name} image={item.avatar} size="medium" />
+        <Avatar name={shortName(item)} image={item.avatar} size="medium" />
         <View style={{ flex: 1 }}>
-          <Text numberOfLines={1} style={[styles.friendName, { color: theme.colors.onSurface }]}>{item.name}</Text>
+          <Text numberOfLines={1} style={[styles.friendName, { color: theme.colors.onSurface }]}>{displayName(item)}</Text>
           {item.alias_cbu ? <Text numberOfLines={1} style={[styles.detail, { color: theme.colors.onSurfaceVariant }]}>{item.alias_cbu}</Text> : null}
           {contact ? <Text numberOfLines={1} style={[styles.detail, { color: theme.colors.onSurfaceVariant }]}>{contact}</Text> : null}
           {!editable ? <Text style={[styles.detail, { color: theme.colors.primary }]}>{s.readOnly}</Text> : null}
@@ -244,18 +249,18 @@ export const ModernFriendsView: React.FC<Props> = (props) => {
         <View ref={formRef} collapsable={false}>
           <View style={styles.fields}>
             <View style={styles.avatarRow}>
-              <Avatar name={form.name || ' '} image={form.avatar} size="large" onPress={props.onPickAvatar} />
+              <Avatar name={form.name || form.nickname || ' '} image={form.avatar} size="large" onPress={props.onPickAvatar} />
               <View style={styles.flex}>
             <Input
               label={t.form.nameLabel}
-              required
+              required={!form.nickname.trim()}
               value={form.name}
               onChangeText={name => setForm(prev => ({ ...prev, name }))}
               placeholder={t.form.namePlaceholder}
               icon="account-outline"
               success={nameState.isValid && !nameState.isChecking}
               error={
-                props.submittedOnce && !form.name.trim()
+                props.submittedOnce && !form.name.trim() && !form.nickname.trim()
                   ? t.alerts.error.nameRequired
                   : !nameState.isValid && !!nameState.message && !nameState.isChecking
                     ? nameState.message
@@ -265,6 +270,30 @@ export const ModernFriendsView: React.FC<Props> = (props) => {
             {nameState.isChecking ? <Text style={[styles.detail, { color: theme.colors.primary }]}>{nameState.message}</Text> : null}
               </View>
             </View>
+            <TouchableOpacity
+              style={styles.nickToggle}
+              onPress={() => {
+                const next = !useNickname;
+                setUseNickname(next);
+                if (!next) setForm(prev => ({ ...prev, nickname: '' }));
+              }}
+              activeOpacity={0.6}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: useNickname }}
+            >
+              <MaterialCommunityIcons name={useNickname ? 'checkbox-marked' : 'checkbox-blank-outline'} size={24} color={useNickname ? theme.colors.primary : theme.colors.outline} />
+              <Text style={[styles.friendName, { color: theme.colors.onSurface }]}>{s.hasNickname}</Text>
+            </TouchableOpacity>
+            {useNickname ? (
+              <Input
+                label={`${s.nickname} ${t.form.optional}`}
+                value={form.nickname}
+                onChangeText={nickname => setForm(prev => ({ ...prev, nickname }))}
+                placeholder={s.nicknamePlaceholder}
+                icon="tag-outline"
+              />
+            ) : null}
+            {useNickname ? <Text style={[styles.detail, { color: theme.colors.onSurfaceVariant }]}>{s.nicknameHint}</Text> : null}
             <Input
               label={`${t.form.cbuLabel} ${t.form.optional}`}
               value={form.alias_cbu}
@@ -355,6 +384,7 @@ export const ModernFriendsView: React.FC<Props> = (props) => {
 };
 
 const styles = StyleSheet.create({
+  nickToggle: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   flex: { flex: 1 },
   search: { paddingHorizontal: 16, paddingTop: 12 },
   chips: { gap: 8, paddingVertical: 10 },

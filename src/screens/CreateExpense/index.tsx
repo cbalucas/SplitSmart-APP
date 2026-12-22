@@ -42,6 +42,7 @@ import { ModernExpenseView } from './modern/ModernExpenseView';
 import { suggestCategory } from '../../utils/suggestCategory';
 import { byName } from '../../utils/sortByName';
 import { AppSwitch } from '../../components/AppSwitch';
+import { displayName, matchesPerson } from '../../utils/displayName';
 
 const CreateExpenseScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -1200,7 +1201,7 @@ const CreateExpenseScreen: React.FC = () => {
   // Los participantes secundarios (parentParticipantId definido) no pueden ser pagadores
   const sortedParticipantsForPayer = useMemo(() => {
     return eventParticipants
-      .filter(p => !p.parentParticipantId && p.name.toLowerCase().includes(payerSearchQuery.toLowerCase()))
+      .filter(p => !p.parentParticipantId && matchesPerson(p, payerSearchQuery))
       .sort(byName);
   }, [eventParticipants, payerSearchQuery]);
 
@@ -1467,7 +1468,7 @@ const CreateExpenseScreen: React.FC = () => {
                       size={20}
                       color={theme.colors.primary}
                     />
-                    <Text style={styles.payerParticipantName}>{participant.name}</Text>
+                    <Text style={styles.payerParticipantName}>{displayName(participant)}</Text>
                   </TouchableOpacity>
                 ))}
               </>
@@ -1512,7 +1513,7 @@ const CreateExpenseScreen: React.FC = () => {
                           color={mp.isSelected ? theme.colors.primary : theme.colors.onSurfaceVariant}
                         />
                         <Text style={{ marginLeft: 10, ...theme.typography.bodyMedium, color: mp.isSelected ? theme.colors.onSurface : theme.colors.onSurfaceVariant, fontWeight: mp.isSelected ? '600' : '400' }}>
-                          {participant.name}
+                          {displayName(participant)}
                         </Text>
                       </TouchableOpacity>
                       {mp.isSelected && (
@@ -1658,7 +1659,7 @@ const CreateExpenseScreen: React.FC = () => {
                         isSecondary && isIncluded && { color: theme.colors.secondary, fontSize: 13 },
                         isSecondary && !isIncluded && { fontSize: 13 },
                       ]}>
-                        {participant.name}
+                        {displayName(participant)}
                       </Text>
                     </TouchableOpacity>
 

@@ -10,6 +10,7 @@ import { PopupDialog, PopupBlock, PopupRow, PopupText } from '../../../component
 import { Participant } from '../../../types';
 import { dashboardStrings } from './strings';
 import { byName } from '../../../utils/sortByName';
+import { displayName, matchesPerson } from '../../../utils/displayName';
 
 /** Opción "ninguno de la lista" */
 const NEW = 'new';
@@ -89,7 +90,7 @@ export const AssociateDialog: React.FC<Props> = ({ visible, onClose, onLinked })
     >
       <PopupText muted>{s.associateHint}</PopupText>
       <PopupBlock>
-        {friends.map(friend => row(friend.id, friend.name))}
+        {friends.map(friend => row(friend.id, displayName(friend)))}
         {row(NEW, s.associateNew)}
       </PopupBlock>
     </PopupDialog>

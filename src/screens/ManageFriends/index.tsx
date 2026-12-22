@@ -14,6 +14,7 @@ import Avatar from '../../components/Avatar';
 import SearchBar from '../../components/SearchBar';
 import { showAlert } from '../../services/alertService';
 import { generateId } from '../../utils/uuid';
+import { matchesPerson, resolveIdentity, sameIdentity } from '../../utils/displayName';
 import { FriendItemProps, NewFriendData, TabType, AVATAR_COLORS } from './types';
 import { createStyles } from './styles';
 import { manageFriendsLanguage } from './language';
@@ -127,6 +128,7 @@ const ManageFriendsScreen: React.FC = () => {
   const [editingFriend, setEditingFriend] = useState<Participant | null>(null);
   const [newFriend, setNewFriend] = useState<NewFriendData>({
     name: '',
+    nickname: '',
     email: '',
     phone: '',
     alias_cbu: '',
@@ -169,7 +171,7 @@ const ManageFriendsScreen: React.FC = () => {
 
     if (searchQuery.trim()) {
       result = result.filter(participant =>
-        participant.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        matchesPerson(participant, searchQuery) ||
         (participant.email && participant.email.toLowerCase().includes(searchQuery.toLowerCase())) ||
         (participant.phone && participant.phone.includes(searchQuery))
       );
@@ -215,18 +217,23 @@ const ManageFriendsScreen: React.FC = () => {
       .catch(() => {});
   }, [isModern]);
 
-  const validateFriendName = (name: string) => {
-    if (name.length < 2) {
+  // La identidad es nombre + apodo: alcanza con uno de los dos y no se repite la pareja
+  const validateFriendName = (name: string, nickname: string) => {
+    const identity = resolveIdentity(name, nickname);
+    if (!identity) {
+      setNameValidation({ isValid: false, isChecking: false, message: '' });
+      return;
+    }
+    if (identity.name.length < 2) {
       setNameValidation({ isValid: false, isChecking: false, message: t.nameValidation.tooShort });
       return;
     }
 
     setNameValidation({ isValid: false, isChecking: true, message: t.nameValidation.checking });
 
-    const trimmedName = name.trim().toLowerCase();
     const isDuplicate = friends.some(f => {
       if (editingFriend && f.id === editingFriend.id) return false;
-      return f.name.trim().toLowerCase() === trimmedName;
+      return sameIdentity(f, identity.name, identity.nickname);
     });
 
     if (isDuplicate) {
@@ -237,15 +244,15 @@ const ManageFriendsScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    if (newFriend.name.trim()) {
+    if (newFriend.name.trim() || newFriend.nickname.trim()) {
       const timeoutId = setTimeout(() => {
-        validateFriendName(newFriend.name.trim());
+        validateFriendName(newFriend.name, newFriend.nickname);
       }, 400);
       return () => clearTimeout(timeoutId);
     } else {
       setNameValidation({ isValid: false, isChecking: false, message: '' });
     }
-  }, [newFriend.name, friends, editingFriend]);
+  }, [newFriend.name, newFriend.nickname, friends, editingFriend]);
 
   const pickFriendImageFromGallery = async () => {
     try {
@@ -398,6 +405,7 @@ const ManageFriendsScreen: React.FC = () => {
     setEditingFriend(friend);
     setNewFriend({
       name: friend.name,
+      nickname: friend.nickname || '',
       email: friend.email || '',
       phone: friend.phone || '',
       alias_cbu: friend.alias_cbu || '',
@@ -409,19 +417,19 @@ const ManageFriendsScreen: React.FC = () => {
 
   const handleSaveFriend = async () => {
     setSubmittedOnce(true);
-    if (!newFriend.name.trim()) {
+    const identity = resolveIdentity(newFriend.name, newFriend.nickname);
+    if (!identity) {
       showAlert({ type: 'error', title: t.alerts.error.general, message: t.alerts.error.nameRequired });
       return;
     }
-    if (newFriend.name.trim().length < 2) {
+    if (identity.name.length < 2) {
       setNameValidation({ isValid: false, isChecking: false, message: t.nameValidation.tooShort });
       return;
     }
     // Verificación sincrónica de seguridad (cubre el caso de presionar guardar antes del debounce)
-    const trimmedName = newFriend.name.trim().toLowerCase();
     const isDuplicate = friends.some(f => {
       if (editingFriend && f.id === editingFriend.id) return false;
-      return f.name.trim().toLowerCase() === trimmedName;
+      return sameIdentity(f, identity.name, identity.nickname);
     });
 
     if (isDuplicate) {
@@ -449,7 +457,8 @@ const ManageFriendsScreen: React.FC = () => {
       if (editingFriend) {
         // Editar amigo existente
         await updateParticipant(editingFriend.id, {
-          name: capitalizeName(newFriend.name),
+          name: capitalizeName(identity.name),
+          nickname: identity.nickname,
           email: newFriend.email.trim() || undefined,
           phone: newFriend.phone.trim() || undefined,
           alias_cbu: newFriend.alias_cbu.trim() || undefined,
@@ -460,7 +469,7 @@ const ManageFriendsScreen: React.FC = () => {
         // Si el amigo está vinculado al usuario actual, sincronizar los datos al perfil
         if (editingFriend.userId && editingFriend.userId === user?.id) {
           await updateUserProfile(user.id, {
-            name: capitalizeName(newFriend.name),
+            name: capitalizeName(identity.name),
             email: newFriend.email.trim() || undefined,
             phone: newFriend.phone.trim() || undefined,
             alias_cbu: newFriend.alias_cbu.trim() || undefined,
@@ -472,7 +481,8 @@ const ManageFriendsScreen: React.FC = () => {
         // Agregar nuevo amigo
         const friend: Participant = {
           id: generateId(),
-          name: capitalizeName(newFriend.name),
+          name: capitalizeName(identity.name),
+          nickname: identity.nickname,
           email: newFriend.email.trim() || undefined,
           phone: newFriend.phone.trim() || undefined,
           alias_cbu: newFriend.alias_cbu.trim() || undefined,
@@ -491,7 +501,7 @@ const ManageFriendsScreen: React.FC = () => {
       await loadFriends();
       
       // Reset form and return to list
-      setNewFriend({ name: '', email: '', phone: '', alias_cbu: '', avatar: undefined, is_public: false });
+      setNewFriend({ name: '', nickname: '', email: '', phone: '', alias_cbu: '', avatar: undefined, is_public: false });
       setEditingFriend(null);
       setSubmittedOnce(false);
       setNameValidation({ isValid: false, isChecking: false, message: '' });
@@ -505,7 +515,7 @@ const ManageFriendsScreen: React.FC = () => {
   const closeForm = () => {
     setActiveTab('list');
     setEditingFriend(null);
-    setNewFriend({ name: '', email: '', phone: '', alias_cbu: '', avatar: undefined, is_public: false });
+    setNewFriend({ name: '', nickname: '', email: '', phone: '', alias_cbu: '', avatar: undefined, is_public: false });
     setSubmittedOnce(false);
     setNameValidation({ isValid: false, isChecking: false, message: '' });
   };
@@ -540,7 +550,7 @@ const ManageFriendsScreen: React.FC = () => {
           // Reset form when switching away from new tab
           if (activeTab === 'new') {
             setEditingFriend(null);
-            setNewFriend({ name: '', email: '', phone: '', alias_cbu: '', avatar: undefined, is_public: false });
+            setNewFriend({ name: '', nickname: '', email: '', phone: '', alias_cbu: '', avatar: undefined, is_public: false });
             setNameValidation({ isValid: false, isChecking: false, message: '' });
           }
         }}
@@ -734,7 +744,7 @@ const ManageFriendsScreen: React.FC = () => {
           onPress={() => {
             setActiveTab('list');
             setEditingFriend(null);
-            setNewFriend({ name: '', email: '', phone: '', alias_cbu: '', avatar: undefined, is_public: false });
+            setNewFriend({ name: '', nickname: '', email: '', phone: '', alias_cbu: '', avatar: undefined, is_public: false });
             setSubmittedOnce(false);
             setNameValidation({ isValid: false, isChecking: false, message: '' });
           }}

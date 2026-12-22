@@ -10,6 +10,7 @@ import { formatMoney } from '../../../utils/amount';
 import { ModernDetailStrings } from './strings';
 import { ParticipantAvatar, ParticipantRow, PARTICIPANTS_COLOR, signedMoney } from './ModernParticipantsView';
 import { PhoneInput } from '../../../components/PhoneInput';
+import { displayName, matchesPerson } from '../../../utils/displayName';
 
 interface DialogProps {
   visible: boolean;
@@ -200,7 +201,7 @@ export const ParticipantDialogs: React.FC<Props> = ({ strings, info, edit, renam
             <View style={styles.header}>
               <ParticipantAvatar participant={person} size={48} />
               <View style={styles.flex}>
-                <Text numberOfLines={2} style={[styles.title, { color: text }]}>{person.name}</Text>
+                <Text numberOfLines={2} style={[styles.title, { color: text }]}>{displayName(person)}</Text>
                 <Text style={[styles.detail, { color: muted }]}>
                   {t(person.participantType === 'friend' ? 'participants.friendPermanent' : 'participants.temporaryParticipant')}
                 </Text>
@@ -211,7 +212,7 @@ export const ParticipantDialogs: React.FC<Props> = ({ strings, info, edit, renam
           {person.participantType === 'friend' ? (
             <View style={[styles.note, { backgroundColor: PARTICIPANTS_COLOR + '1A' }]}>
               <MaterialCommunityIcons name="information-outline" size={20} color={PARTICIPANTS_COLOR} />
-              <Text style={[styles.body, styles.flex, { color: text }]}>{person.name} {t('message.editFriendMessage')}</Text>
+              <Text style={[styles.body, styles.flex, { color: text }]}>{displayName(person)} {t('message.editFriendMessage')}</Text>
             </View>
           ) : null}
 

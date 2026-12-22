@@ -50,6 +50,7 @@ import { ShareCodeDialog } from '../Home/modern/ShareCodeDialog';
 import type { EventShareCodes } from '../../utils/shareCodes';
 import { PhoneInput } from '../../components/PhoneInput';
 import { AppSwitch } from '../../components/AppSwitch';
+import { displayName, matchesPerson, shortName, sameIdentity } from '../../utils/displayName';
 
 export default function EventDetailScreen() {
   const navigation = useNavigation();
@@ -760,7 +761,7 @@ export default function EventDetailScreen() {
       setEditingParticipant(participant);
       setShowEditModal(true);
     } else if (participant.participantType === 'friend') {
-      showAlert({ type: 'confirm', title: t('message.editFriendTitle'), message: `"${participant.name}" ${t('message.editFriendMessage')}`, buttons: [
+      showAlert({ type: 'confirm', title: t('message.editFriendTitle'), message: `"${displayName(participant)}" ${t('message.editFriendMessage')}`, buttons: [
           { text: t('common.cancel'), style: 'cancel' },
           { text: t('message.goToFriends'), onPress: () => (navigation as any).navigate('ManageFriends') }
         ] });
@@ -784,7 +785,7 @@ export default function EventDetailScreen() {
       const existingFriend = participants.find(
         p => p.participantType === 'friend' &&
           p.id !== editingParticipant.id &&
-          p.name.trim().toLowerCase() === name.trim().toLowerCase()
+          sameIdentity(p, name)
       );
 
       if (existingFriend) {
@@ -849,7 +850,7 @@ export default function EventDetailScreen() {
           : { type: 'warning', title: t('message.eventNotEditable'), message: t('message.canOnlyDeleteParticipantsActive') });
       return;
     }
-    showAlert({ type: 'destructive', title: t('message.removeParticipantTitle'), message: t('message.removeParticipantMessage', { name: participant.name }), buttons: [
+    showAlert({ type: 'destructive', title: t('message.removeParticipantTitle'), message: t('message.removeParticipantMessage', { name: displayName(participant) }), buttons: [
         { text: t('common.cancel'), style: 'cancel' },
         {
           text: t('common.delete'),
@@ -1392,7 +1393,7 @@ export default function EventDetailScreen() {
       // Generar mensaje agrupado por destinatario
       const recipientEntries = Object.entries(settlementsByRecipient);
       recipientEntries.forEach(([recipientName, settlementsForRecipient], index) => {
-        const recipient = eventParticipants.find(p => p.name === recipientName);
+        const recipient = eventParticipants.find(p => displayName(p) === recipientName || p.name === recipientName);
         const cbuAlias = recipient?.alias_cbu || t('eventDetail.shareNoCbu');
         
         message += `_${recipientName}_\n`;
@@ -1460,7 +1461,7 @@ export default function EventDetailScreen() {
     const primaryParticipantsFull = eventParticipants.filter((p: any) => !p.parentParticipantId);
     message += `👥 ${t('eventDetail.shareParticipantsLabel')} (${primaryParticipantsFull.length}):\n`;
     primaryParticipantsFull.forEach((p) => {
-      message += `* ${p.name}\n`;
+      message += `* ${displayName(p)}\n`;
     });
     message += `━━━━━━━\n`;
 
@@ -1505,7 +1506,7 @@ export default function EventDetailScreen() {
       // Generar mensaje agrupado por destinatario
       const recipientEntries2 = Object.entries(settlementsByRecipient);
       recipientEntries2.forEach(([recipientName, settlementsForRecipient], index) => {
-        const recipient = eventParticipants.find(p => p.name === recipientName);
+        const recipient = eventParticipants.find(p => displayName(p) === recipientName || p.name === recipientName);
         const cbuAlias = recipient?.alias_cbu || t('eventDetail.shareNoCbu');
         
         message += `_${recipientName}_\n`;
@@ -1554,7 +1555,7 @@ export default function EventDetailScreen() {
           
           // Agregar exclusiones si existen
           if (excludedParticipants.length > 0 && excludedParticipants.length < eventParticipants.length) {
-            const excludedNames = excludedParticipants.map(p => p.name).join(' - ');
+            const excludedNames = excludedParticipants.map(p => displayName(p)).join(' - ');
             expenseLine += ` | ${t('eventDetail.shareException')} ${excludedNames}`;
           }
           
@@ -1981,13 +1982,13 @@ export default function EventDetailScreen() {
         currency={event?.currency || 'ARS'}
         editable={isEditable}
         hasParticipants={eventParticipants.length > 0}
-        nameOf={(id) => eventParticipants.find(p => p.id === id)?.name}
+        nameOf={(id) => { const found = eventParticipants.find(p => p.id === id); return found ? displayName(found) : undefined; }}
         iconOf={(expense) => expenseIcon(expense, eventActivities)}
         splitOf={(id) => {
           const included = new Set(eventSplits.filter(split => split.expenseId === id).map(split => split.participantId));
           return {
             count: included.size,
-            excluded: eventParticipants.filter(p => !included.has(p.id)).map(p => p.name).sort((a, b) => a.localeCompare(b)),
+            excluded: eventParticipants.filter(p => !included.has(p.id)).map(p => displayName(p)).sort((a, b) => a.localeCompare(b)),
           };
         }}
         search={searchQuery}
@@ -2445,7 +2446,7 @@ export default function EventDetailScreen() {
     const allRows = getParticipantRows();
     const query = participantSearchQuery.trim().toLowerCase();
     const rows = allRows.filter(({ participant: p, dependents }) => !query
-      || [p.name, p.email, p.alias_cbu, ...dependents.map(d => d.participant.name)].some(value => value?.toLowerCase().includes(query)));
+      || [p.name, p.nickname, p.email, p.alias_cbu, ...dependents.map(d => d.participant.name)].some(value => value?.toLowerCase().includes(query)));
     const selectable = rows.filter(row => row.paid <= 0).map(row => row.participant.id);
 
     return (
@@ -2473,7 +2474,7 @@ export default function EventDetailScreen() {
           setSelectedParticipantIds(all ? new Set() : new Set(selectable));
         }}
         onDeleteSelected={handleRemoveSelectedParticipants}
-        onCannotDelete={(p) => showAlert({ type: 'error', title: t('common.error'), message: t('participants.cannotDeleteHasExpenses', { name: p.name }) })}
+        onCannotDelete={(p) => showAlert({ type: 'error', title: t('common.error'), message: t('participants.cannotDeleteHasExpenses', { name: displayName(p) }) })}
         onAdd={() => setShowAddParticipantModal(true)}
         onInfo={(row) => { setSelectedParticipantForInfo(row.participant); setParticipantInfoModalVisible(true); }}
         onEdit={handleEditParticipant}
@@ -2499,7 +2500,7 @@ export default function EventDetailScreen() {
     if (participantSearchQuery.trim()) {
       const q = participantSearchQuery.toLowerCase();
       visiblePrimaries = primaryParticipants.filter(p =>
-        p.name.toLowerCase().includes(q) ||
+        matchesPerson(p, q) ||
         (p.email && p.email.toLowerCase().includes(q)) ||
         (p.alias_cbu && p.alias_cbu.toLowerCase().includes(q))
       );
@@ -2671,7 +2672,7 @@ export default function EventDetailScreen() {
                     onPress={() => {
                       if (isParticipantSelectMode) {
                         if (hasExpenses) {
-                          showAlert({ type: 'error', title: t('common.error'), message: t('participants.cannotDeleteHasExpenses', { name: participant.name }) });
+                          showAlert({ type: 'error', title: t('common.error'), message: t('participants.cannotDeleteHasExpenses', { name: displayName(participant) }) });
                           return;
                         }
                         const next = new Set(selectedParticipantIds);
@@ -2697,7 +2698,7 @@ export default function EventDetailScreen() {
                     <View style={styles.participantInfo}>
                       {participant.avatar ? (
                         <Avatar
-                          name={participant.name}
+                          name={shortName(participant)}
                           image={participant.avatar}
                           size="medium"
                           style={{ marginRight: 12 } as any}
@@ -2716,7 +2717,7 @@ export default function EventDetailScreen() {
                       )}
                       <View style={styles.participantDetails}>
                         <View style={styles.participantNameContainer}>
-                          <Text style={styles.participantName}>{participant.name}</Text>
+                          <Text style={styles.participantName}>{displayName(participant)}</Text>
                         </View>
                         {consolidationAssignments.some((a: any) => a.debtorId === participant.id) && (
                           <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 2, marginBottom: 1 }}>
@@ -3086,7 +3087,7 @@ export default function EventDetailScreen() {
       const total = eventExpenses
         .filter(expense => expense.payerId === participant.id)
         .reduce((sum, expense) => sum + expense.amount, 0);
-      return { id: participant.id, name: participant.name, total, percentage: (total / calculateTotalExpenses()) * 100 };
+      return { id: participant.id, name: displayName(participant), total, percentage: (total / calculateTotalExpenses()) * 100 };
     })
     .filter(p => p.total > 0)
     .sort((a, b) => b.total - a.total);
@@ -4673,7 +4674,7 @@ export default function EventDetailScreen() {
           return (
             <View key={pid} style={styles.activityAvatar}>
               {p?.avatar ? (
-                <Avatar name={p.name} image={p.avatar} size="small" />
+                <Avatar name={shortName(p)} image={p.avatar} size="small" />
               ) : (
                 <Text style={styles.activityAvatarText}>{initial}</Text>
               )}
@@ -4704,7 +4705,7 @@ export default function EventDetailScreen() {
             listRef={edOrgListRef}
             activities={eventActivities}
             editable={isEditable}
-            nameOf={id => getParticipantById(id)?.name}
+            nameOf={id => { const found = getParticipantById(id); return found ? displayName(found) : undefined; }}
             selectMode={isActivitySelectMode}
             selectedIds={selectedActivityIds}
             onStartSelect={enterActivitySelectMode}
@@ -5215,7 +5216,7 @@ export default function EventDetailScreen() {
                         size={22}
                         color={selected ? '#FF6F00' : theme.colors.onSurfaceVariant}
                       />
-                      <Text style={styles.activityAssigneeName}>{p.name}</Text>
+                      <Text style={styles.activityAssigneeName}>{displayName(p)}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -5682,7 +5683,7 @@ export default function EventDetailScreen() {
                     <View style={styles.expenseDetailSection}>
                       <Text style={styles.expenseDetailTitle}>⛔ {t('expenses.excludedParticipants')}</Text>
                       <Text style={styles.expenseDetailValue}>
-                        {selectedExpenseForDetail.excludedParticipants.map((p: any) => p.name).join(', ')}
+                        {selectedExpenseForDetail.excludedParticipants.map((p: any) => displayName(p)).join(', ')}
                       </Text>
                     </View>
                   )}
@@ -6112,7 +6113,7 @@ const ParticipantInfoModalContent: React.FC<{
           <View style={{ alignItems: 'center', marginBottom: 24 }}>
             {participant.avatar ? (
               <Avatar
-                name={participant.name}
+                name={shortName(participant)}
                 image={participant.avatar}
                 size="xlarge"
                 style={{ marginBottom: 12 } as any}
@@ -6137,7 +6138,7 @@ const ParticipantInfoModalContent: React.FC<{
               </View>
             )}
             <Text style={{ fontSize: 24, fontWeight: 'bold', color: theme.colors.onSurface, textAlign: 'center' }}>
-              {participant.name}
+              {displayName(participant)}
             </Text>
             <Text style={{ fontSize: 14, color: theme.colors.onSurfaceVariant, marginTop: 4 }}>
               {participant.participantType === 'friend' ? `👤 ${t('participants.friendPermanent')}` : `⏰ ${t('participants.temporaryParticipant')}`}
@@ -6248,7 +6249,7 @@ const EditParticipantModalContent: React.FC<{
   const duplicateFriend = convertToFriend
     ? participants.find(
         p => p.participantType === 'friend' &&
-        p.name.trim().toLowerCase() === name.trim().toLowerCase()
+        sameIdentity(p, name)
       ) || null
     : null;
 

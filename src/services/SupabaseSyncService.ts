@@ -323,6 +323,7 @@ export class SupabaseSyncService implements ISyncService {
         const participantsToUpsert = uniquePendingParticipants.map(p => ({
           id: p.id,
           name: p.name,
+          nickname: p.nickname || null,
           email: p.email || null,
           phone: p.phone || null,
           alias_cbu: p.alias_cbu || null,
@@ -797,13 +798,14 @@ export class SupabaseSyncService implements ISyncService {
               `INSERT OR REPLACE INTO participants (
                 id, name, email, phone, alias_cbu, avatar, is_active, participant_type,
                 user_id, created_by_user_id, is_public, times_used, last_used_at,
-                created_at, updated_at, sync_status
-              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced')`,
+                created_at, updated_at, sync_status, nickname
+              ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'synced', ?)`,
               [
                 p.id, p.name, p.email ?? null, p.phone ?? null, p.alias_cbu ?? null,
                 p.avatar ?? null, p.is_active ? 1 : 0, p.participant_type ?? 'temporary',
                 p.user_id ?? null, p.created_by_user_id ?? null, p.is_public ? 1 : 0,
                 p.times_used ?? 0, p.last_used_at ?? null, p.created_at, p.updated_at,
+                p.nickname ?? null,
               ]
             );
             pulled++;
@@ -1691,6 +1693,7 @@ export class SupabaseSyncService implements ISyncService {
       const toUpsert = friends.map((p) => ({
         id: p.id,
         name: p.name,
+        nickname: p.nickname || null,
         email: p.email || null,
         phone: p.phone || null,
         alias_cbu: p.alias_cbu || null,
@@ -1901,6 +1904,7 @@ export class SupabaseSyncService implements ISyncService {
         const participantsToUpsert = relevantParticipants.map((p) => ({
           id: p.id,
           name: p.name,
+          nickname: p.nickname || null,
           email: p.email || null,
           phone: p.phone || null,
           alias_cbu: p.alias_cbu || null,
@@ -2289,6 +2293,7 @@ export class SupabaseSyncService implements ISyncService {
             await db.put('participants', {
               id: p.id,
               name: p.name,
+              nickname: p.nickname ?? null,
               email: p.email ?? null,
               phone: p.phone ?? null,
               alias_cbu: p.alias_cbu ?? null,

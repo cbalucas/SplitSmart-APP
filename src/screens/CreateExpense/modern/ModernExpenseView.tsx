@@ -16,6 +16,7 @@ import type { createExpenseLanguage } from '../language';
 import { CATEGORY_CONFIGS, CategoryKey, ExpenseFormData, FormErrors, MultiPayer } from '../types';
 import { modernStrings } from './strings';
 import { byName } from '../../../utils/sortByName';
+import { displayName, matchesPerson } from '../../../utils/displayName';
 
 type IconName = React.ComponentProps<typeof MaterialCommunityIcons>['name'];
 type SplitType = ExpenseFormData['splitType'];
@@ -172,11 +173,11 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
   const noMatches = <Text style={[styles.detail, { color: theme.colors.onSurfaceVariant }]}>{s.noMatches}</Text>;
 
   // Al que ya está elegido como pagador se lo sigue viendo aunque no coincida
-  const payerList = props.payerOptions.filter(p => matches(p.name, payerFilter) || p.id === form.payerId);
+  const payerList = props.payerOptions.filter(p => matches(`${p.name} ${p.nickname || ''}`, payerFilter) || p.id === form.payerId);
   const multiList = props.participants
-    .filter(p => props.multiPayers.some(item => item.participantId === p.id) && matches(p.name, payerFilter))
+    .filter(p => props.multiPayers.some(item => item.participantId === p.id) && matches(`${p.name} ${p.nickname || ''}`, payerFilter))
     .sort(byName);
-  const splitList = props.splitParticipants.filter(p => matches(p.name, splitFilter));
+  const splitList = props.splitParticipants.filter(p => matches(`${p.name} ${p.nickname || ''}`, splitFilter));
 
   const scrollTo = (y: number) => () => scrollRef.current?.scrollTo({ y: Math.max(0, y - 16), animated: true });
   const tourSteps: TourStep[] = [
@@ -251,7 +252,7 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
                     return (
                       <TouchableOpacity key={participant.id} style={[styles.person, choice(active)]} onPress={() => props.onPayer(participant.id)} accessibilityRole="button" accessibilityState={{ selected: active }}>
                         {active ? <MaterialCommunityIcons name="check" size={16} color={theme.colors.primary} /> : null}
-                        <Text numberOfLines={1} style={[styles.strong, { color: theme.colors.onSurface }]}>{participant.name}</Text>
+                        <Text numberOfLines={1} style={[styles.strong, { color: theme.colors.onSurface }]}>{displayName(participant)}</Text>
                       </TouchableOpacity>
                     );
                   })}
@@ -275,7 +276,7 @@ export const ModernExpenseView: React.FC<Props> = (props) => {
                     <View key={participant.id} style={styles.personRow}>
                       <TouchableOpacity style={styles.check} onPress={() => props.onMultiToggle(participant.id)} accessibilityRole="checkbox" accessibilityState={{ checked: payer.isSelected }}>
                         {check(payer.isSelected)}
-                        <Text numberOfLines={1} style={[styles.body, styles.fill, { color: theme.colors.onSurface }]}>{participant.name}</Text>
+                        <Text numberOfLines={1} style={[styles.body, styles.fill, { color: theme.colors.onSurface }]}>{displayName(participant)}</Text>
                       </TouchableOpacity>
                       {payer.isSelected ? (
                         <TextInput style={[styles.smallInput, inputColors]} {...amountProps(payer.amount, value => props.onMultiAmount(participant.id, value))} editable={selectedPayers.length > 1} placeholder="0,00" placeholderTextColor={theme.colors.onSurfaceVariant} />

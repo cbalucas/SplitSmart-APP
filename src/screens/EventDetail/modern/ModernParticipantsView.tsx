@@ -8,6 +8,7 @@ import { EventMenu, MenuAction } from '../../Home/modern/EventMenu';
 import { ModernDetailStrings } from './strings';
 import { Participant } from '../../../types';
 import { formatMoney } from '../../../utils/amount';
+import { displayName, matchesPerson, shortName } from '../../../utils/displayName';
 
 export const PARTICIPANTS_COLOR = '#2196F3';
 
@@ -34,7 +35,7 @@ export const signedMoney = (value: number) =>
 
 export const ParticipantAvatar: React.FC<{ participant: Participant; size?: number }> = ({ participant, size = 40 }) => {
   const round = { width: size, height: size, borderRadius: size / 2 };
-  const initials = participant.name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
+  const initials = shortName(participant).trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toUpperCase();
 
   return (
     <View style={round}>
@@ -202,7 +203,7 @@ export const ModernParticipantsView: React.FC<Props> = props => {
                   {selectMode ? check(selected, locked) : null}
                   <ParticipantAvatar participant={participant} />
                   <View style={styles.itemText}>
-                    <Text numberOfLines={2} style={[styles.bodyBold, { color: text }]}>{participant.name}</Text>
+                    <Text numberOfLines={2} style={[styles.bodyBold, { color: text }]}>{displayName(participant)}</Text>
                     <View style={styles.amountLine}>
                       <MaterialCommunityIcons name="cash" size={16} color={theme.colors.success} />
                       <Text style={[styles.detail, { color: muted }]}>{strings.paidAmount} ${formatMoney(row.paid)}</Text>
@@ -296,7 +297,7 @@ export const ModernParticipantsView: React.FC<Props> = props => {
 
       <EventMenu
         visible={menuRow !== null}
-        title={menuRow?.participant.name ?? ''}
+        title={(menuRow ? displayName(menuRow.participant) : undefined) ?? ''}
         subtitle={menuRow ? `${balanceLabel(menuRow.balance)} ${signedMoney(menuRow.balance)}` : ''}
         closeLabel={strings.cancel}
         actions={menuRow ? rowActions(menuRow) : []}

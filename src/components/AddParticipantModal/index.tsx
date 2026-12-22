@@ -30,6 +30,7 @@ import { showAlert } from '../../services/alertService';
 import { generateId } from '../../utils/uuid';
 import { ModernAddParticipantView } from './ModernView';
 import { PhoneInput } from '../PhoneInput';
+import { displayName, matchesPerson, shortName, sameIdentity } from '../../utils/displayName';
 
 interface AddParticipantModalProps {
   visible: boolean;
@@ -67,13 +68,13 @@ const FriendSelectItem: React.FC<FriendSelectItemProps> = ({ friend, isSelected,
     >
       <View style={styles.friendSelectInfo}>
         <Avatar
-          name={friend.name}
+          name={shortName(friend)}
           image={friend.avatar}
           size="medium"
           style={{ marginRight: 12 }}
         />
         <View style={styles.friendSelectDetails}>
-          <Text style={styles.friendSelectName}>{friend.name}</Text>
+          <Text style={styles.friendSelectName}>{displayName(friend)}</Text>
           {friend.alias_cbu && (
             <Text style={styles.friendSelectEmail}>{friend.alias_cbu}</Text>
           )}
@@ -162,7 +163,7 @@ const AddParticipantModal: React.FC<AddParticipantModalProps> = ({
       setFilteredFriends(availableFriends);
     } else {
       const filtered = availableFriends.filter(participant =>
-        participant.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        matchesPerson(participant, searchQuery) ||
         (participant.email && participant.email.toLowerCase().includes(searchQuery.toLowerCase()))
       );
       setFilteredFriends(filtered);
@@ -185,7 +186,7 @@ const AddParticipantModal: React.FC<AddParticipantModalProps> = ({
       const trimmedName = name.toLowerCase();
 
       const isDuplicateInEvent = currentParticipantsRef.current.some(
-        p => p.name.trim().toLowerCase() === trimmedName
+        p => sameIdentity(p, name)
       );
       if (isDuplicateInEvent) {
         setNameValidation({ isValid: false, isChecking: false, message: t('addParticipant.nameValidation.duplicateInEvent') });
@@ -194,7 +195,7 @@ const AddParticipantModal: React.FC<AddParticipantModalProps> = ({
 
       if (saveAsFriendRef.current) {
         const allFriends = participantsRef.current.filter(p => p.participantType === 'friend');
-        const isDuplicateFriend = allFriends.some(f => f.name.trim().toLowerCase() === trimmedName);
+        const isDuplicateFriend = allFriends.some(f => sameIdentity(f, name));
         if (isDuplicateFriend) {
           setNameValidation({ isValid: false, isChecking: false, message: t('addParticipant.nameValidation.duplicateInFriends') });
           return;
@@ -260,7 +261,7 @@ const AddParticipantModal: React.FC<AddParticipantModalProps> = ({
 
     // Verificar nombre duplicado en participantes del evento
     const isDuplicateInEvent = currentParticipants.some(
-      p => p.name.trim().toLowerCase() === trimmedName
+      p => sameIdentity(p, newParticipant.name)
     );
     if (isDuplicateInEvent) {
       showAlert({ type: 'error', title: t('addParticipant.alert.duplicateEventTitle'), message: t('addParticipant.error.duplicateEventName') });
@@ -271,7 +272,7 @@ const AddParticipantModal: React.FC<AddParticipantModalProps> = ({
     if (saveAsFriend) {
       const allFriends = participants.filter(p => p.participantType === 'friend');
       const isDuplicateFriend = allFriends.some(
-        f => f.name.trim().toLowerCase() === trimmedName
+        f => sameIdentity(f, newParticipant.name)
       );
       if (isDuplicateFriend) {
         showAlert({ type: 'error', title: t('addParticipant.alert.duplicateFriendTitle'), message: t('addParticipant.error.duplicateFriendName') });

@@ -49,6 +49,8 @@ export interface Participant {
   email?: string;
   phone?: string;
   alias_cbu?: string;
+  /** Cómo se la conoce (opcional): se muestra en lugar del nombre */
+  nickname?: string;
   avatar?: string;
   isActive: boolean;
   participantType: 'friend' | 'temporary';
