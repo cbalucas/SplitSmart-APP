@@ -16,6 +16,7 @@ _(ninguno aún)_
 
 - **Antes de publicar la 2.1.4**: correr `supabase/14-event-members.sql` y `supabase/15-participant-nickname.sql` en Supabase PROD (sin la columna `nickname` falla la sincronización de participantes).
 - Probar el apodo en el teléfono: crear/editar un amigo con apodo o solo con apodo, verlo como «Apodo (Nombre)» en eventos, gastos, saldos y WhatsApp, y buscar por apodo.
+- Probar los avisos de parecido al cargar un amigo (mismo nombre con otro apodo, mismo apodo con otro nombre, nombre que es apodo de otro).
 - Probar el chat avanzado con frases libres (evento y gasto).
 - El apodo todavía no se puede cargar desde el alta rápida de un participante dentro de un evento, solo desde Amigos.
 - Límites del plan gratis: probar en el celular con la flag "Límites del plan gratis" (3 activos, 2 bloqueados, 30 cerrados). Sin la flag no limitan a nadie.

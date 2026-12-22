@@ -14,7 +14,8 @@ import Avatar from '../../components/Avatar';
 import SearchBar from '../../components/SearchBar';
 import { showAlert } from '../../services/alertService';
 import { generateId } from '../../utils/uuid';
-import { matchesPerson, resolveIdentity, sameIdentity } from '../../utils/displayName';
+import { displayName, findSimilar, matchesPerson, resolveIdentity, sameIdentity } from '../../utils/displayName';
+import { modernStrings } from './modern/strings';
 import { FriendItemProps, NewFriendData, TabType, AVATAR_COLORS } from './types';
 import { createStyles } from './styles';
 import { manageFriendsLanguage } from './language';
@@ -22,7 +23,6 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import TutorialOverlay from '../../components/TutorialOverlay';
 import { useDesign } from '../../design/designFlag';
 import { ModernFriendsView } from './modern/ModernFriendsView';
-import { modernStrings } from './modern/strings';
 import { PhoneInput } from '../../components/PhoneInput';
 import { AppSwitch } from '../../components/AppSwitch';
 
@@ -216,6 +216,17 @@ const ManageFriendsScreen: React.FC = () => {
       })
       .catch(() => {});
   }, [isModern]);
+
+  // Avisos (no bloquean): se parece a otra persona aunque no sea la misma
+  const ms = modernStrings[language] ?? modernStrings.es;
+  const similarKey = { sameName: ms.similarSameName, sameNickname: ms.similarSameNickname, nameIsNickname: ms.similarNameIsNickname, nicknameIsName: ms.similarNicknameIsName };
+  const similarWarnings = React.useMemo(() => {
+    const identity = resolveIdentity(newFriend.name, newFriend.nickname);
+    if (!identity) return [] as string[];
+    return findSimilar(identity, friends, editingFriend?.id).map(hit => similarKey[hit.kind].replace('{other}', displayName(hit.person)));
+  }, [newFriend.name, newFriend.nickname, friends, editingFriend, language]);
+  const similarConfirmed = useRef(false);
+  useEffect(() => { similarConfirmed.current = false; }, [newFriend.name, newFriend.nickname]);
 
   // La identidad es nombre + apodo: alcanza con uno de los dos y no se repite la pareja
   const validateFriendName = (name: string, nickname: string) => {
@@ -434,6 +445,20 @@ const ManageFriendsScreen: React.FC = () => {
 
     if (isDuplicate) {
       setNameValidation({ isValid: false, isChecking: false, message: t.nameValidation.duplicate });
+      return;
+    }
+
+    // Parecido a otra persona: se avisa y se deja decidir
+    if (similarWarnings.length > 0 && !similarConfirmed.current) {
+      showAlert({
+        type: 'confirm',
+        title: ms.similarTitle,
+        message: similarWarnings.join('\n'),
+        buttons: [
+          { text: ms.similarReview, style: 'cancel' },
+          { text: ms.similarSave, onPress: () => { similarConfirmed.current = true; handleSaveFriend(); } },
+        ],
+      });
       return;
     }
 
@@ -835,6 +860,7 @@ const ManageFriendsScreen: React.FC = () => {
             form={newFriend}
             setForm={setNewFriend}
             nameState={nameValidation}
+            warnings={similarWarnings}
             submittedOnce={submittedOnce}
             onNew={() => { closeForm(); setActiveTab('new'); }}
             onCloseForm={closeForm}

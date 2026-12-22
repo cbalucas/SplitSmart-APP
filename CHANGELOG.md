@@ -5,7 +5,7 @@
 ## [2.1.4] — 22 de diciembre de 2026
 
 ### 🚀 Novedades
-- **Apodos**: tus amigos pueden tener un apodo opcional. Se ve como «Apodo (Nombre)» en toda la app, se busca por nombre o por apodo y alcanza con cargar uno de los dos.
+- **Apodos**: tus amigos pueden tener un apodo opcional. Se ve como «Apodo (Nombre)» en toda la app, se busca por nombre o por apodo, alcanza con cargar uno de los dos y la app avisa si se parece a otra persona.
 - **Chat avanzado**: entiende frases libres, como «Asado el sábado con Ana, Nacho y Carlos» o «Cena 15.000 pagó Ana sin Beto ayer», y pregunta solo lo que falta.
 - **Gráficos y estadísticas**: en Perfil → Datos ves récords y hábitos, el top 10 de quién está más veces en tus eventos, el reparto por categoría y promedios.
 - **Unirme a un evento**: una sola opción para escanear el QR o ingresar el código.

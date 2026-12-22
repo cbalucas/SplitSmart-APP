@@ -43,3 +43,33 @@ export const resolveIdentity = (name: string, nickname: string): { name: string;
   if (!n) return { name: a };
   return a ? { name: n, nickname: a } : { name: n };
 };
+
+export type SimilarKind = 'sameName' | 'sameNickname' | 'nameIsNickname' | 'nicknameIsName';
+export interface SimilarHit<T> { person: T; kind: SimilarKind }
+
+/**
+ * Personas que se parecen a la que se está cargando, sin ser la misma (esa es un duplicado y se bloquea):
+ * mismo nombre y distinto apodo, mismo apodo y distinto nombre, o un nombre que es el apodo de otra
+ * persona (y al revés), por si una se cargó con el nombre y la otra con apodo y nombre.
+ */
+export function findSimilar<T extends Nameable & { id: string }>(
+  candidate: { name: string; nickname?: string | null },
+  others: T[],
+  ignoreId?: string,
+): SimilarHit<T>[] {
+  const name = norm(candidate.name);
+  const nick = norm(candidate.nickname || '');
+  const hits: SimilarHit<T>[] = [];
+  for (const o of others) {
+    if (o.id === ignoreId || sameIdentity(o, candidate.name, candidate.nickname)) continue;
+    const oName = norm(o.name);
+    const oNick = norm(o.nickname || '');
+    let kind: SimilarKind | null = null;
+    if (name && name === oName) kind = 'sameName';
+    else if (nick && nick === oNick) kind = 'sameNickname';
+    else if (name && oNick && name === oNick) kind = 'nameIsNickname';
+    else if (nick && nick === oName) kind = 'nicknameIsName';
+    if (kind) hits.push({ person: o, kind });
+  }
+  return hits;
+}

@@ -35,6 +35,8 @@ interface Props {
   form: NewFriendData;
   setForm: React.Dispatch<React.SetStateAction<NewFriendData>>;
   nameState: { isValid: boolean; isChecking: boolean; message: string };
+  /** Avisos de parecido con otra persona (no bloquean) */
+  warnings: string[];
   submittedOnce: boolean;
   onNew: () => void;
   onCloseForm: () => void;
@@ -268,31 +270,41 @@ export const ModernFriendsView: React.FC<Props> = (props) => {
               }
             />
             {nameState.isChecking ? <Text style={[styles.detail, { color: theme.colors.primary }]}>{nameState.message}</Text> : null}
+              {props.warnings.map(text => (
+                <View key={text} style={styles.warning}>
+                  <MaterialCommunityIcons name="alert-outline" size={16} color={theme.colors.warning} />
+                  <Text style={[styles.detail, styles.flex, { color: theme.colors.warning }]}>{text}</Text>
+                </View>
+              ))}
               </View>
             </View>
-            <TouchableOpacity
-              style={styles.nickToggle}
-              onPress={() => {
-                const next = !useNickname;
-                setUseNickname(next);
-                if (!next) setForm(prev => ({ ...prev, nickname: '' }));
-              }}
-              activeOpacity={0.6}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: useNickname }}
-            >
-              <MaterialCommunityIcons name={useNickname ? 'checkbox-marked' : 'checkbox-blank-outline'} size={24} color={useNickname ? theme.colors.primary : theme.colors.outline} />
-              <Text style={[styles.friendName, { color: theme.colors.onSurface }]}>{s.hasNickname}</Text>
-            </TouchableOpacity>
-            {useNickname ? (
-              <Input
-                label={`${s.nickname} ${t.form.optional}`}
-                value={form.nickname}
-                onChangeText={nickname => setForm(prev => ({ ...prev, nickname }))}
-                placeholder={s.nicknamePlaceholder}
-                icon="tag-outline"
-              />
-            ) : null}
+            {/* La casilla y el campo del apodo van en la misma fila */}
+            <View style={styles.nickRow}>
+              <TouchableOpacity
+                style={styles.nickToggle}
+                onPress={() => {
+                  const next = !useNickname;
+                  setUseNickname(next);
+                  if (!next) setForm(prev => ({ ...prev, nickname: '' }));
+                }}
+                activeOpacity={0.6}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: useNickname }}
+              >
+                <MaterialCommunityIcons name={useNickname ? 'checkbox-marked' : 'checkbox-blank-outline'} size={24} color={useNickname ? theme.colors.primary : theme.colors.outline} />
+                <Text style={[styles.friendName, { color: theme.colors.onSurface }]}>{s.hasNickname}</Text>
+              </TouchableOpacity>
+              {useNickname ? (
+                <View style={styles.flex}>
+                  <Input
+                    value={form.nickname}
+                    onChangeText={nickname => setForm(prev => ({ ...prev, nickname }))}
+                    placeholder={`${s.nickname} ${t.form.optional}`}
+                    icon="tag-outline"
+                  />
+                </View>
+              ) : null}
+            </View>
             {useNickname ? <Text style={[styles.detail, { color: theme.colors.onSurfaceVariant }]}>{s.nicknameHint}</Text> : null}
             <Input
               label={`${t.form.cbuLabel} ${t.form.optional}`}
@@ -384,6 +396,9 @@ export const ModernFriendsView: React.FC<Props> = (props) => {
 };
 
 const styles = StyleSheet.create({
+  // Debajo del "Válido" del nombre, alineado con su ícono y pegado a él
+  warning: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, marginTop: 2 },
+  nickRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   nickToggle: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 },
   flex: { flex: 1 },
   search: { paddingHorizontal: 16, paddingTop: 12 },

@@ -74,7 +74,8 @@ export const Podium: React.FC<{ items: RankItem[]; color: string }> = ({ items, 
             <View key={p.id} style={styles.podiumCol}>
               <InitialAvatar name={p.name} size={i === 0 ? 52 : 44} />
               <Text style={[styles.podiumName, { color: theme.colors.onSurface }]} numberOfLines={1}>{p.name}</Text>
-              <Animated.View style={[styles.pedestal, { height: PEDESTAL[i], backgroundColor: color, opacity: PEDESTAL_OPACITY[i], transform: [{ scaleY: lift }] }]}>
+              <Animated.View style={[styles.pedestal, { height: PEDESTAL[i], transform: [{ scaleY: lift }] }]}>
+                <View style={[StyleSheet.absoluteFill, { backgroundColor: color, opacity: PEDESTAL_OPACITY[i] }]} />
                 <Text style={styles.pedestalText}>{p.value}</Text>
               </Animated.View>
             </View>
@@ -82,12 +83,17 @@ export const Podium: React.FC<{ items: RankItem[]; color: string }> = ({ items, 
         })}
       </View>
       {rest.map((p, k) => (
-        <View key={p.id} style={styles.restRow}>
-          <Text style={[styles.restPos, { color: theme.colors.onSurfaceVariant }]}>{k + 4}</Text>
-          <InitialAvatar name={p.name} size={28} />
-          <Text style={[styles.restName, { color: theme.colors.onSurface }]} numberOfLines={1}>{p.name}</Text>
-          <HBar ratio={p.value / max} color={color} height={8} />
-          <Text style={[styles.restCount, { color: theme.colors.onSurface }]}>{p.value}</Text>
+        <View key={p.id} style={styles.restItem}>
+          <View style={styles.restHead}>
+            <Text style={[styles.restPos, { color: theme.colors.onSurfaceVariant }]}>{k + 4}</Text>
+            <InitialAvatar name={p.name} size={28} />
+            <Text style={[styles.restName, { color: theme.colors.onSurface }]} numberOfLines={2}>{p.name}</Text>
+            <Text style={[styles.restCount, { color: theme.colors.onSurface }]}>{p.value}</Text>
+          </View>
+          {/* La barra va debajo del nombre para que el nombre tenga todo el ancho */}
+          <View style={styles.restBar}>
+            <HBar ratio={p.value / max} color={color} height={8} />
+          </View>
         </View>
       ))}
     </View>
@@ -153,11 +159,13 @@ const styles = StyleSheet.create({
   podium: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 10, paddingTop: 4, paddingBottom: 8 },
   podiumCol: { flex: 1, alignItems: 'center', gap: 3 },
   podiumName: { fontSize: 12, fontWeight: '600', maxWidth: '100%' },
-  pedestal: { width: '100%', borderTopLeftRadius: 8, borderTopRightRadius: 8, alignItems: 'center', justifyContent: 'center', transformOrigin: 'bottom' as any },
+  pedestal: { width: '100%', overflow: 'hidden', borderTopLeftRadius: 8, borderTopRightRadius: 8, alignItems: 'center', justifyContent: 'center', transformOrigin: 'bottom' as any },
   pedestalText: { color: '#FFFFFF', fontWeight: '800', fontSize: 18 },
-  restRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4, gap: 8 },
+  restItem: { paddingVertical: 6 },
+  restHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  restBar: { marginTop: 5, marginLeft: 26 },
   restPos: { width: 18, textAlign: 'center', fontWeight: '700' },
-  restName: { width: 84, fontSize: 13 },
+  restName: { flex: 1, fontSize: 13 },
   restCount: { width: 22, textAlign: 'right', fontWeight: '600' },
   donutBox: { alignSelf: 'center', width: 150, height: 150, marginVertical: 6, alignItems: 'center', justifyContent: 'center' },
   donutCenter: { position: 'absolute', alignItems: 'center', width: 100 },
