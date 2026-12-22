@@ -257,17 +257,17 @@ Fuentes: blog "Google Play adaptive quality standards" (18/11/2026) y la tabla d
 
 **Español (es-419):**
 ```
-Versión 2.1.4: apodos para tus amigos, chat avanzado que entiende frases libres, gráficos y estadísticas en Perfil, tipo de evento automático, ciudad y país, y correcciones en actividades y sincronización.
+Versión 2.1.4: nuevo Inicio con resumen de saldos y pagos, apodos para tus amigos, chat avanzado que entiende frases libres, gráficos y estadísticas, tipo de evento automático y correcciones.
 ```
 
 **English (en-US):**
 ```
-Version 2.1.4: nicknames for your friends, an advanced chat that understands free text, charts and stats in Profile, automatic event type, city and country, and fixes for activities and sync.
+Version 2.1.4: new Home with a summary of balances and payments, nicknames for your friends, an advanced chat that understands free text, charts and stats, automatic event type and fixes.
 ```
 
 **Português (pt-BR):**
 ```
-Versão 2.1.4: apelidos para seus amigos, chat avançado que entende frases livres, gráficos e estatísticas no Perfil, tipo de evento automático, cidade e país, e correções em atividades e sincronização.
+Versão 2.1.4: novo Início com resumo de saldos e pagamentos, apelidos para seus amigos, chat avançado que entende frases livres, gráficos e estatísticas, tipo de evento automático e correções.
 ```
 
 ---

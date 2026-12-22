@@ -1,4 +1,4 @@
-/** Inicio con resumen (en prueba, flag "newDesign"): saldos, eventos activos, pagos pendientes y accesos rápidos. */
+/** Inicio con resumen (vista por defecto del diseño nuevo): saldos, eventos activos, pagos pendientes y accesos rápidos. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, TouchableOpacity, Image, RefreshControl, StyleSheet, Linking, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';

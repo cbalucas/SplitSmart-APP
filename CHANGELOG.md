@@ -5,6 +5,7 @@
 ## [2.1.4] — 22 de diciembre de 2026
 
 ### 🚀 Novedades
+- **Inicio con resumen**: al abrir la app ves cuánto te deben y cuánto debés, tus eventos activos, los pagos pendientes de eventos bloqueados o cerrados con aviso por WhatsApp, promedios, un gráfico a elección y accesos rápidos. Podés abrir directo en Mis eventos si lo preferís.
 - **Apodos**: tus amigos pueden tener un apodo opcional. Se ve como «Apodo (Nombre)» en toda la app, se busca por nombre o por apodo, alcanza con cargar uno de los dos y la app avisa si se parece a otra persona.
 - **Chat avanzado**: entiende frases libres, como «Asado el sábado con Ana, Nacho y Carlos» o «Cena 15.000 pagó Ana sin Beto ayer», y pregunta solo lo que falta.
 - **Gráficos y estadísticas**: en Perfil → Datos ves récords y hábitos, el top 10 de quién está más veces en tus eventos, el reparto por categoría y promedios.
@@ -25,7 +26,7 @@
 - **Organización**: las actividades ya no desaparecen al sincronizar y borrarlas o quitar un responsable llega a la nube.
 
 ### 🛠️ Desarrollo
-- Inicio con resumen, planes y límites del plan gratis: siguen detrás de las opciones de desarrollador.
+- Planes y límites del plan gratis: siguen detrás de las opciones de desarrollador.
 
 ### 🔢 Versiones
 - **versionCode**: 40 → 41

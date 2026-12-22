@@ -49,7 +49,6 @@ import { useDesign } from '../../design/designFlag';
 import { ModernHomeView } from './modern/ModernHomeView';
 import type { EventShareCodes } from '../../utils/shareCodes';
 import { modernStrings } from './modern/strings';
-import { useFlag } from '../../design/featureFlags';
 import { DashboardView, LAST_EVENT_KEY } from './dashboard/DashboardView';
 
 const HomeScreen: React.FC = () => {
@@ -78,8 +77,8 @@ const HomeScreen: React.FC = () => {
   const [eventTotals, setEventTotals] = useState<{[eventId: string]: number}>({});
   const [eventSettlements, setEventSettlements] = useState<{[eventId: string]: { total: number; paid: number; pendingAmount: number }}>({});
 
-  // Inicio con resumen (en prueba): null mientras se lee la preferencia
-  const hasDashboard = useFlag('newDesign') && isModern;
+  // Inicio con resumen: es la vista por defecto; null mientras se lee la preferencia
+  const hasDashboard = isModern;
   const [homeView, setHomeView] = useState<'dashboard' | 'events' | null>(null);
   const [openDirect, setOpenDirect] = useState(false);
   const [dashboardTour, setDashboardTour] = useState(0);

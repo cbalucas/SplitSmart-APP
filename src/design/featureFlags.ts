@@ -22,8 +22,7 @@ export interface FeatureFlag {
 }
 
 export const FEATURE_FLAGS: FeatureFlag[] = [
-  // Para probar un rediseño: poner available en true y leerlo con useFlag('newDesign')
-  { key: 'newDesign', title: 'Diseño nuevo', description: 'Inicio con resumen antes de Mis eventos', defaultValue: false, visible: true, available: true },
+  // Para probar un rediseño: poner available en true y leerlo con useFlag('miFlag')
   { key: 'planLimits', title: 'Límites del plan gratis', description: 'Probar los avisos al llegar al tope de eventos', defaultValue: false, visible: true, available: true },
 ];
 

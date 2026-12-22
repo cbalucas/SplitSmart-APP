@@ -25,7 +25,6 @@ import { Theme } from '../constants/theme';
 import { LanguageSelector } from './LanguageSelector';
 import { ThemeToggle } from './ThemeToggle';
 import { useDesign } from '../design/designFlag';
-import { useFlag } from '../design/featureFlags';
 import { type } from '../design/typography';
 
 export interface HeaderBarProps {
@@ -100,7 +99,6 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const { user, logout } = useAuth();
   const navigation = useNavigation<any>();
   const route = useRoute();
-  const hasSummary = useFlag('newDesign');
   const insets = useSafeAreaInsets();
   // Diseño nuevo: barra del color de la superficie, sin mayúsculas ni colores por ítem
   const modern = useDesign('shell');
@@ -108,7 +106,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const containerRef = useRef<View>(null);
 
   // El ícono de la app lleva al inicio con resumen (no desde un popup: no se cerraría solo)
-  const logoOpensSummary = hasSummary && modern && !!user && !isModal;
+  const logoOpensSummary = modern && !!user && !isModal;
   const openSummary = () => {
     const go = () => navigation.navigate('Home', { summary: Date.now() });
     if (!['CreateEvent', 'CreateExpense', 'ExpressEvent'].includes(route.name)) return go();
